@@ -14,12 +14,6 @@ For a complete, automatically maintained list, see the [GitHub contributors grap
 | **qk** | [@qkqiankai](https://github.com/qkqiankai) | Orchestrator; integration migration; Lucene backend and field mapping; detection rule version control; Kibana connector; AI assistant and its user interface; ticket investigation sessions |
 | **EPICFS** | [@FSEPIC](https://github.com/FSEPIC) | Workflow engine, including secret management, published execution lifecycle, cloning, and scheduling; LangChain-based multi-agent AI assistant with model management and monitoring |
 
-## Additional Contributors
-
-| Contributor | GitHub | Contribution |
-| --- | --- | --- |
-| **korelor** | [@korelor](https://github.com/korelor) | Workflow API type export fix |
-
 ## Becoming a Contributor
 
 We welcome contributions from the community. Please read the [Code of Conduct](CODE_OF_CONDUCT.md) and the [AI coding guidelines](AGENTS.md) before opening a pull request.
