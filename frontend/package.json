@@ -14,7 +14,7 @@
     "antd": "5.14.0",
     "axios": "^1.15.0",
     "dotenv": "^16.6.1",
-    "echarts": "^5.6.0",
+    "echarts": "^6.1.0",
     "echarts-for-react": "^3.0.2",
     "html2pdf.js": "^0.10.2",
     "lucide-react": "^1.27.0",
