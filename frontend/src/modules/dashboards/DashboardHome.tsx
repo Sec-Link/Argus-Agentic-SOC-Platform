@@ -9,7 +9,6 @@ import type { DashboardData } from 'types';
 import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
 import EventFlowChart from './EventFlowChart';
-import AlertSankeyChart from './AlertSankeyChart';
 import CoverageTab from './CoverageTab';
 import CoverageOverviewSection from './CoverageOverviewSection';
 import CoverageTour from './CoverageTour';
@@ -27,7 +26,7 @@ type TimeWindow = {
 
 const DEFAULT_PANEL_ORDER = [
   'kpi_last_hour', 'kpi_total_alerts', 'kpi_data_sources', 'kpi_enabled_rules', 'kpi_detections_1h',
-  'coverage', 'category', 'trend', 'severity', 'score', 'ips', 'users', 'sources', 'rules', 'funnel', 'sankey',
+  'funnel', 'category', 'trend', 'severity', 'score', 'ips', 'users', 'sources', 'rules', 'coverage',
 ];
 const CACHE_KEY = 'siem_dashboard_cache_v1';
 const TIME_WINDOW_CACHE_KEY = 'siem_dashboard_time_window_v3';
@@ -80,7 +79,7 @@ const Dashboard: React.FC = () => {
     panelProps: pp,
     reset: resetLayout,
     isDefault: layoutIsDefault,
-  } = usePanelOrder('siem_dashboard_panel_order_v1', DEFAULT_PANEL_ORDER, (id) => (id.startsWith('kpi_') ? 'kpi' : 'panel'));
+  } = usePanelOrder('siem_dashboard_panel_order_v2', DEFAULT_PANEL_ORDER, (id) => (id.startsWith('kpi_') ? 'kpi' : 'panel'));
   const [data, setData] = useState<DashboardData | null>(null);
   // keep last successful data to avoid UI blanking during reloads
   const [displayData, setDisplayData] = useState<DashboardData | null>(null);
@@ -986,13 +985,6 @@ const Dashboard: React.FC = () => {
         endTime={timeParams.end_time}
         allTime={timeParams.all_time}
       />
-    </div>
-      </Col>
-    ),
-    sankey: (
-      <Col span={24} {...pp('sankey')}>
-    <div className="dashboard-section-block">
-      <AlertSankeyChart startTime={timeParams.start_time} endTime={timeParams.end_time} />
     </div>
       </Col>
     ),

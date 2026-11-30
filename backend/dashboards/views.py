@@ -148,6 +148,8 @@ class DashboardViewSet(viewsets.ViewSet):
 
         open_qs = ticket_qs.exclude(status__in=["resolved", "closed"])
         incidents = ticket_qs.filter(event_result="true_positive").count()  # confirmed true positives
+        false_positives = ticket_qs.filter(event_result="false_positive").count()
+        correlated = ticket_qs.count()  # tickets are the unit left after correlation attaches alerts to them
         return Response(
             build_event_flow(
                 resolve_sources(),
@@ -155,6 +157,8 @@ class DashboardViewSet(viewsets.ViewSet):
                 alerts=alert_qs.count(),
                 open_tickets=open_qs.count(),
                 incidents=incidents,
+                correlated=correlated,
+                false_positives=false_positives,
             )
         )
 

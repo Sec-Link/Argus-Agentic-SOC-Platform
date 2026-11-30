@@ -7,7 +7,7 @@ MAX_SOURCES_PER_GROUP = 50
 UNCLASSIFIED_NAME = "Unclassified"
 
 
-def build_event_flow(resolved, categories, alerts, open_tickets, incidents):
+def build_event_flow(resolved, categories, alerts, open_tickets, incidents, correlated=0, false_positives=0):
     """Pure aggregation (no DB access) so it can be unit tested.
 
     `resolved` is the result of `resolve_sources()`, `categories` an iterable of objects with `id`/`name`
@@ -61,6 +61,8 @@ def build_event_flow(resolved, categories, alerts, open_tickets, incidents):
         "alerts": alerts,
         "open_tickets": open_tickets,
         "incidents": incidents,
+        "correlated": correlated,
+        "false_positives": false_positives,
     }
 
 

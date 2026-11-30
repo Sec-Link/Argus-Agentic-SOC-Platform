@@ -13,7 +13,7 @@ def src(key, docs, cat=None, ignored=False):
 
 def flow(sources, **kw):
     resolved = {"initialized": True, "window_days": 7, "scanned_at": "2026-11-05T00:00:00Z", "sources": sources}
-    return build_event_flow(resolved, CATS, alerts=kw.get("alerts", 0), open_tickets=kw.get("open", 0), incidents=kw.get("inc", 0))
+    return build_event_flow(resolved, CATS, alerts=kw.get("alerts", 0), open_tickets=kw.get("open", 0), incidents=kw.get("inc", 0), correlated=kw.get("corr", 0), false_positives=kw.get("fp", 0))
 
 
 class BuildEventFlowTests(SimpleTestCase):
@@ -43,6 +43,7 @@ class BuildEventFlowTests(SimpleTestCase):
         self.assertEqual(many["others"], {"count": 3, "docs": 3})
 
     def test_empty_categories_are_omitted_and_counts_passed_through(self):
-        out = flow([], alerts=4, open=3, inc=1)
+        out = flow([], alerts=4, open=3, inc=1, corr=4, fp=2)
         self.assertEqual(out["groups"], [])
         self.assertEqual((out["alerts"], out["open_tickets"], out["incidents"]), (4, 3, 1))
+        self.assertEqual((out["correlated"], out["false_positives"]), (4, 2))

@@ -14,7 +14,7 @@ interface Props {
   allTime?: boolean;
 }
 
-const MIN_W = 1172; // narrowest layout that fits labels, flows and the right-hand cluster; below it the card scrolls
+const MIN_W = 1184; // narrowest layout that fits labels, flows and the right-hand cluster; below it the card scrolls
 const ROW_H = 30;
 const GROUP_MIN_H = 84; // keeps a category's icon + label clear of its neighbours
 const GROUP_GAP = 10;
@@ -203,13 +203,14 @@ const EventFlowChart: React.FC<Props> = ({ startTime, endTime, allTime }) => {
     const W = Math.max(width, MIN_W);
     const catX = 62;
     const labelX = 118;
-    const flowStartX = labelX + 300; // room for the longest trimmed label + its count
-    const R = 96;
+    const flowStartX = labelX + 260; // room for the longest trimmed label + its count
+    const R = 88;
     // The right-hand cluster (events -> alerts -> outcomes) keeps fixed, tight gaps and is pinned to the
     // right edge; spare width goes to the flow area on the left, where the curves have room to breathe.
-    const cx = Math.max(W - 24 - R - 428, flowStartX + R + 140);
-    const alertsX = cx + R + 100 + 62;
-    const rightX = alertsX + 62 + 80 + 62;
+    const cx = Math.max(W - 24 - R - 516, flowStartX + R + 90);
+    const alertsX = cx + R + 56 + 62;
+    const corrX = alertsX + 62 + 44 + 62;
+    const rightX = corrX + 62 + 44 + 62;
     const cy = height / 2;
     const n = rows.length;
     const endAt = (i: number) => {
@@ -218,6 +219,7 @@ const EventFlowChart: React.FC<Props> = ({ startTime, endTime, allTime }) => {
       const x = cx - Math.sqrt(Math.max(R * R - (y - cy) ** 2, 0));
       return { x, y };
     };
+    const outcomeY = [cy - 100, cy, cy + 100];
     const widthFor = (docs: number) => (docs <= 0 ? 1.5 : 3 + 11 * (Math.log10(docs + 1) / Math.log10(maxDocs + 1)));
     const node = (x: number, y: number, label: string, value: number, href: string, color: string, tipLines: string[]) => (
       <g
@@ -240,7 +242,7 @@ const EventFlowChart: React.FC<Props> = ({ startTime, endTime, allTime }) => {
     );
 
     body = (
-      <svg width={W} height={height} role="img" aria-label="Events flow from log sources to alerts and tickets" className={`ef-svg${reduceMotion ? ' ef-static' : ''}`}>
+      <svg width={W} height={height} role="img" aria-label="Events flow from log sources to alerts, correlated tickets and ticket outcomes" className={`ef-svg${reduceMotion ? ' ef-static' : ''}`}>
         <style>{`
           .ef-svg { color: var(--text-primary, #1f2937); display: block; }
           .ef-svg .ef-dash { animation: ef-dash 2.4s linear infinite; }
@@ -317,7 +319,7 @@ const EventFlowChart: React.FC<Props> = ({ startTime, endTime, allTime }) => {
                 fillOpacity={muted && !toggle ? 0.4 : 0.9}
                 textDecoration={toggle ? 'underline' : undefined}
               >
-                {trim(r.label, 30)} {!isLess && <tspan fillOpacity={0.6}>({compact(r.docs)})</tspan>}
+                {trim(r.label, 26)} {!isLess && <tspan fillOpacity={0.6}>({compact(r.docs)})</tspan>}
               </text>
               {/* wide invisible band so the whole row reacts to hover */}
               <rect x={labelX - 4} y={y - ROW_H / 2} width={flowStartX - labelX + 20} height={ROW_H} fill="transparent" />
@@ -357,10 +359,14 @@ const EventFlowChart: React.FC<Props> = ({ startTime, endTime, allTime }) => {
           </text>
         </g>
 
-        {/* centre -> alerts -> outcomes */}
-        {[bezier(cx + R, cy, alertsX - 62, cy), bezier(alertsX + 62, cy, rightX - 62, cy - 62), bezier(alertsX + 62, cy, rightX - 62, cy + 62)].map((d, i) => (
+        {/* centre -> alerts -> correlated -> outcomes */}
+        {[
+          bezier(cx + R, cy, alertsX - 62, cy),
+          bezier(alertsX + 62, cy, corrX - 62, cy),
+          ...outcomeY.map((y) => bezier(corrX + 62, cy, rightX - 62, y)),
+        ].map((d, i) => (
           <g key={i}>
-            <path d={d} fill="none" stroke="#e0386b" strokeOpacity={0.4} strokeWidth={i === 0 ? 5 : 3} strokeLinecap="round" />
+            <path d={d} fill="none" stroke="#e0386b" strokeOpacity={0.4} strokeWidth={i < 2 ? 5 : 3} strokeLinecap="round" />
             <path className="ef-dash" d={d} fill="none" stroke="#fff" strokeOpacity={0.5} strokeWidth={1.4} strokeDasharray="2 14" strokeLinecap="round" />
             {!reduceMotion && (
               <circle r={3} fill="#fff" fillOpacity={0.9}>
@@ -370,8 +376,10 @@ const EventFlowChart: React.FC<Props> = ({ startTime, endTime, allTime }) => {
           </g>
         ))}
         {node(alertsX, cy, 'Alerts', data.alerts, '/alerts', '#e0386b', [`${data.alerts.toLocaleString()} alerts in the selected range`, 'Click to open the alert list'])}
-        {node(rightX, cy - 62, 'Open tickets', data.open_tickets, '/tickets?status=open', '#e8a33d', [`${data.open_tickets.toLocaleString()} tickets not yet resolved or closed`, 'Click to open the ticket list'])}
-        {node(rightX, cy + 62, 'Incidents', data.incidents, '/tickets?result=true_positive', '#e0386b', [`${data.incidents.toLocaleString()} tickets confirmed as true positive`, 'Click to open the ticket list'])}
+        {node(corrX, cy, 'Correlated', data.correlated, '/settings/correlation', '#7c6fe0', [`${data.correlated.toLocaleString()} tickets after correlation`, 'Alerts matching a correlation policy are attached to one ticket', 'Click to open Correlation settings'])}
+        {node(rightX, outcomeY[0], 'Open tickets', data.open_tickets, '/tickets?status=open', '#e8a33d', [`${data.open_tickets.toLocaleString()} tickets not yet resolved or closed`, 'Click to open the ticket list'])}
+        {node(rightX, outcomeY[1], 'True positive', data.incidents, '/tickets?result=true_positive', '#e0386b', [`${data.incidents.toLocaleString()} tickets confirmed as true positive`, 'Click to open the ticket list'])}
+        {node(rightX, outcomeY[2], 'False positive', data.false_positives, '/tickets?result=false_positive', '#4cc38a', [`${data.false_positives.toLocaleString()} tickets confirmed as false positive`, 'Click to open the ticket list'])}
       </svg>
     );
   }

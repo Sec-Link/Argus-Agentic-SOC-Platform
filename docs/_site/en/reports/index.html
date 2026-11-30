@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark"><head>
+  <meta charset="utf-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1"><!-- Begin Jekyll SEO tag v2.8.0 -->
+<title>Reports | Argus — Agentic SOC Platform</title>
+<meta name="generator" content="Jekyll v3.10.0" />
+<meta property="og:title" content="Reports" />
+<meta property="og:locale" content="en" />
+<meta name="description" content="AI-native Security Operations Center for unified alert ingestion, incident investigation, MITRE ATT&amp;CK correlation, and automated response." />
+<meta property="og:description" content="AI-native Security Operations Center for unified alert ingestion, incident investigation, MITRE ATT&amp;CK correlation, and automated response." />
+<link rel="canonical" href="http://localhost:4000/Argus-Agentic-SOC-Platform/en/reports/" />
+<meta property="og:url" content="http://localhost:4000/Argus-Agentic-SOC-Platform/en/reports/" />
+<meta property="og:site_name" content="Argus — Agentic SOC Platform" />
+<meta property="og:type" content="website" />
+<meta name="twitter:card" content="summary" />
+<meta property="twitter:title" content="Reports" />
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebPage","description":"AI-native Security Operations Center for unified alert ingestion, incident investigation, MITRE ATT&amp;CK correlation, and automated response.","headline":"Reports","url":"http://localhost:4000/Argus-Agentic-SOC-Platform/en/reports/"}</script>
+<!-- End Jekyll SEO tag -->
+<link rel="stylesheet" href="/Argus-Agentic-SOC-Platform/assets/main.css"><link type="application/atom+xml" rel="alternate" href="http://localhost:4000/Argus-Agentic-SOC-Platform/feed.xml" title="Argus — Agentic SOC Platform" /><link rel="icon" type="image/png" href="/Argus-Agentic-SOC-Platform/assets/images/seclink-logo.png">
+</head>
+<body>
+    <div class="site-wrapper">
+
+      <!-- ── Left sidebar: logo / brand / search / nav / footer links ── -->
+      <aside class="sidebar" aria-label="Site navigation">
+
+        <!-- Brand: logo + name -->
+        <div class="sidebar-top">
+          <a class="sidebar-brand" href="/Argus-Agentic-SOC-Platform/">
+            <img src="/Argus-Agentic-SOC-Platform/assets/images/seclink-logo.png"
+                 alt="Argus" class="sidebar-logo">
+            Argus
+          </a>
+        </div>
+
+        <!-- Search -->
+        <div class="search-wrap">
+          <input type="search" id="doc-search" placeholder="Search docs…"
+                 aria-label="Search documentation" autocomplete="off">
+          <ul id="search-results" class="search-results" hidden></ul>
+        </div>
+
+        <!-- Module navigation -->
+        <nav class="sidebar-nav" aria-label="Module navigation"><a href="/Argus-Agentic-SOC-Platform/en/overview/"
+               class="nav-link">Overview</a><a href="/Argus-Agentic-SOC-Platform/en/installation/"
+               class="nav-link">Installation</a><a href="/Argus-Agentic-SOC-Platform/en/dashboard/"
+               class="nav-link">Dashboard</a><a href="/Argus-Agentic-SOC-Platform/en/detection-coverage/"
+               class="nav-link">Detection Coverage</a><a href="/Argus-Agentic-SOC-Platform/en/ticket-handling/"
+               class="nav-link">Ticket Handling</a><a href="/Argus-Agentic-SOC-Platform/en/alerts/"
+               class="nav-link">Alerts</a><a href="/Argus-Agentic-SOC-Platform/en/assets/"
+               class="nav-link">Assets</a><a href="/Argus-Agentic-SOC-Platform/en/use-case-management/"
+               class="nav-link">Use Case Management</a><a href="/Argus-Agentic-SOC-Platform/en/data-onboarding/"
+               class="nav-link">Data Onboarding</a><a href="/Argus-Agentic-SOC-Platform/en/automation/"
+               class="nav-link">Automation</a><a href="/Argus-Agentic-SOC-Platform/en/reports/"
+               class="nav-link active">Reports</a><a href="/Argus-Agentic-SOC-Platform/en/ai-agent/"
+               class="nav-link">AI Agent</a><a href="/Argus-Agentic-SOC-Platform/en/docker-deployment/"
+               class="nav-link">Docker Deployment</a></nav>
+
+        <!-- Sidebar footer: GitHub + Platform links -->
+        <div class="sidebar-footer">
+          <a href="https://github.com/Sec-Link/Argus-Agentic-SOC-Platform"
+             class="sidebar-ext-link" target="_blank" rel="noopener noreferrer"
+             title="GitHub — Sec-Link/Argus-Agentic-SOC-Platform" aria-label="GitHub">
+            <!-- GitHub mark -->
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 0C5.374 0 0 5.373 0 12c0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23A11.509 11.509 0 0 1 12 5.803c1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576C20.566 21.797 24 17.3 24 12c0-6.627-5.373-12-12-12z"/>
+            </svg>
+          </a>
+          <a href="https://siem.seclink.info/dashboard"
+             class="sidebar-ext-link" target="_blank" rel="noopener noreferrer"
+             title="Argus Platform" aria-label="Open platform">
+            <!-- Globe / website -->
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"
+                 stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"/>
+              <line x1="2" y1="12" x2="22" y2="12"/>
+              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+            </svg>
+          </a>
+        </div>
+      </aside>
+
+      <!-- ── Right body ── -->
+      <div class="site-body">
+
+        <!-- Top bar: lang switcher + theme toggle -->
+        <div class="top-bar">
+          <div class="top-bar-actions">
+            <div class="lang-switcher" role="navigation" aria-label="Language">
+              <a href="#" class="lang-btn lang-active"
+                 onclick="switchLang('en'); return false;">EN</a>
+              <span class="lang-sep">/</span>
+              <a href="#" class="lang-btn"
+                 onclick="switchLang('zh'); return false;">中文</a>
+            </div>
+            <button class="theme-toggle" onclick="toggleTheme()"
+                    aria-label="Toggle colour theme" title="Toggle light / dark">
+              <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                   stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+              </svg>
+              <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                   stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="5"/>
+                <line x1="12" y1="1" x2="12" y2="3"/>
+                <line x1="12" y1="21" x2="12" y2="23"/>
+                <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+                <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+                <line x1="1" y1="12" x2="3" y2="12"/>
+                <line x1="21" y1="12" x2="23" y2="12"/>
+                <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
+                <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Content row: article + right TOC -->
+        <div class="content-row">
+          <main class="page-content" aria-label="Content">
+            <div class="wrapper">
+              <h1 id="reports">Reports</h1>
+
+<p>The Reports module is a Report Designer for security operations reports. It generates a Markdown report from live SOC data (alerts, tickets, risk entities, and detection coverage), lets you edit the template with placeholders and your own branding, previews it live, and exports it as Markdown or PDF.</p>
+
+<p><strong>Navigation:</strong> <code class="language-plaintext highlighter-rouge">Monitoring → Reports</code></p>
+
+<!-- TODO screenshot: assets/images/reports/report-designer.png (full Report Designer page: toolbar, Template data panel, Markdown Editor and Live Preview) -->
+
+<h2 id="page-layout">Page Layout</h2>
+
+<p>The page header reads <strong>REPORT DESIGNER — Security report workspace</strong>: “Compose a reusable Markdown template with live SOC metrics and your organization branding.”</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Area</th>
+      <th>Purpose</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Toolbar</strong></td>
+      <td>Time range selector, <strong>Regenerate</strong>, <strong>Copy Template</strong>, <strong>Export Resolved Markdown</strong>, <strong>Download PDF</strong></td>
+    </tr>
+    <tr>
+      <td><strong>Template data</strong></td>
+      <td>Company branding and the placeholder library (collapsible side panel)</td>
+    </tr>
+    <tr>
+      <td><strong>Markdown Editor</strong></td>
+      <td>The report template; edits update the preview immediately</td>
+    </tr>
+    <tr>
+      <td><strong>Live Preview</strong></td>
+      <td>The rendered report with all placeholders resolved; scrolling is linked to the editor by section</td>
+    </tr>
+  </tbody>
+</table>
+
+<hr />
+
+<h2 id="time-range">Time Range</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th>Option</th>
+      <th>Window</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>24 Hours</strong></td>
+      <td>Last 24 hours</td>
+    </tr>
+    <tr>
+      <td><strong>7 Days</strong></td>
+      <td>Last 7 days (default when the page opens)</td>
+    </tr>
+    <tr>
+      <td><strong>30 Days</strong></td>
+      <td>Last 30 days</td>
+    </tr>
+    <tr>
+      <td><strong>All Time</strong></td>
+      <td>From the earliest stored alert (or ticket) to the latest telemetry</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Selecting a range generates the report for it; <strong>Regenerate</strong> fetches fresh data for the current range.</p>
+
+<p>The reporting window <strong>ends at the latest telemetry time</strong> found in the platform (newest alert, correlation event, ticket, or risk event), not at the current clock time. This keeps imported or older data useful and makes the 24-hour, 7-day, and 30-day windows nested.</p>
+
+<p>If no alert falls inside the window, the executive summary adds the note: “No alert events fall within this real-time window; the newest stored alert is …”.</p>
+
+<hr />
+
+<h2 id="template-data-panel">Template Data Panel</h2>
+
+<h3 id="brand">Brand</h3>
+
+<table>
+  <thead>
+    <tr>
+      <th>Field</th>
+      <th>Description</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Company name</strong></td>
+      <td>Up to 80 characters; replaces `` (defaults to <code class="language-plaintext highlighter-rouge">Company</code> if empty)</td>
+    </tr>
+    <tr>
+      <td><strong>Upload logo</strong></td>
+      <td>PNG, JPEG, or WebP, <strong>maximum 1 MB</strong>; used for `` in the preview and PDF</td>
+    </tr>
+    <tr>
+      <td><strong>Use default</strong></td>
+      <td>Appears after a logo is uploaded; restores the default logo</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>The company name and logo are <strong>saved in this browser only</strong> (local storage). They are not stored on the server and do not follow you to another browser.</p>
+
+<h3 id="placeholder-library">Placeholder Library</h3>
+
+<p>Use the <strong>Search fields</strong> box to filter placeholders. Each entry shows its token and the value currently resolved for it. Two buttons per entry:</p>
+
+<ul>
+  <li><strong>Copy placeholder</strong> — copies the token (for example ``) to the clipboard.</li>
+  <li><strong>Insert at cursor</strong> — inserts the token into the Markdown Editor at the cursor position.</li>
+</ul>
+
+<hr />
+
+<h2 id="placeholders">Placeholders</h2>
+
+<p>A placeholder is written as ``. Unknown keys are left as written.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Group</th>
+      <th>Placeholders</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Brand</strong></td>
+      <td><code class="language-plaintext highlighter-rouge">,</code></td>
+    </tr>
+    <tr>
+      <td><strong>Report</strong></td>
+      <td><code class="language-plaintext highlighter-rouge">,</code> (resolved start and end of the range), ``</td>
+    </tr>
+    <tr>
+      <td><strong>Metrics</strong></td>
+      <td><code class="language-plaintext highlighter-rouge">,</code>, <code class="language-plaintext highlighter-rouge">,</code>, <code class="language-plaintext highlighter-rouge">,</code>, <code class="language-plaintext highlighter-rouge">,</code>, <code class="language-plaintext highlighter-rouge">,</code>, ``</td>
+    </tr>
+    <tr>
+      <td><strong>Charts</strong></td>
+      <td><code class="language-plaintext highlighter-rouge">,</code>, <code class="language-plaintext highlighter-rouge">,</code>, <code class="language-plaintext highlighter-rouge">,</code>, ``</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Notes:</p>
+
+<ul>
+  <li><code class="language-plaintext highlighter-rouge">and</code> show a percentage, or <code class="language-plaintext highlighter-rouge">N/A</code> when coverage is not configured.</li>
+  <li>Chart placeholders resolve to generated PNG images and are meant for use as image sources, for example <code class="language-plaintext highlighter-rouge">&lt;img src="" alt="Severity" /&gt;</code>. `` shows a “NO COVERAGE DATA” image when no ATT&amp;CK coverage is available.</li>
+  <li>All text values are <strong>HTML-escaped</strong> before they are inserted, so a value cannot inject markup. Only the logo and chart images are inserted as image data.</li>
+</ul>
+
+<hr />
+
+<h2 id="editing-and-exporting">Editing and Exporting</h2>
+
+<p>The template is Markdown with GitHub-style tables, and raw HTML is allowed (the default template uses it for the header and charts). Edit freely in <strong>Markdown Editor</strong>; <strong>Live Preview</strong> updates as you type. Clicking a heading line in the editor scrolls the preview to the matching section.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Button</th>
+      <th>Result</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Copy Template</strong></td>
+      <td>Copies the Markdown source, with placeholders unresolved, to the clipboard</td>
+    </tr>
+    <tr>
+      <td><strong>Export Resolved Markdown</strong></td>
+      <td>Downloads <code class="language-plaintext highlighter-rouge">soc-security-operations-report-&lt;range&gt;.md</code> with every placeholder replaced by its value</td>
+    </tr>
+    <tr>
+      <td><strong>Download PDF</strong></td>
+      <td>Renders the preview to an A4 PDF named <code class="language-plaintext highlighter-rouge">soc-report-&lt;range&gt;.pdf</code></td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Edits are not saved on the server. Use <strong>Copy Template</strong> to keep your customized template, and note that <strong>Regenerate</strong> or changing the range replaces the editor content with a freshly generated default template.</p>
+
+<hr />
+
+<h2 id="default-report-sections">Default Report Sections</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th>Section</th>
+      <th>Content</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Header</td>
+      <td>Logo, company name, and report title; classification, reporting window, and generation time</td>
+    </tr>
+    <tr>
+      <td><strong>1. Executive Summary</strong></td>
+      <td>Posture, alert totals, critical + high share, ticket resolution, MTTD / MTTR, open priority incidents</td>
+    </tr>
+    <tr>
+      <td><strong>2. Core Metrics &amp; Alert Severity</strong></td>
+      <td>Category breakdown and severity distribution charts, severity table, top 5 triggered detection rules</td>
+    </tr>
+    <tr>
+      <td><strong>3. Alert Trend &amp; Incident Response</strong></td>
+      <td>Alert trend, score trend, conversion funnel, detection pipeline, response performance, open critical and high-priority tickets</td>
+    </tr>
+    <tr>
+      <td><strong>4. Detection Coverage</strong></td>
+      <td>Log source coverage and MITRE ATT&amp;CK coverage (see below)</td>
+    </tr>
+    <tr>
+      <td><strong>5. Top RBA Risk Entities</strong></td>
+      <td>Highest-scoring risk entities with type, score, and tier</td>
+    </tr>
+    <tr>
+      <td><strong>6. SOC Operational Recommendations</strong></td>
+      <td>Recommendations derived from the figures above, including coverage gaps</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3 id="detection-coverage-section">Detection Coverage Section</h3>
+
+<ul>
+  <li><strong>Log Source Coverage</strong> — how many configured log source categories are currently receiving logs, how many detection rules are enabled, and a per-category table (Category, Sources, Receiving Logs, Enabled Rules).</li>
+  <li><strong>MITRE ATT&amp;CK Coverage</strong> — how many ATT&amp;CK techniques are covered by enabled rules, the coverage heatmap, and a per-tactic table (Tactic, Covered Techniques, Total Techniques).</li>
+</ul>
+
+<p>This section reads only the <strong>stored</strong> coverage scan and never triggers an Elasticsearch scan. Each half degrades independently: if one is unavailable, the other is still shown. When neither is configured, the section shows “Detection coverage has not been configured.” To populate it, classify log sources and sync the ATT&amp;CK catalog in <strong>Dashboard → Coverage settings</strong>.</p>
+
+<hr />
+
+<h2 id="access-and-availability">Access and Availability</h2>
+
+<p>The report-generation API accepts guest and anonymous calls. If the report service returns no content or cannot be reached, the page shows a built-in sample <strong>SOC baseline template</strong> with a warning (“Report service is unavailable; showing the SOC baseline template.” or “Report service returned no content; showing the SOC baseline template.”). The sample figures in that template are illustrative, not live data.</p>
+
+<hr />
+
+<h2 id="troubleshooting">Troubleshooting</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th>Issue</th>
+      <th>Check</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Warning about the baseline template</td>
+      <td>The backend report endpoint is unreachable or returned nothing; check the backend container logs and click <strong>Regenerate</strong></td>
+    </tr>
+    <tr>
+      <td>All metrics show zero</td>
+      <td>No alerts or tickets exist yet; connect a data source first</td>
+    </tr>
+    <tr>
+      <td>“No alert events fall within this real-time window”</td>
+      <td>The window ends at the latest telemetry; choose <strong>30 Days</strong> or <strong>All Time</strong>, or check that ingestion is running</td>
+    </tr>
+    <tr>
+      <td>Detection Coverage says it has not been configured</td>
+      <td>Configure coverage in <strong>Dashboard → Coverage settings</strong></td>
+    </tr>
+    <tr>
+      <td>Coverage shows <code class="language-plaintext highlighter-rouge">N/A</code></td>
+      <td>The corresponding coverage data is not available yet</td>
+    </tr>
+    <tr>
+      <td>Logo upload rejected</td>
+      <td>Use PNG, JPEG, or WebP of 1 MB or less</td>
+    </tr>
+    <tr>
+      <td>Branding disappeared</td>
+      <td>Company name and logo are stored per browser; re-enter them in the new browser</td>
+    </tr>
+    <tr>
+      <td>Edits lost after changing range</td>
+      <td>Changing the range or clicking <strong>Regenerate</strong> reloads the default template; copy your template first</td>
+    </tr>
+  </tbody>
+</table>
+
+<hr />
+
+<h2 id="see-also">See Also</h2>
+
+<ul>
+  <li><a href="/Argus-Agentic-SOC-Platform/en/dashboard/">Dashboard</a> — Coverage settings and live statistics</li>
+  <li><a href="/Argus-Agentic-SOC-Platform/en/detection-coverage/">Detection Coverage</a></li>
+</ul>
+
+            </div>
+          </main>
+
+          <!-- Right TOC panel (populated by JS) -->
+          <aside class="toc-panel" id="toc-panel" aria-label="On this page" hidden>
+            <p class="toc-header">On this page</p>
+            <ul id="toc-list" class="toc-list"></ul>
+          </aside>
+        </div>
+
+        <footer class="site-footer">
+          <div class="wrapper footer-inner">
+            <span>Argus — Agentic SOC Platform</span>
+            <div class="footer-links">
+              <a href="https://github.com/Sec-Link/Argus-Agentic-SOC-Platform"
+                 target="_blank" rel="noopener noreferrer">GitHub</a>
+              <a href="https://siem.seclink.info/dashboard"
+                 target="_blank" rel="noopener noreferrer">Platform</a>
+            </div>
+          </div>
+        </footer>
+      </div>
+
+    </div>
+
+    <script>
+      var SITE_BASEURL = '/Argus-Agentic-SOC-Platform';
+      var PAGE_LANG_REF = 'reports';
+    </script>
+    <script src="/Argus-Agentic-SOC-Platform/assets/search.js"></script>
+  </body>
+</html>
