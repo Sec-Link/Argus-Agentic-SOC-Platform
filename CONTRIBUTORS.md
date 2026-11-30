@@ -8,8 +8,8 @@ For a complete, automatically maintained list, see the [GitHub contributors grap
 
 | Contributor | GitHub | Areas of Contribution |
 | --- | --- | --- |
-| **michaelsss1** | [@michaelsss1](https://github.com/michaelsss1) | Platform security hardening and dependency management; Docker and Kubernetes deployment; Splunk alert ingestion and rule publishing; ClickHouse and ClickStack integrations; notification actions (Slack, Feishu) |
 | **alexchen** | [@alexchen16](https://github.com/alexchen16) | Initial Django architecture; frontend migration; ticketing and CMDB; workflow and interface management; Prefect workflow integration; optional module management; project documentation and contributor guidelines |
+| **michaelsss1** | [@michaelsss1](https://github.com/michaelsss1) | Platform security hardening and dependency management; Docker and Kubernetes deployment; Splunk alert ingestion and rule publishing; ClickHouse and ClickStack integrations; notification actions (Slack, Feishu) |
 | **ssi1ntt** | [@Mitsushima1](https://github.com/Mitsushima1) | Alert and dashboard migration; correlation; OTP login; detection dashboards and mapping; detection coverage and log source discovery; risk objects; SOC reporting; access control fixes |
 | **qk** | [@qkqiankai](https://github.com/qkqiankai) | Orchestrator; integration migration; Lucene backend and field mapping; detection rule version control; Kibana connector; AI assistant and its user interface; ticket investigation sessions |
 | **EPICFS** | [@FSEPIC](https://github.com/FSEPIC) | Workflow engine, including secret management, published execution lifecycle, cloning, and scheduling; LangChain-based multi-agent AI assistant with model management and monitoring |
