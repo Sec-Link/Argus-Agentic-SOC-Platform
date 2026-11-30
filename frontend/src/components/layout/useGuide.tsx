@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useCallback, useMemo, useState } from 'react';
-import { App, Tour } from 'antd';
+import { App } from 'antd';
 import type { TourProps } from 'antd';
 import { useRegisterPageGuide } from './pageGuide';
+import GuideTour from './GuideTour';
 
 export interface GuideStep {
   /** CSS selector of the element to highlight, normally `[data-tour="<page>-<name>"]`. */
@@ -53,5 +54,5 @@ export const useGuide = (steps: GuideStep[]): React.ReactNode => {
   );
 
   if (!open || !present || present.length === 0) return null;
-  return <Tour open steps={present} onClose={() => setOpen(false)} />;
+  return <GuideTour steps={present} onClose={() => setOpen(false)} />;
 };

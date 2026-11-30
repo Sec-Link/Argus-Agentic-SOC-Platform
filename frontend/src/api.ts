@@ -1118,7 +1118,7 @@ export async function createUser(payload: {
   return r.data
 }
 
-export async function updateUser(id: number, payload: {
+export async function updateUser(id: string, payload: {
   username?: string
   email?: string
   first_name?: string
@@ -1132,22 +1132,27 @@ export async function updateUser(id: number, payload: {
   return r.data
 }
 
-export async function resetUserPassword(id: number, payload: { new_password: string; confirm_password: string }){
+export async function resetUserPassword(id: string, payload: { new_password: string; confirm_password: string }){
   const r = await client.post(`/accounts/users/${encodeURIComponent(String(id))}/reset-password/`, payload)
   return r.data
 }
 
-export async function getUser(id: number){
+export async function getUser(id: string){
   const r = await client.get(`/accounts/users/${encodeURIComponent(String(id))}/`)
   return r.data
 }
-export async function deleteUser(id: number){
+export async function deleteUser(id: string){
   const r = await client.delete(`/accounts/users/${encodeURIComponent(String(id))}/`)
   return r.data
 }
 
 export async function changePassword(payload: { old_password: string; new_password: string; confirm_password: string }){
   const r = await client.post('/accounts/change-password/', payload)
+  // The server rotates the token on a password change; keep this session signed in with the new one.
+  if (r.data?.token) {
+    setAccessToken(r.data.token)
+    try { localStorage.setItem('siem_access_token', r.data.token) } catch (e) {}
+  }
   return r.data
 }
 
@@ -1180,22 +1185,22 @@ export async function listPermissions(params?: { app_labels?: string[]; common_o
   return r.data
 }
 
-export async function getUserPermissions(userId: number){
+export async function getUserPermissions(userId: string){
   const r = await client.get(`/permissions/users/${userId}/permissions/`)
   return r.data
 }
 
-export async function updateUserPermissions(userId: number, permission_ids: number[]){
+export async function updateUserPermissions(userId: string, permission_ids: number[]){
   const r = await client.put(`/permissions/users/${userId}/permissions/`, { permission_ids })
   return r.data
 }
 
-export async function getUserGroups(userId: number){
+export async function getUserGroups(userId: string){
   const r = await client.get(`/permissions/users/${userId}/groups/`)
   return r.data
 }
 
-export async function updateUserGroups(userId: number, group_ids: number[]){
+export async function updateUserGroups(userId: string, group_ids: number[]){
   const r = await client.put(`/permissions/users/${userId}/groups/`, { group_ids })
   return r.data
 }

@@ -64,6 +64,8 @@ class UserAuthProfile(models.Model):
         OTP = "otp", "OTP"
 
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="user_auth_profile")
+    # Non-guessable identifier used in URLs instead of the sequential auth_user id.
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     auth_method = models.CharField(max_length=16, choices=AuthMethod.choices, default=AuthMethod.PASSWORD)
     is_readonly = models.BooleanField(default=False, db_index=True)
     email_verified_at = models.DateTimeField(null=True, blank=True)

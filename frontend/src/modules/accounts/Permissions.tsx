@@ -59,6 +59,7 @@ const GUIDE_STEPS: GuideStep[] = [
 
 type BasicUser = {
   id: number
+  public_id: string
   username: string
   email?: string
   first_name?: string
@@ -75,14 +76,14 @@ const Permissions: React.FC = () => {
   const [users, setUsers] = useState<BasicUser[]>([])
   const [groups, setGroups] = useState<BasicGroup[]>([])
   const [permissions, setPermissions] = useState<PermissionItem[]>([])
-  const [selectedUserId, setSelectedUserId] = useState<number | undefined>(undefined)
+  const [selectedUserId, setSelectedUserId] = useState<string | undefined>(undefined)
   const [selectedGroupId, setSelectedGroupId] = useState<number | undefined>(undefined)
   const [userPermissionIds, setUserPermissionIds] = useState<number[]>([])
   const [userGroupIds, setUserGroupIds] = useState<number[]>([])
   const [userGroupPermissionIds, setUserGroupPermissionIds] = useState<number[]>([])
   const [userEffectivePermissionIds, setUserEffectivePermissionIds] = useState<number[]>([])
   const [groupPermissionIds, setGroupPermissionIds] = useState<number[]>([])
-  const [groupMemberIds, setGroupMemberIds] = useState<number[]>([])
+  const [groupMemberIds, setGroupMemberIds] = useState<string[]>([])
   const [userPermissionFilter, setUserPermissionFilter] = useState<string>('all')
   const [groupPermissionFilter, setGroupPermissionFilter] = useState<string>('all')
   const [loading, setLoading] = useState(false)
@@ -211,7 +212,7 @@ const guide = useGuide(GUIDE_STEPS)
   }, [groups, selectedGroupId])
 
   useEffect(() => {
-    const user = users.find((u) => u.id === selectedUserId)
+    const user = users.find((u) => u.public_id === selectedUserId)
     if (!user) {
       setUserDraft({
         username: '',
@@ -244,7 +245,7 @@ const guide = useGuide(GUIDE_STEPS)
     }
     const members = users
       .filter((u) => Array.isArray(u.groups) && u.groups.includes(selectedGroupId))
-      .map((u) => u.id)
+      .map((u) => u.public_id as string)
     setGroupMemberIds(members)
   }, [selectedGroupId, users])
 
@@ -358,7 +359,7 @@ const guide = useGuide(GUIDE_STEPS)
 
   const groupMemberTransferData = useMemo(() => {
     return users.map((u) => ({
-      key: String(u.id),
+      key: String(u.public_id),
       title: u.username,
       description: u.email || (u.is_superuser ? 'Superuser' : u.is_staff ? 'Staff' : 'User'),
     }))
@@ -366,7 +367,7 @@ const guide = useGuide(GUIDE_STEPS)
 
   const setViewAsUser = async () => {
     if (!selectedUserId) return
-    const user = users.find((u) => u.id === selectedUserId)
+    const user = users.find((u) => u.public_id === selectedUserId)
     if (!user) return
     if (currentUsername && user.username === currentUsername) {
       message.warning('Cannot impersonate the current account')
@@ -402,27 +403,27 @@ const guide = useGuide(GUIDE_STEPS)
     message.success('Impersonation cleared')
   }
 
-  const updateGroupMembers = async (nextIds: number[]) => {
+  const updateGroupMembers = async (nextIds: string[]) => {
     if (!selectedGroupId) return
     setGroupMemberIds(nextIds)
     const selectedSet = new Set(nextIds)
     const updates = users.map(async (u) => {
       const currentGroups = Array.isArray(u.groups) ? u.groups : []
       const hasGroup = currentGroups.includes(selectedGroupId)
-      const shouldHave = selectedSet.has(u.id)
+      const shouldHave = selectedSet.has(u.public_id)
       if (hasGroup === shouldHave) return null
       const nextGroups = shouldHave
         ? Array.from(new Set([...currentGroups, selectedGroupId]))
         : currentGroups.filter((gid) => gid !== selectedGroupId)
-      await updateUserGroups(u.id, nextGroups)
-      return { userId: u.id, groups: nextGroups }
+      await updateUserGroups(u.public_id, nextGroups)
+      return { userId: u.public_id as string, groups: nextGroups }
     })
     try {
-      const results = (await Promise.all(updates)).filter(Boolean) as { userId: number; groups: number[] }[]
+      const results = (await Promise.all(updates)).filter(Boolean) as { userId: string; groups: number[] }[]
       if (results.length) {
         setUsers((prev) =>
           prev.map((u) => {
-            const updated = results.find((r) => r.userId === u.id)
+            const updated = results.find((r) => r.userId === u.public_id)
             return updated ? { ...u, groups: updated.groups } : u
           })
         )
@@ -565,7 +566,7 @@ const guide = useGuide(GUIDE_STEPS)
       const created = await createUser(payload)
       const updated = await listUsers()
       setUsers(updated || [])
-      if (created?.id) setSelectedUserId(created.id)
+      if (created?.public_id) setSelectedUserId(created.public_id)
       setCreateUserOpen(false)
       setCreateUserDraft({
         username: '',
@@ -604,7 +605,7 @@ const guide = useGuide(GUIDE_STEPS)
     setUserSaving(true)
     try {
       await updateUser(selectedUserId, payload)
-      setUsers((prev) => prev.map((u) => (u.id === selectedUserId ? { ...u, ...payload } : u)))
+      setUsers((prev) => prev.map((u) => (u.public_id === selectedUserId ? { ...u, ...payload } : u)))
       setUserGroupIds(payload.groups || [])
       message.success('User updated')
     } catch (e: any) {
@@ -619,9 +620,9 @@ const guide = useGuide(GUIDE_STEPS)
     setUserDeleteSaving(true)
     try {
       await deleteUser(selectedUserId)
-      const remaining = users.filter((u) => u.id !== selectedUserId)
+      const remaining = users.filter((u) => u.public_id !== selectedUserId)
       setUsers(remaining)
-      setSelectedUserId(remaining[0]?.id)
+      setSelectedUserId(remaining[0]?.public_id)
       message.success('User deleted')
     } catch (e: any) {
       message.error(e?.message || 'Failed to delete user')
@@ -653,12 +654,10 @@ const guide = useGuide(GUIDE_STEPS)
       message.success('Password reset')
     } catch (e: any) {
       const data = e?.response?.data
-      const errText =
-        data?.detail ||
-        data?.message ||
-        data?.new_password?.[0] ||
-        data?.confirm_password?.[0] ||
-        e?.message
+      const fieldErrors = data && typeof data === 'object'
+        ? Object.values(data).flat().filter((m) => typeof m === 'string')
+        : []
+      const errText = data?.detail || data?.message || fieldErrors.join(' ') || e?.message
       message.error(errText || 'Failed to reset password')
     } finally {
       setResetPasswordSaving(false)
@@ -723,14 +722,14 @@ const guide = useGuide(GUIDE_STEPS)
                         locale={{ emptyText: 'No users found' }}
                         renderItem={(u) => (
                           <List.Item
-                            onClick={() => setSelectedUserId(u.id)}
+                            onClick={() => setSelectedUserId(u.public_id)}
                             style={{
                               cursor: 'pointer',
-                              background: u.id === selectedUserId ? 'var(--access-list-selected-bg, #f0f6ff)' : undefined,
+                              background: u.public_id === selectedUserId ? 'var(--access-list-selected-bg, #f0f6ff)' : undefined,
                             }}
                           >
                             <Space>
-                              <Typography.Text strong={u.id === selectedUserId}>{u.username}</Typography.Text>
+                              <Typography.Text strong={u.public_id === selectedUserId}>{u.username}</Typography.Text>
                               {u.is_superuser ? <Tag color="red">Superuser</Tag> : null}
                               {!u.is_superuser && u.is_staff ? <Tag color="blue">Staff</Tag> : null}
                             </Space>
@@ -834,7 +833,7 @@ const guide = useGuide(GUIDE_STEPS)
                                     disabled={
                                       !selectedUserId ||
                                       (!!currentUsername &&
-                                        users.find((u) => u.id === selectedUserId)?.username === currentUsername)
+                                        users.find((u) => u.public_id === selectedUserId)?.username === currentUsername)
                                     }
                                   >
                                     Impersonate
@@ -1058,8 +1057,8 @@ const guide = useGuide(GUIDE_STEPS)
                                 <Transfer
                                   dataSource={groupMemberTransferData}
                                   titles={['Available', 'Members']}
-                                  targetKeys={groupMemberIds.map(String)}
-                                  onChange={(nextKeys) => updateGroupMembers(nextKeys.map((k) => Number(k)))}
+                                  targetKeys={groupMemberIds}
+                                  onChange={(nextKeys) => updateGroupMembers(nextKeys.map((k) => String(k)))}
                                   render={(item) => (
                                     <div>
                                       <div>{item.title}</div>

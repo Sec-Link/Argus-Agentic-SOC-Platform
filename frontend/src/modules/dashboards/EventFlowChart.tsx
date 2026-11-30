@@ -231,7 +231,7 @@ const EventFlowChart: React.FC<Props> = ({ startTime, endTime, allTime }) => {
         onMouseMove={showTip(tipLines)}
         onMouseLeave={hideTip}
       >
-        <rect x={x - 62} y={y - 38} width={124} height={76} rx={14} fill={color} fillOpacity={0.12} stroke={color} strokeOpacity={0.5} />
+        <rect x={x - 62} y={y - 38} width={124} height={76} rx={18} fill={color} fillOpacity={0.1} stroke={color} strokeOpacity={0.45} strokeWidth={1.2} />
         <text x={x} y={y + 4} textAnchor="middle" fontSize={26} fontWeight={700} fill={color}>
           {compact(value)}
         </text>
@@ -248,6 +248,8 @@ const EventFlowChart: React.FC<Props> = ({ startTime, endTime, allTime }) => {
           .ef-svg .ef-dash { animation: ef-dash 2.4s linear infinite; }
           .ef-svg.ef-static .ef-dash { animation: none; }
           .ef-svg .ef-node { cursor: pointer; }
+          .ef-svg .ef-node rect { filter: drop-shadow(0 6px 12px rgba(13, 31, 60, 0.12)); transition: fill-opacity 150ms, transform 150ms; transform-box: fill-box; transform-origin: center; }
+          .ef-svg .ef-node:hover rect { transform: translateY(-2px); }
           .ef-svg .ef-node:hover rect, .ef-svg .ef-node:hover > circle:first-of-type { fill-opacity: 0.25; }
           .ef-svg .ef-row:hover .ef-flow { opacity: 1; }
           .ef-svg .ef-row:hover text { fill-opacity: 1; }

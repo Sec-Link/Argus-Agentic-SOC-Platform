@@ -28,7 +28,7 @@ const GUIDE_STEPS: GuideStep[] = [
 const Profile: React.FC = () => {
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [userId, setUserId] = useState<number | null>(null)
+  const [userId, setUserId] = useState<string | null>(null)
   const [canEdit, setCanEdit] = useState<boolean>(false)
   const [username, setUsername] = useState<string>('')
   const [email, setEmail] = useState<string>('')
@@ -45,7 +45,7 @@ const Profile: React.FC = () => {
       setLoading(true)
       try {
         const me = await getRbacMe()
-        const id = Number(me?.user_id)
+        const id = String(me?.public_id || '')
         if (!id) throw new Error('Invalid current user')
         const perms = Array.isArray(me?.permissions) ? me.permissions : []
         const allowEdit = !!me?.is_superuser || perms.includes('auth.change_user') || perms.includes('accounts.change_user') || perms.includes('users.change_userprofile') || perms.some((p: string) => p.endsWith('.change_user') || p.endsWith('.change_userprofile'))
@@ -122,13 +122,11 @@ const Profile: React.FC = () => {
       message.success('Password updated')
     } catch (e: any) {
       const data = e?.response?.data
-      const errText =
-        data?.detail ||
-        data?.message ||
-        data?.old_password?.[0] ||
-        data?.new_password?.[0] ||
-        data?.confirm_password?.[0] ||
-        e?.message
+      // Show every validation message (all fields and non_field_errors), not just the first one.
+      const fieldErrors = data && typeof data === 'object'
+        ? Object.values(data).flat().filter((m) => typeof m === 'string')
+        : []
+      const errText = data?.detail || data?.message || fieldErrors.join(' ') || e?.message
       message.error(errText || 'Failed to update password')
     } finally {
       setPasswordSaving(false)

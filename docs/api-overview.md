@@ -53,7 +53,7 @@ This document tracks the current code structure, key APIs, database mappings, an
 | Area | Endpoint | Method | Purpose | Backend ref |
 | --- | --- | --- | --- | --- |
 | Users | `/api/v1/accounts/users/` | GET/POST | List or create users | `backend/accounts/urls.py` |
-| Users | `/api/v1/accounts/users/{id}/` | GET/PUT/PATCH/DELETE | User CRUD | `backend/accounts/urls.py` |
+| Users | `/api/v1/accounts/users/{public_id}/` | GET/PUT/PATCH/DELETE | User CRUD | `backend/accounts/urls.py` |
 | Groups | `/api/v1/accounts/groups/` | GET/POST | List or create groups | `backend/accounts/urls.py` |
 | Groups | `/api/v1/accounts/groups/{id}/` | GET/PUT/PATCH/DELETE | Group CRUD | `backend/accounts/urls.py` |
 | RBAC | `/api/v1/accounts/rbac/` | various | RBAC helper routes | `backend/accounts/urls.py` |
