@@ -1,36 +1,27 @@
 # Contributors
 
-Thanks to everyone who has helped build Argus. This page lists the main contributors and the areas they have worked on.
+Argus is built and maintained by a group of security and software engineers. This document recognizes the people who have made significant contributions to the platform and summarizes their main areas of work.
 
-For the live, automatically updated list, see the [GitHub contributors graph](https://github.com/Sec-Link/Argus-Agentic-SOC-Platform/graphs/contributors).
+For a complete, automatically maintained list, see the [GitHub contributors graph](https://github.com/Sec-Link/Argus-Agentic-SOC-Platform/graphs/contributors).
 
-## Main contributors
+## Core Contributors
 
-Data as of 2026-11-30. Contributors are ordered by merged pull requests, then by non-merge commits on `main`.
+| Contributor | GitHub | Areas of Contribution |
+| --- | --- | --- |
+| **michaelsss1** | [@michaelsss1](https://github.com/michaelsss1) | Platform security hardening and dependency management; Docker and Kubernetes deployment; Splunk alert ingestion and rule publishing; ClickHouse and ClickStack integrations; notification actions (Slack, Feishu) |
+| **alexchen** | [@alexchen16](https://github.com/alexchen16) | Initial Django architecture; frontend migration; ticketing and CMDB; workflow and interface management; Prefect workflow integration; optional module management; project documentation and contributor guidelines |
+| **ssi1ntt** | [@Mitsushima1](https://github.com/Mitsushima1) | Alert and dashboard migration; correlation; OTP login; detection dashboards and mapping; detection coverage and log source discovery; risk objects; SOC reporting; access control fixes |
+| **qk** | [@qkqiankai](https://github.com/qkqiankai) | Orchestrator; integration migration; Lucene backend and field mapping; detection rule version control; Kibana connector; AI assistant and its user interface; ticket investigation sessions |
+| **EPICFS** | [@FSEPIC](https://github.com/FSEPIC) | Workflow engine, including secret management, published execution lifecycle, cloning, and scheduling; LangChain-based multi-agent AI assistant with model management and monitoring |
 
-| Contributor | Merged PRs | Commits on `main` | Active | Main areas |
-| --- | ---: | ---: | --- | --- |
-| [michaelsss1](https://github.com/michaelsss1) | 18 | 64 | 2026-02 – 2026-11 | Platform security and dependency upgrades, Docker / Kubernetes deployment, Splunk ingestion and rule publishing, ClickHouse and ClickStack integrations, notification actions (Slack, Feishu) |
-| [alexchen16](https://github.com/alexchen16) | 17 | 46 | 2026-02 – 2026-11 | Initial Django project setup, frontend migration, tickets, CMDB, workflows and interface management, Prefect workflows, optional module management, README / docs, Code of Conduct, `AGENTS.md` |
-| [Mitsushima1](https://github.com/Mitsushima1) | 14 | 45 | 2026-04 – 2026-11 | Alerts and dashboard migration, correlation, OTP login, detection dashboards and mapping, coverage overview and log source discovery, risk objects, SOC reporting, permission fixes |
-| [qkqiankai](https://github.com/qkqiankai) | 10 | 49 | 2026-04 – 2026-11 | Orchestrator, integration migration, Lucene backend and field mapping, detection version control, Kibana connector, AI assistant and new AI UI, ticket investigation sessions |
-| [FSEPIC](https://github.com/FSEPIC) | 6 | 36 | 2026-08 – 2026-11 | Workflow engine (secrets, published execution lifecycle, cloning, scheduling), LangChain-based multi-agent AI assistant with model management and monitoring |
+## Additional Contributors
 
-## Other contributors
+| Contributor | GitHub | Contribution |
+| --- | --- | --- |
+| **korelor** | [@korelor](https://github.com/korelor) | Workflow API type export fix |
 
-- [korelor](https://github.com/korelor): fixed a missing `WorkflowWritePayload` export (#61).
+## Becoming a Contributor
 
-Automated contributions from bots (`github-actions[bot]`, `manifest-app[bot]`, Copilot) are not listed.
+We welcome contributions from the community. Please read the [Code of Conduct](CODE_OF_CONDUCT.md) and the [AI coding guidelines](AGENTS.md) before opening a pull request.
 
-## How these numbers were collected
-
-- **Merged PRs**: pull requests merged into `Sec-Link/Argus-Agentic-SOC-Platform`, by PR author.
-- **Commits on `main`**: `git log --no-merges` on `main`. Some contributors committed under more than one Git name or account. Those commits were attributed to the GitHub account that opened the PR containing them:
-  - `qkqiankai`: also commits as `qk` and `kaiqi`.
-  - `Mitsushima1`: also commits as `jake` and as `Mitsushima0` (linked account `example123`).
-  - `alexchen16`: also commits as `alexchen` and `Alex Chen`.
-  - `FSEPIC`: commits as `EPICFS`.
-  - `korelor`: commits as `kasi`.
-- Line counts are left out on purpose. A few commits add or remove large generated or data files, which makes line totals misleading.
-
-To be added or to correct your entry, open a pull request that edits this file.
+To add yourself to this list or update your entry, open a pull request that edits this file.
