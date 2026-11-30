@@ -8,6 +8,8 @@ import { isRouteModuleEnabled } from '../../modules/accounts/moduleState';
 import { permissionByKey, resolveRouteKey, type RouteKey } from '../../route';
 import HeaderBar from './Header';
 import Sidebar from './Sidebar';
+import AssistantWorkspace from '../../modules/aiAssistant/AssistantWorkspace';
+import { AssistantPageContextProvider } from '../../modules/aiAssistant/AssistantPageContext';
 
 const { Header, Content } = Layout;
 
@@ -189,6 +191,19 @@ export default function BasicLayout({
   const canAccess = (perm?: string, key?: RouteKey) => {
     // Hide routes whose backend module is not loaded.
     if (key && !isRouteModuleEnabled(key, enabledModules)) return false;
+    if (key === 'ai-assistant') {
+      if (rbacMe?.is_readonly !== false) return false;
+      if (!impersonation && rbacMe?.is_superuser) return true;
+      return [
+        'ai_assistant.view_modelprofile',
+        'ai_assistant.view_executionsettings',
+        'ai_assistant.view_agentconfig',
+        'ai_assistant.view_httptoolconfig',
+        'ai_assistant.view_externalmcpserver',
+        'ai_assistant.view_skillconfig',
+        'ai_assistant.review_all_modelusage',
+      ].some((permission) => effectivePermissions.includes(permission));
+    }
     if (key === 'system-settings' || key === 'module-management') {
       return !impersonation && Boolean(rbacMe?.is_staff);
     }
@@ -334,6 +349,7 @@ export default function BasicLayout({
 
   return (
     <ConfigProvider theme={antdThemeConfig}>
+      <AssistantPageContextProvider key={impersonation?.userId ?? 'current-user'} pathname={pathname}>
       <Layout
         className={uiTheme === 'dark' ? 'theme-dark' : 'theme-light'}
         style={{
@@ -467,6 +483,7 @@ export default function BasicLayout({
           onNavigate={(path) => router.push(path)}
         />
 
+        <AssistantWorkspace pathname={pathname} readonly={rbacMe?.is_readonly !== false}>
         <Layout style={{ flex: 1, minWidth: 0, background: 'var(--bg-main)', transition: 'background-color 180ms ease' }}>
           <Header style={{ background: 'var(--bg-header)', padding: 0, borderBottom: 'none', color: 'var(--text-primary)' }}>
             <HeaderBar
@@ -481,12 +498,14 @@ export default function BasicLayout({
             />
           </Header>
           <Content style={{ minWidth: 0, padding: 24, overflowX: 'hidden', background: 'var(--bg-main)', color: 'var(--text-primary)' }}>
-            <div key={pathname} className="siem-page-transition" style={{ minWidth: 0, maxWidth: '100%' }}>
+            <div id="argus-page-content" key={pathname} className="siem-page-transition" style={{ minWidth: 0, maxWidth: '100%' }}>
               {content}
             </div>
           </Content>
         </Layout>
+        </AssistantWorkspace>
       </Layout>
+      </AssistantPageContextProvider>
     </ConfigProvider>
   );
 }

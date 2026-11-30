@@ -171,3 +171,30 @@ class SplunkRulePublication(models.Model):
     class Meta:
         db_table = 'detection_splunk_publication'
         constraints = [models.UniqueConstraint(fields=['rule', 'integration'], name='unique_splunk_rule_target')]
+
+
+class ClickStackRulePublication(models.Model):
+    """Durable state for the two HyperDX resources belonging to a rule/target."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    rule = models.ForeignKey(LocalDetectionRule, on_delete=models.PROTECT, related_name='clickstack_publications')
+    integration = models.ForeignKey('integrations.Integration', on_delete=models.PROTECT, related_name='clickstack_publications')
+    config = models.JSONField(default=dict)
+    saved_search_id = models.CharField(max_length=24, blank=True, default='')
+    alert_id = models.CharField(max_length=24, blank=True, default='')
+    published_version = models.IntegerField(null=True, blank=True)
+    published_source_hash = models.CharField(max_length=64, blank=True, default='')
+    published_config = models.JSONField(default=dict)
+    published_query = models.TextField(blank=True, default='')
+    published_parameters = models.JSONField(default=dict)
+    pending_payload = models.JSONField(default=dict)
+    status = models.CharField(max_length=32, default='draft')
+    message = models.CharField(max_length=255, blank=True, default='')
+    operation_id = models.UUIDField(null=True, blank=True)
+    busy_until = models.DateTimeField(null=True, blank=True)
+    updated_by = models.CharField(max_length=150, blank=True, default='')
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'detection_clickstack_publication'
+        constraints = [models.UniqueConstraint(fields=['rule', 'integration'], name='unique_clickstack_rule_target')]

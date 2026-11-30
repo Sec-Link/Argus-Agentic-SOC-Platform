@@ -15,7 +15,8 @@ class Integration(models.Model):
     Fields:
     - id: UUID primary key
     - name: human-readable integration name
-    - type: elasticsearch, kibana, splunk_search, or splunk_rule_publisher
+    - type: elasticsearch, kibana, splunk_search, splunk_rule_publisher,
+      clickhouse, or clickstack_rule_publisher
     - config: connection settings and metadata
     - created_at / updated_at: managed timestamps
     """
