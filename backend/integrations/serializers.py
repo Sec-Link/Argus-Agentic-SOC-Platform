@@ -92,6 +92,39 @@ DEFAULT_CLICKHOUSE_FIELDS = {key: key for key in ('alert_id', 'timestamp', 'seve
 CLICKHOUSE_IDENTIFIER = r'^[A-Za-z_][A-Za-z0-9_]{0,62}$'
 
 
+class ClickStackConfigSerializer(serializers.Serializer):
+    host = serializers.URLField(max_length=512)
+    api_key = serializers.CharField(max_length=4096, allow_blank=True, required=False, trim_whitespace=True)
+    verify_certs = serializers.BooleanField(default=True)
+    source_id = serializers.RegexField(r'^[a-fA-F0-9]{24}$', required=False, allow_blank=True, default='')
+    webhook_id = serializers.RegexField(r'^[a-fA-F0-9]{24}$', required=False, allow_blank=True, default='')
+
+    def validate_host(self, value):
+        return validate_http_origin(value)
+
+
+def validate_clickstack_config(config, previous=None):
+    if not isinstance(config, dict):
+        raise serializers.ValidationError({'config': 'Expected an object.'})
+    previous = previous or {}
+    if config.get('api_key') == REDACTED_VALUE:
+        raise serializers.ValidationError({'config': {'api_key': 'Enter a new API key or leave blank to keep it.'}})
+    merged = {**previous, **config}
+    if previous.get('api_key') and not config.get('api_key'):
+        try:
+            merged['api_key'] = decrypt_secret(previous['api_key'])
+        except ValueError:
+            raise serializers.ValidationError({'config': {'api_key': 'Re-enter the ClickStack API key.'}}) from None
+    validator = ClickStackConfigSerializer(data=merged)
+    validator.is_valid(raise_exception=True)
+    result = dict(validator.validated_data)
+    if not result.get('api_key'):
+        raise serializers.ValidationError({'config': {'api_key': 'A HyperDX Personal API Access Key is required.'}})
+    if previous and result['host'] != previous.get('host') and not config.get('api_key'):
+        raise serializers.ValidationError({'config': {'api_key': 'Re-enter the API key when changing the host.'}})
+    return result
+
+
 class ClickHouseConfigSerializer(serializers.Serializer):
     host = serializers.URLField(max_length=512)
     username = serializers.CharField(max_length=256, default='default')
@@ -164,7 +197,7 @@ class IntegrationSerializer(serializers.ModelSerializer):
         data = super().to_representation(instance)
         request = self.context.get('request') if hasattr(self, 'context') else None
         user = getattr(request, 'user', None) if request else None
-        if instance.type in {'splunk_search', 'splunk_rule_publisher', 'clickhouse'}:
+        if instance.type in {'splunk_search', 'splunk_rule_publisher', 'clickhouse', 'clickstack_rule_publisher'}:
             cfg = dict(data.get('config') or {})
             for key in SENSITIVE_CONFIG_KEYS:
                 value = cfg.pop(key, None)
@@ -182,9 +215,9 @@ class IntegrationSerializer(serializers.ModelSerializer):
 
     def validate(self, data):
         t = data.get('type') or (self.instance.type if self.instance else None)
-        if t and t not in {'elasticsearch', 'kibana', 'splunk_search', 'splunk_rule_publisher', 'clickhouse'}:
+        if t and t not in {'elasticsearch', 'kibana', 'splunk_search', 'splunk_rule_publisher', 'clickhouse', 'clickstack_rule_publisher'}:
             raise serializers.ValidationError('Unsupported integration type.')
-        if self.instance and self.instance.type != t and {self.instance.type, t} & {'splunk_search', 'splunk_rule_publisher', 'clickhouse'}:
+        if self.instance and self.instance.type != t and {self.instance.type, t} & {'splunk_search', 'splunk_rule_publisher', 'clickhouse', 'clickstack_rule_publisher'}:
             raise serializers.ValidationError('Create a separate integration to change connector type.')
         if t in {'splunk_search', 'splunk_rule_publisher'}:
             previous = self.instance.config if self.instance else None
@@ -197,4 +230,10 @@ class IntegrationSerializer(serializers.ModelSerializer):
             previous = self.instance.config if self.instance else None
             data['config'] = validate_clickhouse_config(data.get('config', {}), previous)
             data['config']['password'] = encrypt_secret(data['config']['password'])
+        if t == 'clickstack_rule_publisher':
+            previous = self.instance.config if self.instance else None
+            data['config'] = validate_clickstack_config(data.get('config', {}), previous)
+            if self.instance and data['config']['host'] != previous.get('host') and self.instance.clickstack_publications.exists():
+                raise serializers.ValidationError('Remove ClickStack rule bindings before changing the publisher host.')
+            data['config']['api_key'] = encrypt_secret(data['config']['api_key'])
         return data

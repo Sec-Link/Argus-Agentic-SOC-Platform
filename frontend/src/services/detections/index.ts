@@ -35,4 +35,10 @@ export {
   saveSplunkRulePublication,
   runSplunkRulePublication,
   deleteSplunkRulePublication,
+  type ClickStackRuleConfig,
+  type ClickStackRulePublication,
+  listClickStackRulePublications,
+  saveClickStackRulePublication,
+  runClickStackRulePublication,
+  deleteClickStackRulePublication,
 } from '../../api';

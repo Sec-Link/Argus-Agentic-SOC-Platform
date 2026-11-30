@@ -1,6 +1,7 @@
 import React from "react";
 import { Button, Card, Checkbox, Input, Popconfirm, Segmented, Select, Space, Tag, Tooltip, Typography } from "antd";
 import SplunkRulePanel from './SplunkRulePanel';
+import ClickStackRulePanel from './ClickStackRulePanel';
 
 import type { DetectionRuleDetail } from "services/detections";
 import {
@@ -84,6 +85,7 @@ type Props = {
   onSetScheduleInterval: (value: string) => void;
   onSetScheduleFrom: (value: string) => void;
   onSplunkChanged?: () => Promise<void>;
+  onClickStackChanged?: () => Promise<void>;
 };
 
 const TACTIC_TAGS = [
@@ -197,7 +199,7 @@ export default function DetectionRuleDetail(props: Props) {
         <Button onClick={props.onBack}>Back to List</Button>
         <Space wrap>
           <Segmented value={target} onChange={value => setTarget(String(value))}
-            options={[{ value: 'elastic', label: 'Elastic' }, { value: 'splunk', label: 'Splunk' }]} />
+            options={[{ value: 'elastic', label: 'Elastic' }, { value: 'splunk', label: 'Splunk' }, { value: 'clickstack', label: 'ClickStack' }]} />
           <Button onClick={props.onEdit}>Edit</Button>
           {target === 'elastic' && <>
             <Button loading={props.rulePreviewLoading} onClick={props.onPreview}>Preview in Kibana</Button>
@@ -220,7 +222,8 @@ export default function DetectionRuleDetail(props: Props) {
         <TagsCard tags={Array.isArray(meta.tags) ? meta.tags.map((t: unknown) => String(t)) : []} onSave={props.onSaveTags} unpublished={props.tagsUnpublished} />
       </div>
 
-      {target === 'splunk' ? <SplunkRulePanel key={props.detail.id} rule={props.detail} versions={props.versions} onChanged={props.onSplunkChanged} /> : <>
+      {target === 'splunk' ? <SplunkRulePanel key={props.detail.id} rule={props.detail} versions={props.versions} onChanged={props.onSplunkChanged} />
+        : target === 'clickstack' ? <ClickStackRulePanel key={props.detail.id} rule={props.detail} versions={props.versions} onChanged={props.onClickStackChanged} /> : <>
       <Card
         size="small"
         title="Kibana Detection Rule"

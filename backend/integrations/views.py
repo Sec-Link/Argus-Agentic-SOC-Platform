@@ -9,9 +9,13 @@ from .serializers import IntegrationSerializer, SplunkFetchSerializer, validate_
 from .splunk import SplunkError, test_connection as test_splunk
 from .serializers import validate_clickhouse_config
 from .clickhouse import ClickHouseError, ClickHouseFetchInProgress, test_connection as test_clickhouse
+from .clickstack import discover as discover_clickstack
+from .serializers import validate_clickstack_config
 from rest_framework.decorators import api_view
 from requests.auth import HTTPBasicAuth
 from rest_framework.permissions import IsAuthenticated
+from django.db import transaction
+from rest_framework.exceptions import ValidationError
 from accounts.permissions import DenyReadonlyUser, HasDjangoPermissions, RbacModelPermissions
 from django.utils.dateparse import parse_datetime
 import os
@@ -102,18 +106,36 @@ class IntegrationViewSet(viewsets.ModelViewSet):
         self._activate_alerts_es_config(integration)
 
     def perform_update(self, serializer):
+        if serializer.instance.type == 'clickstack_rule_publisher':
+            with transaction.atomic():
+                current = Integration.objects.select_for_update().get(pk=serializer.instance.pk)
+                target = serializer.validated_data.get('config', current.config)['host']
+                if target != current.config['host'] and current.clickstack_publications.exists():
+                    raise ValidationError('Remove ClickStack rule bindings before changing the publisher host.')
+                serializer.instance = current
+                serializer.save()
+            return
         integration = serializer.save()
         self._activate_alerts_es_config(integration)
 
     def perform_destroy(self, instance):
+        if instance.type == 'clickstack_rule_publisher':
+            with transaction.atomic():
+                current = Integration.objects.select_for_update().get(pk=instance.pk)
+                if current.clickstack_publications.exists():
+                    raise ValidationError('Remove ClickStack rule bindings before deleting this publisher.')
+                current.delete()
+            return
         if instance.type == 'splunk_rule_publisher' and instance.detection_publications.exists():
-            from rest_framework.exceptions import ValidationError
             raise ValidationError('Remove Splunk rule bindings before deleting this publisher.')
         instance.delete()
 
     @action(detail=True, methods=['post'])
     def test(self, request, pk=None):
         it = self.get_object()
+        if it.type == 'clickstack_rule_publisher':
+            payload = request.data.get('config', {}) if isinstance(request.data, dict) else request.data
+            return Response(discover_clickstack(validate_clickstack_config(payload, it.config)))
         if it.type == 'clickhouse':
             payload = request.data.get('config', {}) if isinstance(request.data, dict) else request.data
             cfg = validate_clickhouse_config(payload, it.config)
@@ -197,6 +219,15 @@ def test_clickhouse_connection(request):
 
 
 test_clickhouse_connection.cls.required_permissions = {'POST': 'integrations.change_integration'}
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated, DenyReadonlyUser, HasDjangoPermissions])
+def test_clickstack_connection(request):
+    return Response(discover_clickstack(validate_clickstack_config(request.data)))
+
+
+test_clickstack_connection.cls.required_permissions = {'POST': 'integrations.change_integration'}
 
 
 @api_view(['POST'])
