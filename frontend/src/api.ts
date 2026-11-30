@@ -1,4 +1,6 @@
+import type { MonitoringPlatform, SplunkCoverageTimeRange } from './types';
 import axios, { InternalAxiosRequestConfig } from 'axios';
+import { readPageChatStream, pageChatHttpError, PageChatStreamError, type PageChatEvent } from './services/aiAssistant/stream';
 
 let accessToken: string | null = null;
 
@@ -286,13 +288,14 @@ export async function fetchAlerts(
   return res.data;
 }
 
-export async function fetchDashboard(params?: { start_time?: string; end_time?: string; all_time?: boolean }) {
+export async function fetchDashboard(params?: { start_time?: string; end_time?: string; all_time?: boolean; platform?: MonitoringPlatform }, signal?: AbortSignal) {
   const qp = new URLSearchParams();
   qp.set('_ts', String(Date.now()));
   if (params?.all_time) qp.set('all_time', 'true');
   if (params?.start_time) qp.set('start_time', params.start_time);
   if (params?.end_time) qp.set('end_time', params.end_time);
-  const res = await client.get(`/alerts/dashboard/?${qp.toString()}`);
+  if (params?.platform) qp.set('platform', params.platform);
+  const res = await client.get(`/alerts/dashboard/?${qp.toString()}`, { signal });
   return res.data;
 }
 
@@ -537,19 +540,12 @@ export async function fetchSlaTicketHandleLogs(ticketNumber: string) {
 export async function generateSlaTicketAiAssistant(
   ticketNumber: string,
   payload: {
+    model_profile_id: string;
     alert_json?: any;
     trigger_rule?: string;
     related_logs?: string[];
-    api_key?: string;
-    model?: string;
-    base_url?: string;
-    timeout_seconds?: number;
     enabled?: boolean;
     mcp_enabled?: boolean;
-    mcp_base_url?: string;
-    mcp_servers?: Array<{ endpoint?: string; title?: string }>;
-    mcp_token?: string;
-    mcp_timeout_seconds?: number;
     skills?: Array<{
       name?: string;
       version?: string;
@@ -568,20 +564,13 @@ export async function generateSlaTicketAiAssistant(
 export async function generateSlaTicketAiMention(
   ticketNumber: string,
   payload: {
+    model_profile_id: string;
     prompt: string;
     alert_json?: any;
     trigger_rule?: string;
     related_logs?: string[];
-    api_key?: string;
-    model?: string;
-    base_url?: string;
-    timeout_seconds?: number;
     enabled?: boolean;
     mcp_enabled?: boolean;
-    mcp_base_url?: string;
-    mcp_servers?: Array<{ endpoint?: string; title?: string }>;
-    mcp_token?: string;
-    mcp_timeout_seconds?: number;
     skills?: Array<{
       name?: string;
       version?: string;
@@ -632,16 +621,6 @@ export async function fetchTicketPlaybookWorkplan(ticketNumber: string) {
   return res.data;
 }
 
-export async function testAiAssistantConnectivity(payload: {
-  api_key?: string;
-  model?: string;
-  base_url?: string;
-  timeout_seconds?: number;
-}) {
-  const res = await client.post('/ai-assistant/test-connectivity/', payload);
-  return res.data;
-}
-
 export async function fetchAiAssistantMcpMonitor(params?: {
   tool?: string;
   status?: 'all' | 'completed' | 'failed' | 'running';
@@ -669,26 +648,100 @@ export async function fetchAiAssistantSkillMonitor() {
 }
 
 export async function aiAssistantChat(payload: {
+  model_profile_id: string;
   message: string;
   messages?: Array<{ role: string; content: any }>;
   ticket_number?: string;
-  api_key?: string;
-  model?: string;
-  base_url?: string;
-  timeout_seconds?: number;
   max_iterations?: number;
 }) {
   const res = await client.post('/ai-assistant/chat/', payload);
   return res.data;
 }
 
+export interface PageChatContext {
+  kind?: 'page' | 'ticket_detail' | 'ticket_list';
+  path: string;
+  title: string;
+  content: string;
+}
+
+export interface PageChatMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export interface PageChatRequest {
+  message: string;
+  messages?: PageChatMessage[];
+  conversation_id?: string;
+  revision?: number;
+  context_options?: { share_page: boolean; include_content: boolean };
+  /** Up to three enabled specialist names. Omit to let the coordinator choose. */
+  agent_names?: string[];
+  page_context?: PageChatContext;
+  model_profile_id: string;
+}
+
+export async function aiAssistantPageChat(payload: PageChatRequest, signal?: AbortSignal): Promise<{ response: string }> {
+  const res = await client.post('/ai-assistant/page-chat/', payload, { signal });
+  return res.data;
+}
+
+export async function streamAiAssistantPageChat(
+  payload: PageChatRequest,
+  onEvent: (event: PageChatEvent) => void,
+  signal: AbortSignal,
+): Promise<void> {
+  if (localStorage.getItem('siem_is_readonly') === '1') {
+    throw pageChatHttpError(403);
+  }
+  const csrfToken = getCookie('csrftoken');
+  let response: Response;
+  try {
+    response = await fetch(`${resolveApiBase()}/ai-assistant/page-chat/`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'text/event-stream',
+        ...(accessToken ? { Authorization: `Token ${accessToken}` } : {}),
+        ...(csrfToken ? { 'X-CSRFToken': csrfToken } : {}),
+      },
+      credentials: 'include',
+      cache: 'no-store',
+      signal,
+      body: JSON.stringify({ ...payload, stream: true }),
+    });
+  } catch {
+    signal.throwIfAborted();
+    throw new PageChatStreamError({
+      code: 'client_network_error', stage: 'connection',
+      message: 'Could not connect to the chat server. Check your connection, proxy and backend availability.',
+    });
+  }
+  if (!response.ok || !response.body || !response.headers.get('content-type')?.includes('text/event-stream')) {
+    await response.body?.cancel().catch(() => {});
+    if (!response.ok) throw pageChatHttpError(response.status, response.headers.get('X-Argus-Chat-Error'));
+    throw new PageChatStreamError({
+      code: 'client_invalid_response', stage: 'connection', status_code: response.status,
+      message: 'The chat server did not return a readable event stream. Check the backend and proxy configuration.',
+    });
+  }
+  await readPageChatStream(response.body, onEvent, signal);
+}
+
+export async function decidePageChatApproval(executionId: string, decision: 'approve' | 'reject', signal?: AbortSignal): Promise<void> {
+  await client.post(`/ai-assistant/page-chat/approvals/${encodeURIComponent(executionId)}/`, { decision }, { signal });
+}
+
 export async function fetchSlaTicketAiChatHistory(
   ticketNumber: string,
-  params?: { limit?: number; before?: string }
+  params?: { limit?: number; before?: string; scope?: 'mine' | 'all'; owner_id?: number }
 ) {
   const qp = new URLSearchParams();
   if (params?.limit) qp.set('limit', String(params.limit));
   if (params?.before) qp.set('before', params.before);
+  if (params?.scope) qp.set('scope', params.scope);
+  if (params?.owner_id) qp.set('owner_id', String(params.owner_id));
   const q = qp.toString();
   const res = await client.get(
     `${TICKETS_BASE}/${encodeURIComponent(ticketNumber)}/ai_chat_history/${q ? `?${q}` : ''}`
@@ -719,12 +772,122 @@ export async function listAiAssistantMcpServers() {
   return res.data;
 }
 
+export interface ToolAccessRole {
+  id: number;
+  name: string;
+}
+
+export async function listAiAssistantToolAccessRoles(): Promise<ToolAccessRole[]> {
+  const res = await client.get('/ai-assistant/tool-access-roles/');
+  return res.data;
+}
+
+export interface HttpToolParameter {
+  name: string;
+  type: 'string' | 'integer' | 'number' | 'boolean';
+  description: string;
+  required: boolean;
+}
+
+export interface HttpToolFields {
+  name: string;
+  description: string;
+  enabled: boolean;
+  requires_approval: boolean;
+  method: 'GET' | 'POST';
+  url: string;
+  parameters: HttpToolParameter[];
+  query_params: Record<string, string | number | boolean | null>;
+  body_template: Record<string, unknown> | null;
+  auth_type: 'none' | 'bearer' | 'header';
+  auth_header: string;
+  auth_prefix: string;
+  timeout_seconds: number;
+}
+
+export interface HttpToolConfig extends HttpToolFields {
+  id: number;
+  use_group_ids: number[];
+  has_auth_secret: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export type HttpToolWrite = HttpToolFields & { use_group_ids?: number[]; auth_secret?: string; clear_auth_secret?: boolean };
+
+export async function listAiAssistantHttpTools(page = 1, pageSize = 20): Promise<{
+  count: number; next: string | null; previous: string | null; results: HttpToolConfig[];
+}> {
+  const res = await client.get('/ai-assistant/http-tools/', { params: { page, page_size: pageSize } });
+  return res.data;
+}
+
+export async function createAiAssistantHttpTool(payload: HttpToolWrite): Promise<HttpToolConfig> {
+  const res = await client.post('/ai-assistant/http-tools/', payload);
+  return res.data;
+}
+
+export async function updateAiAssistantHttpTool(name: string, payload: Partial<HttpToolWrite>): Promise<HttpToolConfig> {
+  const res = await client.patch(`/ai-assistant/http-tools/${encodeURIComponent(name)}/`, payload);
+  return res.data;
+}
+
+export async function deleteAiAssistantHttpTool(name: string): Promise<void> {
+  await client.delete(`/ai-assistant/http-tools/${encodeURIComponent(name)}/`);
+}
+
+export interface AssistantAgentCatalogEntry {
+  name: string;
+  title: string;
+  role: string;
+}
+
+export interface AssistantAgentFields extends AssistantAgentCatalogEntry {
+  instructions: string;
+  enabled: boolean;
+  max_iterations: number;
+  max_delegations: number;
+}
+
+export interface AssistantAgentConfig extends AssistantAgentFields {
+  id: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export async function listAiAssistantAgents(page = 1, pageSize = 20): Promise<{
+  count: number; next: string | null; previous: string | null; results: AssistantAgentConfig[];
+}> {
+  const res = await client.get('/ai-assistant/agents/', { params: { page, page_size: pageSize } });
+  return res.data;
+}
+
+export async function fetchAiAssistantAgentCatalog(signal?: AbortSignal): Promise<AssistantAgentCatalogEntry[]> {
+  const res = await client.get('/ai-assistant/agents/catalog/', { signal });
+  return res.data;
+}
+
+export async function createAiAssistantAgent(payload: AssistantAgentFields): Promise<AssistantAgentConfig> {
+  const res = await client.post('/ai-assistant/agents/', payload);
+  return res.data;
+}
+
+export async function updateAiAssistantAgent(name: string, payload: Partial<AssistantAgentFields>): Promise<AssistantAgentConfig> {
+  const res = await client.patch(`/ai-assistant/agents/${encodeURIComponent(name)}/`, payload);
+  return res.data;
+}
+
+export async function deleteAiAssistantAgent(name: string): Promise<void> {
+  await client.delete(`/ai-assistant/agents/${encodeURIComponent(name)}/`);
+}
+
 export async function createAiAssistantMcpServer(payload: {
   name: string;
   endpoint: string;
   title?: string;
   token?: string;
   enabled?: boolean;
+  use_group_ids?: number[];
   extra?: any;
 }) {
   const res = await client.post('/ai-assistant/external-mcp/', payload);
@@ -735,10 +898,30 @@ export async function updateAiAssistantMcpServer(name: string, payload: Partial<
   endpoint: string;
   title: string;
   token: string;
+  clear_token: boolean;
   enabled: boolean;
+  use_group_ids: number[];
   extra: any;
+  tool_approvals: Record<string, boolean>;
+  approval_policy_version: string;
 }>) {
   const res = await client.put(`/ai-assistant/external-mcp/${encodeURIComponent(name)}/`, payload);
+  return res.data;
+}
+
+export interface AssistantMcpTool {
+  name: string;
+  description: string;
+  input_schema: Record<string, unknown>;
+  requires_approval: boolean;
+}
+
+export async function fetchAiAssistantMcpTools(name: string, signal?: AbortSignal): Promise<{
+  tools: AssistantMcpTool[];
+  tool_approvals: Record<string, boolean>;
+  updated_at: string;
+}> {
+  const res = await client.get(`/ai-assistant/external-mcp/${encodeURIComponent(name)}/tools/`, { signal });
   return res.data;
 }
 
@@ -882,6 +1065,35 @@ export async function fetchSplunkIntegrationData(id: string, size = 500): Promis
   return result.data;
 }
 
+export type ClickHouseField = 'alert_id' | 'timestamp' | 'severity' | 'message' | 'title' | 'rule_id' | 'description' | 'category' | 'status';
+
+export type ClickHouseConfig = {
+  host: string;
+  username: string;
+  password?: string;
+  password_configured?: boolean;
+  verify_certs: boolean;
+  database: string;
+  table: string;
+  lookback_hours: number;
+  field_mapping: Partial<Record<ClickHouseField, string>>;
+};
+
+export type ClickHouseIntegration = { id: string; name: string; type: 'clickhouse'; config: ClickHouseConfig };
+export type ClickHouseConnectionTestResult = { ok: boolean; status: number; server_info: { version: string } };
+export type ClickHouseFetchResult = {
+  ok: boolean; fetched: number; inserted: number; updated: number; skipped: number;
+  limit_reached?: boolean; errors: string[];
+};
+
+export async function testClickHouseIntegration(config: ClickHouseConfig): Promise<ClickHouseConnectionTestResult> {
+  return (await client.post('/integrations/test_clickhouse', config, { timeout: 65000 })).data;
+}
+
+export async function fetchClickHouseIntegrationData(id: string, size = 500): Promise<ClickHouseFetchResult> {
+  return (await client.post(`/integrations/${encodeURIComponent(id)}/fetch-data/`, { size }, { timeout: 65000 })).data;
+}
+
 export async function testEsIntegration(payload:any){
   const r = await client.post('/integrations/test_es', payload)
   return r.data
@@ -964,42 +1176,47 @@ export async function deleteIntegration(id:string){
 
 export default client
 
-export async function fetchDashboardConversionStats(params?: { start_time?: string; end_time?: string; all_time?: boolean }) {
+export async function fetchDashboardConversionStats(params?: { start_time?: string; end_time?: string; all_time?: boolean; platform?: MonitoringPlatform }) {
   const qp = new URLSearchParams();
   // Dashboard chart APIs live under the dashboard module, not tickets.
   if (params?.all_time) qp.set('all_time', 'true');
   if (params?.start_time) qp.set('created_from', params.start_time);
   if (params?.end_time) qp.set('created_to', params.end_time);
+  if (params?.platform) qp.set('platform', params.platform);
   const suffix = qp.toString() ? `?${qp.toString()}` : '';
   const r = await client.get(`/dashboards/conversion-stats/${suffix}`);
   return r.data;
 }
 
-export async function fetchDashboardEventFlow(params?: { start_time?: string; end_time?: string; all_time?: boolean }) {
+export async function fetchDashboardEventFlow(params?: { start_time?: string; end_time?: string; all_time?: boolean; platform?: MonitoringPlatform }) {
   const qp = new URLSearchParams();
   if (params?.start_time) qp.set('created_from', params.start_time);
   if (params?.end_time) qp.set('created_to', params.end_time);
+  if (params?.platform) qp.set('platform', params.platform);
   const suffix = qp.toString() ? `?${qp.toString()}` : '';
   const r = await client.get(`/dashboards/event-flow/${suffix}`);
   return r.data;
 }
 
-export async function fetchDashboardSankeyStats(params?: { start_time?: string; end_time?: string }) {
+export async function fetchDashboardSankeyStats(params?: { start_time?: string; end_time?: string; platform?: MonitoringPlatform }) {
   const qp = new URLSearchParams();
   if (params?.start_time) qp.set('created_from', params.start_time);
   if (params?.end_time) qp.set('created_to', params.end_time);
+  if (params?.platform) qp.set('platform', params.platform);
   const suffix = qp.toString() ? `?${qp.toString()}` : '';
   const r = await client.get(`/dashboards/sankey-stats/${suffix}`);
   return r.data;
 }
 
-export async function fetchDashboardAttackCoverage() {
-  const r = await client.get('/dashboards/attack-coverage/');
+export async function fetchDashboardAttackCoverage(platform?: MonitoringPlatform) {
+  const suffix = platform ? `?platform=${platform}` : '';
+  const r = await client.get(`/dashboards/attack-coverage/${suffix}`);
   return r.data;
 }
 
-export async function fetchDashboardLogSourceCoverage(days = 7) {
-  const r = await client.get(`/dashboards/log-source-coverage/?days=${days}`);
+export async function fetchDashboardLogSourceCoverage(days = 7, platform?: MonitoringPlatform) {
+  const suffix = platform ? `&platform=${platform}` : '';
+  const r = await client.get(`/dashboards/log-source-coverage/?days=${days}${suffix}`);
   return r.data;
 }
 
@@ -1013,67 +1230,75 @@ export async function syncAttackCatalog(url?: string) {
   return r.data;
 }
 
-export async function fetchLogSourceCategories() {
-  const r = await client.get('/dashboards/log-source-categories/');
+const logSourcePath = (path: string, platform?: MonitoringPlatform) =>
+  `/dashboards/log-source-categories/${path}${platform ? `?platform=${platform}` : ''}`;
+
+export async function fetchLogSourceCategories(platform?: MonitoringPlatform) {
+  const r = await client.get(logSourcePath('', platform));
   return Array.isArray(r.data) ? r.data : r.data?.results ?? [];
 }
 
-export async function createLogSourceCategory(payload: Record<string, unknown>) {
-  const r = await client.post('/dashboards/log-source-categories/', payload);
+export async function createLogSourceCategory(payload: Record<string, unknown>, platform?: MonitoringPlatform) {
+  const r = await client.post(logSourcePath('', platform), payload);
   return r.data;
 }
 
-export async function updateLogSourceCategory(id: number, payload: Record<string, unknown>) {
-  const r = await client.patch(`/dashboards/log-source-categories/${id}/`, payload);
+export async function updateLogSourceCategory(id: number, payload: Record<string, unknown>, platform?: MonitoringPlatform) {
+  const r = await client.patch(logSourcePath(`${id}/`, platform), payload);
   return r.data;
 }
 
-export async function uploadLogSourceCategoryIcon(id: number, file: File) {
+export async function uploadLogSourceCategoryIcon(id: number, file: File, platform?: MonitoringPlatform) {
   const form = new FormData();
   form.append('file', file);
-  const r = await client.post(`/dashboards/log-source-categories/${id}/icon/`, form, { headers: { 'Content-Type': 'multipart/form-data' } });
+  const r = await client.post(logSourcePath(`${id}/icon/`, platform), form, { headers: { 'Content-Type': 'multipart/form-data' } });
   return r.data;
 }
 
-export async function deleteLogSourceCategoryIcon(id: number) {
-  const r = await client.delete(`/dashboards/log-source-categories/${id}/icon/`);
+export async function deleteLogSourceCategoryIcon(id: number, platform?: MonitoringPlatform) {
+  const r = await client.delete(logSourcePath(`${id}/icon/`, platform));
   return r.data;
 }
 
-export async function deleteLogSourceCategory(id: number) {
-  await client.delete(`/dashboards/log-source-categories/${id}/`);
+export async function deleteLogSourceCategory(id: number, platform?: MonitoringPlatform) {
+  await client.delete(logSourcePath(`${id}/`, platform));
 }
 
-export async function previewLogSourceMatchers(matchers: string[]) {
-  const r = await client.post('/dashboards/log-source-categories/preview/', { matchers });
-  return r.data as { es_available: boolean; window_days?: number; indices: Array<{ index: string; docs: number }> };
+export async function previewLogSourceMatchers(matchers: string[], platform?: MonitoringPlatform, timeRange?: SplunkCoverageTimeRange) {
+  const payload = { matchers, ...(platform === 'splunk' && timeRange ? { time_range: timeRange } : {}) };
+  const r = await client.post(logSourcePath('preview/', platform), payload);
+  return r.data as { es_available: boolean; window_days?: number; time_range?: SplunkCoverageTimeRange;
+    reason?: string; warnings?: string[]; truncated?: boolean; indices: Array<{ index: string; docs: number }> };
 }
 
-export async function fetchDiscoveredLogSources() {
-  const r = await client.get('/dashboards/log-source-categories/discover/');
+export async function fetchDiscoveredLogSources(platform?: MonitoringPlatform) {
+  const r = await client.get(logSourcePath('discover/', platform));
   return r.data as import('./types').LogSourceDiscovery;
 }
 
-export async function rescanLogSources() {
-  const r = await client.post('/dashboards/log-source-categories/discover/rescan/');
+export interface SplunkScanTarget { integration_id: string; indices: string[]; time_range?: SplunkCoverageTimeRange }
+
+export async function rescanLogSources(platform?: MonitoringPlatform, target?: SplunkScanTarget) {
+  const r = await client.post(logSourcePath('discover/rescan/', platform), target);
   return r.data as import('./types').LogSourceDiscovery;
 }
 
 export async function saveLogSourceMappings(
   mappings: Array<{ source_key: string; category_id?: number | null; ignored?: boolean }>,
+  platform?: MonitoringPlatform,
 ) {
-  const r = await client.post('/dashboards/log-source-categories/mappings/', { mappings });
+  const r = await client.post(logSourcePath('mappings/', platform), { mappings });
   return r.data as { updated: number };
 }
 
-export async function resetLogSourceMappings(sourceKeys: string[]) {
-  const r = await client.post('/dashboards/log-source-categories/mappings/reset/', { source_keys: sourceKeys });
+export async function resetLogSourceMappings(sourceKeys: string[], platform?: MonitoringPlatform) {
+  const r = await client.post(logSourcePath('mappings/reset/', platform), { source_keys: sourceKeys });
   return r.data as { reset: number };
 }
 
-export async function fetchLogSourceCategoryOptions() {
-  const r = await client.get('/dashboards/log-source-categories/options/');
-  return r.data as { asset_types: string[] };
+export async function fetchLogSourceCategoryOptions(platform?: MonitoringPlatform) {
+  const r = await client.get(logSourcePath('options/', platform));
+  return r.data as { asset_types: string[]; integrations?: Array<{ id: string; name: string; index: string }>; targets?: Partial<SplunkScanTarget> };
 }
 
 export async function fetchRiskFunnel() {
