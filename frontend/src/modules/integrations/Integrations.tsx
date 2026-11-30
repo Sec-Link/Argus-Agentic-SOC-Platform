@@ -24,8 +24,9 @@ import {
 import { getIsReadonly } from 'lib/auth';
 import SplunkIntegrations from './SplunkIntegrations';
 import ClickHouseIntegrations from './ClickHouseIntegrations';
+import ClickStackIntegrations from './ClickStackIntegrations';
 import { Database } from 'lucide-react';
-import type { ClickHouseIntegration } from 'services/integrations';
+import type { ClickHouseIntegration, ClickStackIntegration } from 'services/integrations';
 
 const { Title, Text } = Typography;
 
@@ -80,6 +81,8 @@ const Integrations: React.FC = () => {
   const [splunkOpen, setSplunkOpen] = useState(false);
   const [clickhouseOpen, setClickhouseOpen] = useState(false);
   const [clickhouseId, setClickhouseId] = useState('');
+  const [clickstackOpen, setClickstackOpen] = useState(false);
+  const [clickstackId, setClickstackId] = useState('');
   const [publisherOpen, setPublisherOpen] = useState(false);
   const [publisherId, setPublisherId] = useState('');
   const [isReadonly, setIsReadonly] = useState(false);
@@ -410,10 +413,12 @@ const Integrations: React.FC = () => {
   const clickhouseItems = items.filter((item: any) => item?.type === 'clickhouse') as ClickHouseIntegration[];
   const clickhouseItem = clickhouseId === 'new' ? undefined : clickhouseItems.find(item => item.id === clickhouseId) || clickhouseItems[0];
   const publisherItems = items.filter((item: any) => item?.type === 'splunk_rule_publisher');
+  const clickstackItems = items.filter(item => item?.type === 'clickstack_rule_publisher') as ClickStackIntegration[];
+  const clickstackItem = clickstackId === 'new' ? undefined : clickstackItems.find(item => item.id === clickstackId) || clickstackItems[0];
   const publisherItem = publisherId === 'new' ? undefined : publisherItems.find((item: any) => item.id === publisherId) || publisherItems[0];
 
   type IntegrationCardConfig = {
-    key: 'elastic' | 'kibana' | 'splunk' | 'splunk-publisher' | 'clickhouse';
+    key: 'elastic' | 'kibana' | 'splunk' | 'splunk-publisher' | 'clickhouse' | 'clickstack-publisher';
     title: string;
     subtitle: string;
     description: string;
@@ -428,6 +433,12 @@ const Integrations: React.FC = () => {
   const elasticInstalled = Boolean(elkItems[0]?.id && elkItems[0]?.config?.host);
   const kibanaInstalled = Boolean(kibanaItems[0]?.id && kibanaItems[0]?.config?.host);
   const integrationCards: IntegrationCardConfig[] = [
+    {
+      key: 'clickstack-publisher', title: 'ClickStack / HyperDX', subtitle: 'Rule Publisher', description: 'HyperDX External API v2',
+      icon: <Database size={46} color="#db456c" />, isInstalled: Boolean(clickstackItems.length),
+      onConfigure: () => { setClickstackId(clickstackItems[0]?.id || 'new'); setClickstackOpen(true); },
+      onUninstall: clickstackItem?.id ? () => handleDelete(clickstackItem) : undefined,
+    },
     {
       key: 'clickhouse', title: 'ClickHouse', subtitle: 'Alert Data Connector', description: 'ClickHouse HTTP API',
       icon: <Database size={46} color="#f4d338" />, isInstalled: Boolean(clickhouseItems.length),
@@ -628,6 +639,8 @@ const Integrations: React.FC = () => {
       <SplunkIntegrations open={splunkOpen} item={splunkItem} isReadonly={isReadonly} onClose={() => setSplunkOpen(false)} onChanged={fetchList} />
       <ClickHouseIntegrations open={clickhouseOpen} item={clickhouseItem} items={clickhouseItems} onSelect={setClickhouseId}
         isReadonly={isReadonly} onClose={() => setClickhouseOpen(false)} onChanged={fetchList} />
+      <ClickStackIntegrations open={clickstackOpen} item={clickstackItem} items={clickstackItems} onSelect={setClickstackId}
+        isReadonly={isReadonly} onClose={() => setClickstackOpen(false)} onChanged={fetchList} />
       <SplunkIntegrations publisher open={publisherOpen} item={publisherItem} publisherItems={publisherItems}
         onSelectPublisher={setPublisherId} isReadonly={isReadonly} onClose={() => setPublisherOpen(false)} onChanged={fetchList} />
 

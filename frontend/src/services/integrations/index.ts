@@ -19,4 +19,9 @@ export {
   type ClickHouseIntegration,
   type ClickHouseConnectionTestResult,
   type ClickHouseFetchResult,
+  testClickStackIntegration,
+  discoverClickStackIntegration,
+  type ClickStackConfig,
+  type ClickStackIntegration,
+  type ClickStackDiscovery,
 } from '../../api';
