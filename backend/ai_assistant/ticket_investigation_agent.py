@@ -11,6 +11,7 @@ from typing import Any
 import json
 
 from .chat_agent import run_chat_agent
+from .external_tool_policy import saved_mcp_config
 from .ticket_investigation_contracts import readers, snapshot, pending_results
 
 
@@ -115,10 +116,15 @@ def run_investigation_turn(*, run, actor, message: str, overrides: dict, model_g
         "decide_investigation_next_step. Missing sources are explicit gaps, not findings or proof of absence. "
         "Do not repeat the same question/source/method without new evidence or changed capability.",
     ])
+    turn_overrides = dict(overrides or {})
+    if not records_only:
+        # Refresh per role turn so new connections and access changes apply to
+        # continuations as well as the initial Main Agent request.
+        turn_overrides["mcp"] = saved_mcp_config(actor)
     return run_chat_agent(
         message,
         history_messages=history,
-        overrides=overrides,
+        overrides=turn_overrides,
         system_prompt_extra=system_prompt_extra,
         model_call_guard=model_guard,
         extra_tools=[*readers(run, read_receipt_ids), *(extra_tools or [])],
