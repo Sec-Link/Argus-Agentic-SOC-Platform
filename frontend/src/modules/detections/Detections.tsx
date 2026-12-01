@@ -1194,6 +1194,7 @@ export default function Detections({ initialRuleId }: { initialRuleId?: string }
               <DetectionRuleDetailView
                 detail={detail}
                 onSplunkChanged={async () => { await loadDeployments(); await loadRules(); }}
+                onClickStackChanged={async () => { await loadDeployments(); await loadRules(); }}
                 detailTab={detailTab}
                 versions={versions}
                 connectors={connectors}

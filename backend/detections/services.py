@@ -270,6 +270,10 @@ def serialize_legacy_rule(rule: LocalDetectionRule) -> dict:
              'published_version': row.published_version}
             for row in rule.splunk_publications.all()
         ],
+        "clickstack_publications": [
+            {'integration_name': row.integration.name, 'status': row.status, 'published_version': row.published_version}
+            for row in rule.clickstack_publications.all()
+        ],
         "kibana_enabled": bool(kibana_meta.get("enabled", False)),
         "kibana_rule_id": str(payload.get("kibana_rule_id") or payload.get("kibana_remote_id") or kibana_meta.get("remote_id") or ""),
     }

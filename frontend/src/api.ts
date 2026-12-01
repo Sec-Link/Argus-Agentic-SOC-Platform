@@ -295,6 +295,24 @@ export async function updateSystemSettings(payload: {
   return res.data;
 }
 
+// Module management (backend: accounts/module_views.py).
+export async function getEnabledModules(): Promise<{ enabled_modules: string[] }> {
+  const res = await client.get('/accounts/modules/enabled/');
+  return res.data;
+}
+
+export async function getModuleManagement() {
+  const res = await client.get('/accounts/modules/');
+  return res.data;
+}
+
+// Sends the complete list of modules that should be disabled. The change
+// applies after the backend restarts.
+export async function updateModuleManagement(payload: { disabled_modules: string[] }) {
+  const res = await client.put('/accounts/modules/', payload);
+  return res.data;
+}
+
 export type AuditLogQueryParams = {
   event_type?: string;
   email?: string;
@@ -819,6 +837,114 @@ export async function clearSlaTicketAiChatHistory(ticketNumber: string) {
   return res.data;
 }
 
+export type TicketInvestigationMessage = {
+  id: string;
+  run_id: string;
+  role: 'user' | 'assistant' | 'system';
+  content: string;
+  trace: any[];
+  created_at: string;
+};
+
+export type TicketInvestigationRun = {
+  id: string;
+  parent_id: string | null;
+  role: 'main' | 'planner' | 'worker' | 'reviewer' | 'reporter' | 'explainer' | 'side_question';
+  title: string;
+  objective: string;
+  status: 'open' | 'running' | 'paused' | 'completed' | 'failed' | 'cancelled' | 'blocked' | 'exhausted';
+  result?: { outcome?: string; conclusion?: string; remaining?: string; next_operation?: string; limitations?: string[]; content?: string; verdict?: string; action?: string; reason?: string; required_material?: string };
+  synthesis?: {
+    reason?: string;
+    result_hash?: string;
+    assignment?: { question_key?: string; source_key?: string; method_key?: string };
+    plan?: { priority: 'P1' | 'P2' | 'P3'; capability: string; reason: string; start_condition: string; artifacts: string[]; expected_output: string; round_number: number };
+  };
+  created_at: string;
+  updated_at: string;
+  messages: TicketInvestigationMessage[];
+};
+
+export type TicketInvestigationSession = {
+  id: string;
+  ticket_number: string;
+  sequence: number;
+  title: string;
+  model_profile_id: string | null;
+  created_at: string;
+  updated_at: string;
+  runs?: TicketInvestigationRun[];
+  findings?: Array<{ id: string; worker_id: string; claim: string; receipt_ids: string[]; limitations: string[] }>;
+  goals?: Array<{ id: string; title: string; acceptance_criteria: string; status: 'open' | 'met' | 'blocked'; evidence_summary: string; created_at: string; updated_at: string }>;
+  runtime_events?: Array<{ id: string; run_id: string | null; message_id: string | null; event_type: string; title: string; content: string; payload: Record<string, unknown>; created_at: string }>;
+  tool_receipts?: Array<{ id: string; run_id: string; message_id: string | null; call_id: string; execution_id: string; tool_name: string; status: string; arguments: Record<string, unknown>; result_preview: string; created_at: string }>;
+};
+
+export type TicketInvestigationSideMessage = {
+  id: string;
+  role: 'user' | 'assistant' | 'system';
+  status: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
+  content: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type TicketInvestigationSideConversation = {
+  id: string | null;
+  parent_run_id: string;
+  model_profile_id: string | null;
+  snapshot_available: boolean;
+  messages: TicketInvestigationSideMessage[];
+};
+
+const ticketInvestigationBase = (ticketNumber: string) => `/ai-assistant/tickets/${encodeURIComponent(ticketNumber)}/investigations`;
+
+export async function fetchTicketInvestigations(ticketNumber: string): Promise<{ results: TicketInvestigationSession[] }> {
+  return (await client.get(`${ticketInvestigationBase(ticketNumber)}/`)).data;
+}
+
+export async function createTicketInvestigation(ticketNumber: string, payload: { model_profile_id?: string; title?: string } = {}): Promise<TicketInvestigationSession> {
+  return (await client.post(`${ticketInvestigationBase(ticketNumber)}/`, payload)).data;
+}
+
+export async function fetchTicketInvestigation(ticketNumber: string, sessionId: string): Promise<TicketInvestigationSession> {
+  return (await client.get(`${ticketInvestigationBase(ticketNumber)}/${encodeURIComponent(sessionId)}/`)).data;
+}
+
+export async function createTicketInvestigationWorker(ticketNumber: string, sessionId: string, payload: { objective: string; title?: string; parent_id?: string }): Promise<TicketInvestigationSession> {
+  return (await client.post(`${ticketInvestigationBase(ticketNumber)}/${encodeURIComponent(sessionId)}/workers/`, payload)).data;
+}
+
+export async function controlTicketInvestigationRun(ticketNumber: string, sessionId: string, runId: string, action: 'pause' | 'resume' | 'cancel'): Promise<TicketInvestigationSession> {
+  return (await client.post(`${ticketInvestigationBase(ticketNumber)}/${encodeURIComponent(sessionId)}/runs/${encodeURIComponent(runId)}/control/`, { action })).data;
+}
+
+export async function sendTicketInvestigationWorkerFeedback(ticketNumber: string, sessionId: string, runId: string, message: string): Promise<TicketInvestigationSession> {
+  return (await client.post(`${ticketInvestigationBase(ticketNumber)}/${encodeURIComponent(sessionId)}/runs/${encodeURIComponent(runId)}/feedback/`, { message })).data;
+}
+
+export async function sendTicketInvestigationMessage(ticketNumber: string, sessionId: string, payload: { run_id: string; message: string; model_profile_id?: string }): Promise<TicketInvestigationSession> {
+  return (await client.post(`${ticketInvestigationBase(ticketNumber)}/${encodeURIComponent(sessionId)}/message/`, payload)).data;
+}
+
+const ticketInvestigationSideQuestionBase = (ticketNumber: string, sessionId: string, runId: string) => `${ticketInvestigationBase(ticketNumber)}/${encodeURIComponent(sessionId)}/runs/${encodeURIComponent(runId)}/side-questions`;
+
+export async function fetchTicketInvestigationSideQuestions(ticketNumber: string, sessionId: string, runId: string): Promise<TicketInvestigationSideConversation> {
+  return (await client.get(`${ticketInvestigationSideQuestionBase(ticketNumber, sessionId, runId)}/`)).data;
+}
+
+export async function askTicketInvestigationSideQuestion(ticketNumber: string, sessionId: string, runId: string, payload: { question: string; model_profile_id?: string }): Promise<TicketInvestigationSideConversation> {
+  return (await client.post(`${ticketInvestigationSideQuestionBase(ticketNumber, sessionId, runId)}/`, payload)).data;
+}
+
+export async function cancelTicketInvestigationSideQuestion(ticketNumber: string, sessionId: string, runId: string, messageId: string): Promise<TicketInvestigationSideConversation> {
+  return (await client.post(`${ticketInvestigationSideQuestionBase(ticketNumber, sessionId, runId)}/${encodeURIComponent(messageId)}/cancel/`)).data;
+}
+
+export async function clearTicketInvestigationSideQuestions(ticketNumber: string, sessionId: string, runId: string): Promise<void> {
+  await client.delete(`${ticketInvestigationSideQuestionBase(ticketNumber, sessionId, runId)}/`);
+}
+
 export async function fetchAiAssistantMcpRegistryServers(payload: {
   base_url?: string;
   token?: string;
@@ -1131,6 +1257,54 @@ export async function testSplunkPublisherIntegration(payload: Record<string, unk
 export async function fetchSplunkIntegrationData(id: string, size = 500): Promise<SplunkFetchResult> {
   const result = await client.post(`/integrations/${encodeURIComponent(id)}/fetch-data/`, { size }, { timeout: 60000 });
   return result.data;
+}
+
+export type ClickHouseField = 'alert_id' | 'timestamp' | 'severity' | 'message' | 'title' | 'rule_id' | 'description' | 'category' | 'status';
+
+export type ClickHouseConfig = {
+  host: string;
+  username: string;
+  password?: string;
+  password_configured?: boolean;
+  verify_certs: boolean;
+  database: string;
+  table: string;
+  lookback_hours: number;
+  field_mapping: Partial<Record<ClickHouseField, string>>;
+};
+
+export type ClickHouseIntegration = { id: string; name: string; type: 'clickhouse'; config: ClickHouseConfig };
+export type ClickHouseConnectionTestResult = { ok: boolean; status: number; server_info: { version: string } };
+export type ClickHouseFetchResult = {
+  ok: boolean; fetched: number; inserted: number; updated: number; skipped: number;
+  limit_reached?: boolean; errors: string[];
+};
+
+export async function testClickHouseIntegration(config: ClickHouseConfig): Promise<ClickHouseConnectionTestResult> {
+  return (await client.post('/integrations/test_clickhouse', config, { timeout: 65000 })).data;
+}
+
+export type ClickStackConfig = {
+  host: string;
+  api_key?: string;
+  api_key_configured?: boolean;
+  verify_certs: boolean;
+  source_id: string;
+  webhook_id: string;
+};
+export type ClickStackIntegration = { id: string; name: string; type: 'clickstack_rule_publisher'; config: ClickStackConfig };
+export type ClickStackDiscovery = { ok: boolean; status: number; sources: Array<{ id: string; name: string }>; webhooks: Array<{ id: string; name: string }> };
+
+export async function testClickStackIntegration(config: ClickStackConfig): Promise<ClickStackDiscovery> {
+  return (await client.post('/integrations/test_clickstack', config, { timeout: 90000 })).data;
+}
+
+export async function discoverClickStackIntegration(id: string, config: Partial<ClickStackConfig> = {}): Promise<ClickStackDiscovery> {
+  return (await client.post(`/integrations/${encodeURIComponent(id)}/test/`, { config }, { timeout: 90000 })).data;
+}
+
+export async function fetchClickHouseIntegrationData(id: string, size = 500): Promise<ClickHouseFetchResult> {
+  return (await client.post(`/integrations/${encodeURIComponent(id)}/fetch-data/`, { size }, { timeout: 65000 })).data;
 }
 
 export async function testEsIntegration(payload:any){
@@ -2049,7 +2223,7 @@ export async function saveDetectionRule(id: string, yaml: string, extras?: Recor
 
 export async function compileDetectionRule(
   yaml: string,
-  options: { target?: 'elastic' | 'splunk'; splunk_index?: string; splunk_sourcetype?: string } = {},
+  options: { target?: 'elastic' | 'splunk' | 'clickstack'; splunk_index?: string; splunk_sourcetype?: string; clickstack_field_mapping?: Record<string, string> } = {},
 ): Promise<{ language?: string; lucene?: string; eql?: string; esql?: string; esql_source?: "autogenerated" | "manual"; splunk?: string; kql?: string; error?: string; profiles?: string[]; elastic_index_patterns?: string[] }> {
   const r = await client.post('/detections/rules/compile/', { yaml, ...options });
   return r.data;
@@ -2102,6 +2276,36 @@ export async function runSplunkRulePublication(ruleId: string, publicationId: st
 
 export async function deleteSplunkRulePublication(ruleId: string, publicationId: string): Promise<{ deleted: boolean }> {
   return (await client.delete(`${splunkRulePath(ruleId)}${encodeURIComponent(publicationId)}/`, { timeout: 180000 })).data;
+}
+
+export type ClickStackRuleConfig = {
+  source_id: string;
+  webhook_id: string;
+  interval: '1m' | '5m' | '15m' | '30m' | '1h' | '6h' | '12h' | '1d';
+  threshold_type: 'above' | 'above_exclusive' | 'below' | 'below_or_equal' | 'equal' | 'not_equal';
+  threshold: number;
+  field_mapping: Record<string, string>;
+};
+export type ClickStackRulePublication = {
+  id: string; integration_id: string; integration_name: string; rule_version: number;
+  config: ClickStackRuleConfig; saved_search_id: string; alert_id: string;
+  published_version: number | null; published_query: string; status: string; message: string;
+  config_changed: boolean; rule_changed: boolean; updated_at: string;
+};
+const clickstackRulePath = (ruleId: string) => `/detections/rules/${encodeURIComponent(ruleId)}/clickstack/`;
+
+export async function listClickStackRulePublications(ruleId: string): Promise<ClickStackRulePublication[]> {
+  return (await client.get(clickstackRulePath(ruleId))).data;
+}
+export async function saveClickStackRulePublication(ruleId: string, integrationId: string, config: ClickStackRuleConfig): Promise<ClickStackRulePublication> {
+  return (await client.post(clickstackRulePath(ruleId), { integration_id: integrationId, config })).data;
+}
+export async function runClickStackRulePublication(ruleId: string, publicationId: string, action: 'publish' | 'refresh', expectedVersion?: number): Promise<ClickStackRulePublication> {
+  return (await client.post(`${clickstackRulePath(ruleId)}${encodeURIComponent(publicationId)}/`,
+    { action, expected_version: expectedVersion, confirm_active: action === 'publish' }, { timeout: 180000 })).data;
+}
+export async function deleteClickStackRulePublication(ruleId: string, publicationId: string): Promise<{ deleted: boolean }> {
+  return (await client.delete(`${clickstackRulePath(ruleId)}${encodeURIComponent(publicationId)}/`, { timeout: 180000 })).data;
 }
 
 export async function deleteDetectionRule(id: string): Promise<any> {

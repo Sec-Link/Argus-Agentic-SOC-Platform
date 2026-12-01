@@ -2,6 +2,7 @@
 
 from .kibana_views import KibanaConnectorsView, KibanaDetectionRuleDetailView, KibanaDetectionRulePreviewView, KibanaDetectionRuleVersionsView, KibanaDetectionRulesView, KibanaRulesSyncView
 from .splunk_views import SplunkPublicationDetailView, SplunkPublicationsView
+from .clickstack_views import ClickStackPublicationDetailView, ClickStackPublicationsView
 from .views import (
     DetectionDeploymentListCreateView,
     DetectionMappingExportView,
@@ -34,6 +35,8 @@ urlpatterns = [
     path("mappings/upload/", DetectionMappingUploadView.as_view(), name="detection-mappings-upload"),
     path("mappings/export/", DetectionMappingExportView.as_view(), name="detection-mappings-export"),
     path("deployments/", DetectionDeploymentListCreateView.as_view(), name="detection-deployments"),
+    path("rules/<path:rule_id>/clickstack/", ClickStackPublicationsView.as_view(), name="clickstack-rule-publications"),
+    path("rules/<path:rule_id>/clickstack/<uuid:publication_id>/", ClickStackPublicationDetailView.as_view(), name="clickstack-rule-publication"),
     path("rules/<path:rule_id>/splunk/", SplunkPublicationsView.as_view(), name="splunk-rule-publications"),
     path("rules/<path:rule_id>/splunk/<uuid:publication_id>/", SplunkPublicationDetailView.as_view(), name="splunk-rule-publication"),
     path("rules/<path:rule_id>/", DetectionRuleDetailView.as_view(), name="detection-rule-detail"),
