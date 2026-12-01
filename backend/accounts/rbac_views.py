@@ -14,6 +14,7 @@ COMMON_APP_LABELS = {
     "accounts",
     "integrations",
     "alerts",
+    "cmdb",
     # Legacy "datasource" permissions are intentionally not exposed here.
     # Data ingestion ownership now lives under Integrations and Data Pipeline.
     "orchestrator",

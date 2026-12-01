@@ -1,50 +1,59 @@
-from rest_framework import viewsets, permissions
-from rest_framework.exceptions import PermissionDenied
-from django.contrib.auth.models import User, Group
-from .serializers import UserAdminSerializer, GroupSerializer
+from django.contrib.auth.models import Group, User
+from django.db import transaction
+from rest_framework import permissions, viewsets
+
+from accounts.audit import AuditService, access_state
+from accounts.permissions import AccessManagementPermission
+from .serializers import GroupSerializer, UserAdminSerializer
 
 
-class UserAdminViewSet(viewsets.ModelViewSet):
-    serializer_class = UserAdminSerializer
-    permission_classes = [permissions.IsAuthenticated]
+class AccessAdminViewSet(viewsets.ModelViewSet):
+    permission_classes = [AccessManagementPermission]
 
     def get_queryset(self):
-        user = self.request.user
-        # Staff/superusers see all users; standard users see only themselves
-        if user.is_staff or user.is_superuser:
-            return User.objects.all().prefetch_related('groups', 'user_permissions', 'user_auth_profile')
-        return User.objects.filter(pk=user.pk).prefetch_related('groups', 'user_permissions', 'user_auth_profile')
+        rows = super().get_queryset()
+        if self.action in {'update', 'partial_update', 'destroy'}:
+            return rows.select_for_update()
+        return rows
 
-    def get_object(self):
-        obj = super().get_object()
-        user = self.request.user
-        # Object-level: non-staff may only access their own profile
-        if not (user.is_staff or user.is_superuser) and obj.pk != user.pk:
-            raise PermissionDenied()
-        return obj
-
-    def create(self, request, *args, **kwargs):
-        if not (request.user.is_staff or request.user.is_superuser):
-            raise PermissionDenied()
-        return super().create(request, *args, **kwargs)
-
+    @transaction.atomic
     def update(self, request, *args, **kwargs):
-        if not (request.user.is_staff or request.user.is_superuser):
-            raise PermissionDenied()
         return super().update(request, *args, **kwargs)
 
-    def partial_update(self, request, *args, **kwargs):
-        if not (request.user.is_staff or request.user.is_superuser):
-            raise PermissionDenied()
-        return super().partial_update(request, *args, **kwargs)
-
+    @transaction.atomic
     def destroy(self, request, *args, **kwargs):
-        if not (request.user.is_staff or request.user.is_superuser):
-            raise PermissionDenied()
         return super().destroy(request, *args, **kwargs)
 
+    @transaction.atomic
+    def perform_create(self, serializer):
+        target = serializer.save()
+        AuditService.log_access_change(self.request, target, 'create', None, serializer.validated_data)
 
-class GroupAdminViewSet(viewsets.ModelViewSet):
-    queryset = Group.objects.all().prefetch_related('permissions')
+    def perform_update(self, serializer):
+        before = access_state(serializer.instance)
+        target = serializer.save()
+        AuditService.log_access_change(self.request, target, 'update', before, serializer.validated_data)
+
+    def perform_destroy(self, instance):
+        AuditService.log_access_change(self.request, instance, 'delete', access_state(instance))
+        instance.delete()
+
+
+class UserAdminViewSet(AccessAdminViewSet):
+    serializer_class = UserAdminSerializer
+    queryset = User.objects.prefetch_related('groups', 'user_permissions', 'user_auth_profile')
+
+    def get_permissions(self):
+        if self.request.method in permissions.SAFE_METHODS and self.request.user.is_active:
+            return [permissions.IsAuthenticated()]
+        return super().get_permissions()
+
+    def get_queryset(self):
+        rows = super().get_queryset()
+        user = self.request.user
+        return rows if user.is_staff or user.is_superuser else rows.filter(pk=user.pk)
+
+
+class GroupAdminViewSet(AccessAdminViewSet):
+    queryset = Group.objects.prefetch_related('permissions')
     serializer_class = GroupSerializer
-    permission_classes = [permissions.IsAdminUser]

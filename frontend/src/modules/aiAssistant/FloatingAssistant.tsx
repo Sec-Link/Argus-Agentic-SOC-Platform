@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, App, Button, Checkbox, Input, Mentions, Select, Spin, Tag, Typography, theme } from 'antd';
+import { Alert, Button, Checkbox, Input, Mentions, Modal, Select, Spin, Tag, Typography, theme } from 'antd';
 import type { MentionsRef } from 'antd/es/mentions';
 import { ArrowLeft, Bot, History, Maximize2, Minimize2, Pencil, Plus, RefreshCw, Send, Square, Trash2, X } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
@@ -23,7 +23,7 @@ export default function FloatingAssistant({ pathname, readonly = false, docked, 
   onDockChange: (docked: boolean) => void;
 }) {
   const { token } = theme.useToken();
-  const { modal } = App.useApp();
+  const [modal, modalHolder] = Modal.useModal();
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<HistoryMessage[]>([]);
   const [conversation, setConversation] = useState<ConversationSummary | null>(null);
@@ -391,6 +391,7 @@ export default function FloatingAssistant({ pathname, readonly = false, docked, 
 
   return (
     <div data-ai-context-exclude className={docked ? styles.dockedRoot : undefined}>
+      {modalHolder}
       {open && (
         <section
           id="argus-ai-chat"
@@ -572,7 +573,7 @@ export default function FloatingAssistant({ pathname, readonly = false, docked, 
             </div>
             {loading && <Typography.Text type="secondary" style={{ fontSize: 12 }}>Model changes apply to your next message.</Typography.Text>}
             {modelsError && <Typography.Text type="warning">{modelsError}</Typography.Text>}
-            {!readonly && !modelsLoading && !modelsError && models.length === 0 && <Typography.Text type="warning">Add and enable a model in <Typography.Link href="/settings/ai-assistant">AI Assistant &gt; Models</Typography.Link> before sending.</Typography.Text>}
+            {!readonly && !modelsLoading && !modelsError && models.length === 0 && <Typography.Text type="warning">No models are available to your account. Ask a model administrator to enable a model and grant access to your role.</Typography.Text>}
             {!modelsLoading && !modelsError && models.length > 0 && selectedModel && modelUnavailable && <Typography.Text type="warning">The selected model is disabled or unavailable. Choose another model before sending.</Typography.Text>}
             <Mentions
               ref={inputRef}

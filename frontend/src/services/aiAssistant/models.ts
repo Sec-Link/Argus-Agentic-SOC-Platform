@@ -1,7 +1,9 @@
-import client from '../../api';
+import client, { type ToolAccessRole } from '../../api';
 
 export interface ModelCatalogEntry { id: string; name: string; model: string }
 export interface ModelProfile extends ModelCatalogEntry {
+  use_group_ids: number[];
+  use_roles?: ToolAccessRole[];
   base_url: string;
   timeout_seconds: number;
   send_temperature: boolean;
@@ -18,7 +20,7 @@ export interface ModelProfile extends ModelCatalogEntry {
 }
 export type ModelProfileWrite = Omit<Partial<Pick<ModelProfile, 'name' | 'model' | 'base_url' | 'timeout_seconds' | 'send_temperature' | 'temperature' | 'streaming_enabled' | 'enabled' | 'input_price_per_million' | 'output_price_per_million' | 'cached_input_price_per_million' | 'currency'>>, 'temperature'> & {
   temperature?: number | null;
-  api_key?: string; clear_api_key?: boolean;
+  api_key?: string; clear_api_key?: boolean; use_group_ids?: number[];
 };
 const base = '/ai-assistant/models/';
 

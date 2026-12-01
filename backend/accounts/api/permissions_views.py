@@ -1,13 +1,19 @@
 ﻿from django.contrib.auth.models import Group, Permission, User
-from rest_framework import permissions, status
+from django.db import transaction
+from django.shortcuts import get_object_or_404
+from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+from accounts.audit import AuditService, access_state
+from accounts.permissions import AccessManagementPermission
 
 from .permissions_serializers import (
     GroupPermissionUpdateSerializer,
     PermissionSerializer,
     UserGroupUpdateSerializer,
     UserPermissionUpdateSerializer,
+    check_expected_ids,
 )
 
 
@@ -17,6 +23,7 @@ COMMON_APP_LABELS = {
     'accounts',
     'integrations',
     'alerts',
+    'cmdb',
     # Legacy "datasource" permissions are intentionally hidden from the
     # common RBAC matrix; Integrations is the current data-pipeline domain.
     'orchestrator',
@@ -28,7 +35,7 @@ COMMON_APP_LABELS = {
 class PermissionListAPIView(APIView):
     """List Django auth permissions. Supports filtering by app labels."""
 
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [AccessManagementPermission]
 
     def get(self, request):
         app_labels_param = request.query_params.get('app_labels')
@@ -51,10 +58,10 @@ class PermissionListAPIView(APIView):
 class GroupPermissionsAPIView(APIView):
     """Get or set permissions for a Django Group."""
 
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [AccessManagementPermission]
 
     def get(self, request, group_id: int):
-        group = Group.objects.prefetch_related('permissions__content_type').get(pk=group_id)
+        group = get_object_or_404(Group.objects.prefetch_related('permissions__content_type'), pk=group_id)
         perms = group.permissions.all().order_by('content_type__app_label', 'codename')
         return Response(
             {
@@ -65,8 +72,9 @@ class GroupPermissionsAPIView(APIView):
             }
         )
 
+    @transaction.atomic
     def put(self, request, group_id: int):
-        group = Group.objects.get(pk=group_id)
+        group = get_object_or_404(Group.objects.select_for_update(), pk=group_id)
         serializer = GroupPermissionUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -81,17 +89,20 @@ class GroupPermissionsAPIView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        check_expected_ids(group.permissions, serializer.validated_data.get('expected_permission_ids'))
+        before = access_state(group)
         group.permissions.set(perms)
+        AuditService.log_access_change(request, group, 'update', before, ['permissions'])
         return Response({'detail': 'Group permissions updated.', 'group_id': group.id})
 
 
 class UserPermissionsAPIView(APIView):
     """Get or set direct permissions for a Django User."""
 
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [AccessManagementPermission]
 
     def get(self, request, user_id: int):
-        user = User.objects.prefetch_related('user_permissions__content_type').get(pk=user_id)
+        user = get_object_or_404(User.objects.prefetch_related('user_permissions__content_type'), pk=user_id)
         perms = user.user_permissions.all().order_by('content_type__app_label', 'codename')
         return Response(
             {
@@ -102,8 +113,9 @@ class UserPermissionsAPIView(APIView):
             }
         )
 
+    @transaction.atomic
     def put(self, request, user_id: int):
-        user = User.objects.get(pk=user_id)
+        user = get_object_or_404(User.objects.select_for_update(), pk=user_id)
         serializer = UserPermissionUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -118,17 +130,20 @@ class UserPermissionsAPIView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        check_expected_ids(user.user_permissions, serializer.validated_data.get('expected_permission_ids'))
+        before = access_state(user)
         user.user_permissions.set(perms)
+        AuditService.log_access_change(request, user, 'update', before, ['user_permissions'])
         return Response({'detail': 'User direct permissions updated.', 'user_id': user.id})
 
 
 class UserGroupsAPIView(APIView):
     """Get or set group membership for a Django User."""
 
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [AccessManagementPermission]
 
     def get(self, request, user_id: int):
-        user = User.objects.prefetch_related('groups').get(pk=user_id)
+        user = get_object_or_404(User.objects.prefetch_related('groups'), pk=user_id)
         groups = user.groups.all().order_by('name')
         return Response(
             {
@@ -139,8 +154,9 @@ class UserGroupsAPIView(APIView):
             }
         )
 
+    @transaction.atomic
     def put(self, request, user_id: int):
-        user = User.objects.get(pk=user_id)
+        user = get_object_or_404(User.objects.select_for_update(), pk=user_id)
         serializer = UserGroupUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -155,5 +171,8 @@ class UserGroupsAPIView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        check_expected_ids(user.groups, serializer.validated_data.get('expected_group_ids'))
+        before = access_state(user)
         user.groups.set(groups)
+        AuditService.log_access_change(request, user, 'update', before, ['groups'])
         return Response({'detail': 'User groups updated.', 'user_id': user.id})
