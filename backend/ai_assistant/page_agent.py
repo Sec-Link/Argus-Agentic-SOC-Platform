@@ -23,6 +23,7 @@ from rest_framework.response import Response
 
 from accounts.permissions import DenyReadonlyUser
 from accounts.services import is_user_readonly
+from ai_assistant.builtin_access import usable_builtin_names
 from ai_assistant.chat_agent import ChatCancelled, run_chat_agent
 from ai_assistant.chat_errors import event_progress, safe_chat_error
 from ai_assistant.internal_tool_permissions import _check_internal
@@ -125,11 +126,12 @@ def _actor(user_id):
     return user
 
 
-def _builtin_tools() -> list[BaseTool]:
+def _builtin_tools(user) -> list[BaseTool]:
     def create_tool(definition):
         name = definition["name"]
 
         def call(**arguments):
+            _check_internal(_actor(user.pk), name, arguments)
             return json.dumps(_call_tool(name, arguments), ensure_ascii=False, default=str)
 
         return StructuredTool(
@@ -137,7 +139,8 @@ def _builtin_tools() -> list[BaseTool]:
             func=call, metadata={"source": "internal", "tool_name": name}, handle_tool_error=True,
         )
 
-    return [create_tool(definition) for definition in _tool_defs()]
+    allowed = usable_builtin_names(user)
+    return [create_tool(definition) for definition in _tool_defs() if definition["name"] in allowed]
 
 
 def _http_config(meta):
@@ -484,7 +487,8 @@ def stream_page_chat(user, data):
 
     def produce():
         try:
-            tools = [*_builtin_tools(), *_http_tools(cancelled, _actor(user.pk))]
+            actor = _actor(user.pk)
+            tools = [*_builtin_tools(actor), *_http_tools(cancelled, actor)]
             worker_kwargs = dict(
                 user=user, loaded_skills=loaded_skills,
                 user_input=data["message"], history_messages=history, overrides=overrides,

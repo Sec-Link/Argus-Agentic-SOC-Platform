@@ -3,7 +3,11 @@ import { Alert, App, Button, Card, Checkbox, Form, Input, InputNumber, Modal, Po
 import { createModelProfile, deleteModelProfile, listModelProfiles, testModelProfile, updateModelProfile, type ModelProfile } from 'services/aiAssistant';
 import { parseModelCurrency, parseModelPrice } from './modelPricing';
 
+import UseRolesField, { allowedRoleNames, changedRoleFields, type ConfigActions } from './UseRolesField';
+import type { ToolAccessRole } from '../../api';
+
 type ModelForm = {
+  use_group_ids?: number[];
   send_temperature: boolean; temperature: number | null; streaming_enabled: boolean;
   name: string; model: string; base_url: string; timeout_seconds: string; enabled: boolean; api_key?: string; clear_api_key?: boolean;
   input_price_per_million: string; output_price_per_million: string; cached_input_price_per_million: string; currency: string;
@@ -23,7 +27,9 @@ function errorMessage(error: any): string {
   return 'Could not complete the model configuration request. Refresh and try again.';
 }
 
-export default function ModelSettings({ readonly = false }: { readonly?: boolean }) {
+export default function ModelSettings({ readonly, actions, roles, canManageAccess }: {
+  readonly: boolean; actions: ConfigActions; roles: ToolAccessRole[]; canManageAccess: boolean;
+}) {
   const { message } = App.useApp();
   const [form] = Form.useForm<ModelForm>();
   const sendTemperature = Form.useWatch('send_temperature', form);
@@ -44,12 +50,13 @@ export default function ModelSettings({ readonly = false }: { readonly?: boolean
     try {
       const result = await listModelProfiles();
       if (current === sequence.current) { setRows(result.results); setLoaded(true); }
-    } catch (err) { if (current === sequence.current) setError(errorMessage(err)); }
+    } catch (err) { if (current === sequence.current) { setRows([]); setError(errorMessage(err)); } }
     finally { if (current === sequence.current) setLoading(false); }
   }, []);
   useEffect(() => { void load(); return () => { sequence.current++; }; }, [load]);
   const close = () => { setOpen(false); form.resetFields(); setSaveError(''); };
   const edit = (row?: ModelProfile) => {
+    if (readonly || !loaded || !(row ? actions.change : actions.add)) return;
     form.resetFields(); setEditing(row || null); setSaveError('');
     form.setFieldsValue(row ? { name: row.name, model: row.model, base_url: row.base_url,
       send_temperature: row.send_temperature ?? true, temperature: row.temperature,
@@ -60,13 +67,15 @@ export default function ModelSettings({ readonly = false }: { readonly?: boolean
       : { name: '', model: '', base_url: '', timeout_seconds: '45', enabled: false, api_key: '', clear_api_key: false,
         send_temperature: true, temperature: null, streaming_enabled: true,
         input_price_per_million: '', output_price_per_million: '', cached_input_price_per_million: '', currency: 'USD' });
+    form.setFieldValue('use_group_ids', row ? row.use_group_ids : []);
     setOpen(true);
   };
   const save = async (values: ModelForm) => {
-    if (readonly || saving) return;
+    if (readonly || saving || !(editing ? actions.change : actions.add)) return;
     setSaving(true); setSaveError('');
     try {
       const payload = {
+        ...changedRoleFields(canManageAccess, values.use_group_ids, editing?.use_group_ids),
         name: values.name, model: values.model, base_url: values.base_url, enabled: values.enabled,
         timeout_seconds: Number(values.timeout_seconds), api_key: values.api_key || undefined,
         send_temperature: values.send_temperature, streaming_enabled: values.streaming_enabled,
@@ -79,23 +88,26 @@ export default function ModelSettings({ readonly = false }: { readonly?: boolean
       };
       if (editing) await updateModelProfile(editing.id, payload);
       else await createModelProfile(payload);
-      message.success('Model saved. Enabled models can be selected in chat.'); close(); await load();
+      message.success('Model saved.'); close(); await load();
     } catch (err) { setSaveError(errorMessage(err)); }
     finally { setSaving(false); }
   };
   const change = async (row: ModelProfile, enabled: boolean) => {
+    if (readonly || !actions.change || !loaded || busyId) return;
     setBusyId(row.id);
     try { await updateModelProfile(row.id, { enabled }); await load(); }
     catch (err) { message.error(errorMessage(err)); }
     finally { setBusyId(''); }
   };
   const remove = async (row: ModelProfile) => {
+    if (readonly || !actions.remove || !loaded || busyId) return;
     setBusyId(row.id);
     try { await deleteModelProfile(row.id); await load(); }
     catch (err) { message.error(errorMessage(err)); }
     finally { setBusyId(''); }
   };
   const test = async (row: ModelProfile) => {
+    if (readonly || !loaded || busyId || !row.has_api_key) return;
     setBusyId(row.id); setTestingId(row.id);
     try { await testModelProfile(row.id); message.success(`Connected (${row.model})`); }
     catch (err) { message.error(errorMessage(err)); }
@@ -104,27 +116,28 @@ export default function ModelSettings({ readonly = false }: { readonly?: boolean
   return <>
     <Card title="Models" extra={<Space>
       <Button onClick={() => void load()} loading={loading} disabled={!!busyId}>Refresh</Button>
-      <Button type="primary" disabled={readonly || !!busyId || !loaded || loading || rows.length >= 50} onClick={() => edit()}>Add model</Button>
+      <Button type="primary" disabled={readonly || !actions.add || !!busyId || !loaded || loading || rows.length >= 50} onClick={() => edit()}>Add model</Button>
     </Space>}>
       <Alert type="info" showIcon style={{ marginBottom: 16 }} message="Shared model configurations"
-        description="API keys are encrypted on the server and never returned to the browser. Save a model before testing its connection; disabled models can also be tested. Enabled models are available to chat users. Switching models keeps the conversation history and applies to the next message, including its coordinator and specialists." />
+        description="API keys are encrypted on the server and never returned to the browser. Save a model before testing its connection; disabled models can also be tested. Enabled models are available to their assigned roles. Switching models keeps the conversation history and applies to the next message, including its coordinator and specialists." />
       {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />}
       <Table<ModelProfile> rowKey="id" dataSource={rows} loading={loading} size="small" scroll={{ x: 800 }} pagination={{ pageSize: 10 }}
-        locale={{ emptyText: error ? 'Models unavailable' : 'No models configured. Add and enable a model to select it in chat.' }}
+        locale={{ emptyText: error ? 'Models unavailable' : 'No models configured.' }}
         columns={[
           { title: 'Name', dataIndex: 'name' }, { title: 'Model ID', dataIndex: 'model' },
           { title: 'Base URL', dataIndex: 'base_url', ellipsis: true },
+          { title: 'Allowed roles', render: (_, row) => allowedRoleNames(row, roles) },
           { title: 'Request timeout', render: (_, row) => `${row.timeout_seconds}s` },
           { title: 'Price / 1M tokens', render: (_, row) => <span>
             {row.currency} · Input {row.input_price_per_million ?? 'Not set'} / Output {row.output_price_per_million ?? 'Not set'}
           </span> },
           { title: 'API key', render: (_, row) => <Tag color={row.has_api_key ? 'green' : 'default'}>{row.has_api_key ? 'Saved' : 'Not configured'}</Tag> },
-          { title: 'Enabled', render: (_, row) => <Switch checked={row.enabled} loading={busyId === row.id} disabled={readonly || !!busyId || loading} aria-label={`Enable model ${row.name}`} onChange={(value) => void change(row, value)} /> },
+          { title: 'Enabled', render: (_, row) => <Switch checked={row.enabled} loading={busyId === row.id} disabled={readonly || !actions.change || !!busyId || loading} aria-label={`Enable model ${row.name}`} onChange={(value) => void change(row, value)} /> },
           { title: 'Actions', render: (_, row) => <Space>
             <Button size="small" loading={testingId === row.id} disabled={readonly || !!busyId || loading || !row.has_api_key} onClick={() => void test(row)}>Test</Button>
-            <Button size="small" disabled={readonly || !!busyId || loading} onClick={() => edit(row)}>Edit</Button>
+            <Button size="small" disabled={readonly || !actions.change || !!busyId || loading} onClick={() => edit(row)}>Edit</Button>
             <Popconfirm title={`Delete ${row.name}?`} description="Existing conversation history is retained. Choose another model to continue." onConfirm={() => remove(row)} okButtonProps={{ danger: true }}>
-              <Button size="small" danger disabled={readonly || !!busyId || loading}>Delete</Button>
+              <Button size="small" danger disabled={readonly || !actions.remove || !!busyId || loading}>Delete</Button>
             </Popconfirm>
           </Space> },
         ]} />
@@ -134,6 +147,7 @@ export default function ModelSettings({ readonly = false }: { readonly?: boolean
       <Form<ModelForm> form={form} layout="vertical" disabled={readonly || saving} onFinish={(values) => void save(values)}>
         {saveError && <Alert type="error" showIcon message={saveError} style={{ marginBottom: 12 }} />}
         <Form.Item label="Name" name="name" rules={[{ required: true, whitespace: true }, { max: 120 }]}><Input maxLength={120} placeholder="Display name in chat" /></Form.Item>
+        {canManageAccess && <UseRolesField roles={roles} resource="model" />}
         <Form.Item label="Model ID" name="model" rules={[{ required: true, whitespace: true }, { max: 200 }]}><Input maxLength={200} placeholder="Exact model ID from your provider" /></Form.Item>
         <Form.Item label="Base URL" name="base_url" rules={[{ required: true }, { type: 'url' }]} extra="Use an OpenAI-compatible API endpoint. Changing this URL requires entering the API key again."><Input maxLength={2000} placeholder="https://provider.example/v1" /></Form.Item>
         <Form.Item label="API key" name="api_key" extra={editing?.has_api_key ? 'Leave blank to keep the saved key. It cannot be viewed or copied back.' : 'Add a key before enabling this model.'}>

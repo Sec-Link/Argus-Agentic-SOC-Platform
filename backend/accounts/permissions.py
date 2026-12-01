@@ -2,7 +2,17 @@ from __future__ import annotations
 
 from typing import Iterable, Optional
 
-from rest_framework.permissions import BasePermission
+from rest_framework.permissions import BasePermission, SAFE_METHODS
+
+
+class AccessManagementPermission(BasePermission):
+    """Staff may inspect access. Only active superusers can change it."""
+
+    def has_permission(self, request, view):
+        user = request.user
+        return bool(user and user.is_authenticated and user.is_active and (
+            user.is_superuser or (request.method in SAFE_METHODS and user.is_staff)
+        ))
 
 
 class RbacModelPermissions(BasePermission):

@@ -12,6 +12,7 @@ from langchain_core.tools import BaseTool, ToolException, tool
 from langgraph.config import get_stream_writer
 
 from ai_assistant.knowledge_base import ensure_index, format_search_results, get_categories, scan_knowledge_base, search_knowledge_base
+from ai_assistant.conversation_history import current_actor
 from ai_assistant.mcp_tools import load_mcp_tools
 from ai_assistant.model_client import chat_response, message_text, open_chat_model
 from ai_assistant.skill_tools import SkillsMiddleware
@@ -89,7 +90,10 @@ class _AnswerStream:
         self.pending = ""
 
 
-def _internal_tools() -> list[BaseTool]:
+def _internal_tools(user) -> list[BaseTool]:
+    if user is None or not current_actor(user, write=True).has_perm("ai_assistant.view_knowledgebaseitem"):
+        return []
+
     @tool
     def list_knowledge_risk_types() -> str:
         """List available knowledge base risk types (categories)."""
@@ -334,7 +338,7 @@ def run_chat_agent(
     agent_tools = list(extra_tools or [])
     skill_middleware = None
     if include_default_tools:
-        agent_tools = [*_internal_tools(), *agent_tools]
+        agent_tools = [*_internal_tools(user), *agent_tools]
         skill_middleware = SkillsMiddleware(
             allowed_skills=allowed_skills, recommended_skills=recommended_skills, user=user, loaded_skills=loaded_skills,
         )

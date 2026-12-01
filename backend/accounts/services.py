@@ -422,26 +422,16 @@ class RegistrationService:
 
     @staticmethod
     def _ensure_otp_readonly_user(email: str) -> User:
-        user = User.objects.filter(email__iexact=email).first()
-        if user is None:
-            user = User.objects.create(
-                username=email,
-                email=email,
-                is_active=True,
-            )
-            user.set_unusable_password()
-            user.save(update_fields=["password"])
-        else:
-            if not user.username:
-                user.username = email
-            user.email = email
-            user.is_active = True
-            user.save(update_fields=["username", "email", "is_active"])
+        user = User.objects.select_for_update().filter(email__iexact=email).first()
+        if user is not None:
+            if (user.is_active and not user.is_staff and not user.is_superuser and
+                    UserAuthProfile.objects.filter(user=user, is_readonly=True,
+                                                   auth_method=UserAuthProfile.AuthMethod.OTP_ONLY).exists()):
+                return user
+            raise ValueError("Guest registration cannot change an existing account.")
 
-        profile, _ = UserAuthProfile.objects.get_or_create(user=user)
-        profile.auth_method = UserAuthProfile.AuthMethod.OTP_ONLY
-        profile.is_readonly = True
-        profile.save(update_fields=["auth_method", "is_readonly", "updated_at"])
+        user = User.objects.create_user(username=email, email=email, password=None)
+        UserAuthProfile.objects.create(user=user, is_readonly=True, auth_method=UserAuthProfile.AuthMethod.OTP_ONLY)
         ReadonlyRoleService.assign_readonly(user)
         return user
 
@@ -452,7 +442,8 @@ class RegistrationService:
         if not normalized:
             raise ValueError("Email is required")
 
-        if SystemSettings.is_auto_approve_enabled():
+        existing_user = User.objects.select_for_update().filter(email__iexact=normalized).first()
+        if existing_user is None and SystemSettings.is_auto_approve_enabled():
             approver = RegistrationService._auto_approver_user()
             user = RegistrationService._ensure_otp_readonly_user(normalized)
             existing_req = RegistrationRequest.objects.filter(email=normalized).order_by("-requested_at").first()
@@ -478,15 +469,14 @@ class RegistrationService:
             NotificationService.send_registration_approved(email=normalized, auto_approved=True)
             return req
 
-        existing_active = User.objects.filter(email__iexact=normalized, is_active=True).first()
-        if existing_active:
+        if existing_user is not None and existing_user.is_active:
             req = RegistrationRequest.objects.filter(email=normalized).order_by("-requested_at").first()
             if req:
                 return req
             req = RegistrationRequest.objects.create(
                 email=normalized,
                 status=RegistrationRequest.Status.APPROVED,
-                approved_user=existing_active,
+                approved_user=existing_user,
                 reviewed_at=timezone.now(),
             )
             return req

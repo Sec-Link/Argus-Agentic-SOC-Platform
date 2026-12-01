@@ -705,9 +705,14 @@ export async function fetchAiAssistantMcpMonitor(params?: {
   return res.data;
 }
 
-export async function fetchAiAssistantInternalMcpTools() {
-  const res = await client.get('/ai-assistant/mcp/tools/');
-  return res.data;
+export interface BuiltinMcpAccess { name: string; description: string; use_group_ids: number[]; use_roles?: ToolAccessRole[] }
+
+export async function listBuiltinMcpAccess(): Promise<BuiltinMcpAccess[]> {
+  return (await client.get('/ai-assistant/builtin-mcp/access/')).data;
+}
+
+export async function updateBuiltinMcpAccess(name: string, use_group_ids: number[]): Promise<void> {
+  await client.patch(`/ai-assistant/builtin-mcp/access/${encodeURIComponent(name)}/`, { use_group_ids });
 }
 
 export async function fetchAiAssistantSkillMonitor() {
@@ -1565,6 +1570,7 @@ export async function updateUser(id: number, payload: {
   is_staff?: boolean
   is_superuser?: boolean
   groups?: number[]
+  expected_group_ids?: number[]
 }){
   const r = await client.patch(`/accounts/users/${encodeURIComponent(String(id))}/`, payload)
   return r.data
@@ -1623,8 +1629,8 @@ export async function getUserPermissions(userId: number){
   return r.data
 }
 
-export async function updateUserPermissions(userId: number, permission_ids: number[]){
-  const r = await client.put(`/permissions/users/${userId}/permissions/`, { permission_ids })
+export async function updateUserPermissions(userId: number, permission_ids: number[], expected_permission_ids?: number[]){
+  const r = await client.put(`/permissions/users/${userId}/permissions/`, { permission_ids, expected_permission_ids })
   return r.data
 }
 
@@ -1633,8 +1639,8 @@ export async function getUserGroups(userId: number){
   return r.data
 }
 
-export async function updateUserGroups(userId: number, group_ids: number[]){
-  const r = await client.put(`/permissions/users/${userId}/groups/`, { group_ids })
+export async function updateUserGroups(userId: number, group_ids: number[], expected_group_ids?: number[]){
+  const r = await client.put(`/permissions/users/${userId}/groups/`, { group_ids, expected_group_ids })
   return r.data
 }
 
@@ -1643,8 +1649,8 @@ export async function getGroupPermissions(groupId: number){
   return r.data
 }
 
-export async function updateGroupPermissions(groupId: number, permission_ids: number[]){
-  const r = await client.put(`/permissions/groups/${groupId}/permissions/`, { permission_ids })
+export async function updateGroupPermissions(groupId: number, permission_ids: number[], expected_permission_ids?: number[]){
+  const r = await client.put(`/permissions/groups/${groupId}/permissions/`, { permission_ids, expected_permission_ids })
   return r.data
 }
 

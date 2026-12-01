@@ -3,6 +3,8 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from django.contrib.auth.models import Group
+
 from .models import AuditLog
 
 logger = logging.getLogger(__name__)
@@ -46,7 +48,30 @@ def omit_audit_params(path, params=None):
     ))
 
 
+def access_state(target):
+    if isinstance(target, Group):
+        return {"permission_ids": sorted(target.permissions.values_list("pk", flat=True))}
+    return {
+        "is_active": target.is_active, "is_staff": target.is_staff, "is_superuser": target.is_superuser,
+        "group_ids": sorted(target.groups.values_list("pk", flat=True)),
+        "permission_ids": sorted(target.user_permissions.values_list("pk", flat=True)),
+    }
+
+
 class AuditService:
+    @staticmethod
+    def log_access_change(request, target, action, before, fields=()):
+        AuditService.log_event(
+            event_type=AuditLog.EventType.ACTIVITY, action_type=AuditLog.ActionType.FEATURE_EXEC,
+            status=AuditLog.Status.SUCCESS, path=request.path, method=request.method,
+            ip_address=request_ip(request), user_agent=request_user_agent(request),
+            metadata={
+                "resource": target._meta.label_lower, "target_id": target.pk, "actor_id": request.user.pk,
+                "action": action, "fields": sorted(fields), "before": before,
+                "after": None if action == "delete" else access_state(target),
+            },
+        )
+
     @staticmethod
     def log_event(
         *,

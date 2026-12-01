@@ -573,7 +573,7 @@ export default function FloatingAssistant({ pathname, readonly = false, docked, 
             </div>
             {loading && <Typography.Text type="secondary" style={{ fontSize: 12 }}>Model changes apply to your next message.</Typography.Text>}
             {modelsError && <Typography.Text type="warning">{modelsError}</Typography.Text>}
-            {!readonly && !modelsLoading && !modelsError && models.length === 0 && <Typography.Text type="warning">Add and enable a model in <Typography.Link href="/settings/ai-assistant">AI Assistant &gt; Models</Typography.Link> before sending.</Typography.Text>}
+            {!readonly && !modelsLoading && !modelsError && models.length === 0 && <Typography.Text type="warning">No models are available to your account. Ask a model administrator to enable a model and grant access to your role.</Typography.Text>}
             {!modelsLoading && !modelsError && models.length > 0 && selectedModel && modelUnavailable && <Typography.Text type="warning">The selected model is disabled or unavailable. Choose another model before sending.</Typography.Text>}
             <Mentions
               ref={inputRef}

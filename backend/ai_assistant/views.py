@@ -15,6 +15,7 @@ from ai_assistant.conversation_history import current_actor, require_history_per
 from ai_assistant.model_selection import selected_model_config
 from ai_assistant.external_tool_policy import saved_mcp_config
 from ai_assistant.execution_settings import get_execution_limits
+from ai_assistant.internal_tool_permissions import _check_internal
 from ai_assistant.usage_recording import model_usage_context
 from ai_assistant.monitoring import get_mcp_monitor, get_skill_monitor
 from ai_assistant.serializers import (
@@ -214,12 +215,22 @@ def ai_chat(request):
 
     previous_skills = set()
 
-    def model_guard():
+    def checked_actor():
         live_actor = current_actor(actor, write=True)
         if ticket_number:
             require_history_permissions(live_actor, {"tickets.view_eventticket", *previous_skills})
         if profile_guard:
             profile_guard()
+        return live_actor
+
+    def model_guard():
+        checked_actor()
+
+    def tool_guard(*, name, arguments, meta, **kwargs):
+        live_actor = checked_actor()
+        if meta.get("source") == "internal":
+            _check_internal(live_actor, name, arguments)
+
     ticket = None
     if ticket_number:
         ticket = EventTicket.objects.filter(ticket_number=ticket_number, is_deleted=False).first()
@@ -278,9 +289,7 @@ def ai_chat(request):
             history_messages=data.get("messages") or [],
             overrides=overrides,
             recommended_skills=recommended_skills,
-            user=actor,
-            **({"model_call_guard": model_guard, "tool_guard": lambda **_kwargs: model_guard()}
-               if model_guard else {}),
+            user=actor, model_call_guard=model_guard, tool_guard=tool_guard,
         )
         if model_guard:
             model_guard()
@@ -402,6 +411,7 @@ def external_mcp_stop(request, name: str):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def skill_catalog(request):
+    require_skill_permission(request, "view")
     return Response({"skills": list_skill_catalog()})
 
 
@@ -471,7 +481,7 @@ def skill_content_detail(request, name: str):
     title = str(data.get("title") or "")
     description = str(data.get("description") or "")
     try:
-        path = write_skill_content(safe_name, content, title=title, description=description)
+        write_skill_content(safe_name, content, title=title, description=description)
     except ValueError:
         audit_skill_configuration(request, safe_name, "write_content", [], success=False)
         return Response({"error": "invalid skill path"}, status=status.HTTP_400_BAD_REQUEST)
@@ -480,4 +490,4 @@ def skill_content_detail(request, name: str):
         return Response({"error": "Skill content could not be saved."}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
     # shortcut: file and audit writes are separate; use transactional storage if atomicity is required.
     audit_skill_configuration(request, safe_name, "write_content", {"content", "title", "description"}.intersection(data))
-    return Response({"name": safe_name, "path": path})
+    return Response({"name": safe_name})

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Card, Checkbox, Form, Input, Modal, Select, Space, Switch, Table, Tabs, Tag, Typography, message as antdMessage } from 'antd';
 import { getRbacMe } from 'services/accounts';
+import BuiltinMcpSettings from './BuiltinMcpSettings';
 import UseRolesField, { allowedRoleNames, changedRoleFields } from './UseRolesField';
 import HttpToolsSettings from './HttpToolsSettings';
 import AgentSettings from './AgentSettings';
@@ -13,7 +14,6 @@ import {
   createAiAssistantSkillConfig,
   deleteAiAssistantMcpServer,
   deleteAiAssistantSkillConfig,
-  fetchAiAssistantInternalMcpTools,
   fetchAiAssistantSkillCatalog,
   fetchAiAssistantSkillContent,
   listAiAssistantMcpServers,
@@ -24,6 +24,11 @@ import {
   updateAiAssistantSkillContent,
   type ToolAccessRole,
 } from '../../api';
+
+const tabModels: Record<string, string> = {
+  models: 'modelprofile', 'execution-limits': 'executionsettings', agents: 'agentconfig',
+  'http-tools': 'httptoolconfig', skills: 'skillconfig',
+};
 
 export default function AiAssistantSettings() {
   const [message, messageContextHolder] = antdMessage.useMessage();
@@ -48,7 +53,6 @@ export default function AiAssistantSettings() {
   const [permissions, setPermissions] = useState<string[] | null>(null);
   const [skillsError, setSkillsError] = useState('');
   const [skillContentPreview, setSkillContentPreview] = useState('');
-  const [internalMcpTools, setInternalMcpTools] = useState<any[]>([]);
   const [isReadonly, setIsReadonly] = useState(true);
   const [toolAccessRoles, setToolAccessRoles] = useState<ToolAccessRole[]>([]);
   const [superuser, setSuperuser] = useState(false);
@@ -66,6 +70,8 @@ export default function AiAssistantSettings() {
   const canManageMcpAccess = canSetRoles('externalmcpserver');
   const canDisableApproval = superuser && !isReadonly;
   const canViewSkills = has('view', 'skillconfig');
+  const canViewMcp = has('view', 'externalmcpserver');
+  const mcpActions = actions('externalmcpserver');
   const { add: canAddSkills, change: canChangeSkills, remove: canDeleteSkills } = actions('skillconfig');
   const skillConfigMap = useMemo(() => {
     const map = new Map<string, any>();
@@ -105,7 +111,9 @@ export default function AiAssistantSettings() {
       setSuperuser(!!me?.is_superuser);
       setPermissions(grants);
       permissionsLoaded = true;
-      const managesRoles = me.is_superuser || ['agentconfig', 'skillconfig', 'httptoolconfig', 'externalmcpserver'].some((model) =>
+      const managesRoles = me.is_superuser || (
+        grants.includes('ai_assistant.view_builtinmcptoolaccess') && grants.includes('ai_assistant.change_builtinmcptoolaccess')
+      ) || ['modelprofile', 'agentconfig', 'skillconfig', 'httptoolconfig', 'externalmcpserver'].some((model) =>
         grants.includes(`ai_assistant.view_${model}`) && grants.includes(`ai_assistant.manage_access_${model}`) &&
         (grants.includes(`ai_assistant.add_${model}`) || grants.includes(`ai_assistant.change_${model}`))
       );
@@ -154,22 +162,16 @@ export default function AiAssistantSettings() {
     }
   };
 
-  const loadInternalMcpTools = async () => {
-    try {
-      const res = await fetchAiAssistantInternalMcpTools();
-      const tools = Array.isArray(res?.tools) ? res.tools : Array.isArray(res) ? res : [];
-      setInternalMcpTools(tools);
-    } catch {
-      setInternalMcpTools([]);
-    }
-  };
-
   useEffect(() => {
     void loadToolAccess();
-    loadMcpServers();
-    loadInternalMcpTools();
+    return () => { accessSequence.current++; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (canViewMcp) void loadMcpServers();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canViewMcp]);
 
   useEffect(() => {
     if (canViewSkills) void loadSkills();
@@ -177,7 +179,7 @@ export default function AiAssistantSettings() {
   }, [canViewSkills]);
 
   const openMcpModal = (row?: any) => {
-    if (!toolAccessReady || isReadonly) return;
+    if (!(row ? mcpActions.change : mcpActions.add)) return;
     setMcpEditRow(row || null);
     mcpEditForm.setFieldsValue({
       name: row?.name || '',
@@ -192,7 +194,7 @@ export default function AiAssistantSettings() {
   };
 
   const submitMcpModal = async () => {
-    if (!toolAccessReady || isReadonly) return;
+    if (!(mcpEditRow ? mcpActions.change : mcpActions.add)) return;
     const values = await mcpEditForm.validateFields();
     try {
       if (mcpEditRow?.name) {
@@ -227,6 +229,7 @@ export default function AiAssistantSettings() {
   };
 
   const onToggleMcp = async (row: any, enabled: boolean) => {
+    if (!mcpActions.change) return;
     try {
       await updateAiAssistantMcpServer(row.name, { enabled });
       await loadMcpServers();
@@ -236,6 +239,7 @@ export default function AiAssistantSettings() {
   };
 
   const onDeleteMcp = async (row: any) => {
+    if (!mcpActions.remove) return;
     try {
       await deleteAiAssistantMcpServer(row.name);
       await loadMcpServers();
@@ -340,38 +344,6 @@ export default function AiAssistantSettings() {
       message.success('Skill removed');
     } catch {
       message.error('Failed to delete skill');
-    }
-  };
-
-  const onEnableCatalogSkill = async (row: any) => {
-    const name = String(row?.name || '').trim();
-    if (!name) return;
-    const existing = skillConfigMap.get(name);
-    if (existing ? !canChangeSkills : !canAddSkills) return;
-    try {
-      if (existing) {
-        await updateAiAssistantSkillConfig(name, { enabled: true });
-      } else {
-        await createAiAssistantSkillConfig({
-          name,
-          version: 'v1',
-          route: name,
-          enabled: true,
-          description: String(row?.description || ''),
-        });
-        if (row?.description) {
-          await updateAiAssistantSkillContent(name, {
-            content: '',
-            title: name,
-            description: String(row?.description || ''),
-          });
-        }
-      }
-      await loadSkillConfigs();
-      message.success(`Enabled skill: ${name}`);
-    } catch (err: any) {
-      const apiError = err?.response?.data?.error || err?.response?.data?.detail;
-      message.error(apiError ? String(apiError) : 'Failed to enable skill');
     }
   };
 
@@ -528,9 +500,9 @@ export default function AiAssistantSettings() {
         AI Assistant Settings
       </Typography.Title>
       <Typography.Paragraph type="secondary">
-        Models, Execution limits, Agents, MCP, Skills and HTTP Tools are managed server-side. Enable a model in Models to make it available in conversations.
+        Models, Execution limits, Agents, MCP, Skills and HTTP Tools are managed server-side. Assign roles to an enabled model to make it available in conversations.
       </Typography.Paragraph>
-      {isReadonly ? (
+      {permissions !== null && isReadonly ? (
         <Alert
           type="info"
           showIcon
@@ -541,17 +513,16 @@ export default function AiAssistantSettings() {
       ) : null}
 
       <Tabs
-        defaultActiveKey="models"
         items={[
           {
             key: 'models',
             label: 'Models',
-            children: <ModelSettings readonly={isReadonly} />,
+            children: <ModelSettings readonly={isReadonly} roles={toolAccessRoles} actions={actions('modelprofile')} canManageAccess={canSetRoles('modelprofile')} />,
           },
           {
             key: 'execution-limits',
             label: 'Execution limits',
-            children: <ExecutionSettings readonly={isReadonly} />,
+            children: <ExecutionSettings readonly={!actions('executionsettings').change} />,
           },
           {
             key: 'agents',
@@ -561,29 +532,19 @@ export default function AiAssistantSettings() {
           {
             key: 'http-tools',
             label: 'Tools',
-            children: <HttpToolsSettings actions={actions('httptoolconfig')} readonly={isReadonly || !toolAccessReady} roles={toolAccessRoles} canManageAccess={canManageHttpAccess} canDisableApproval={canDisableApproval} />,
-          },
-          {
-            key: 'tool-monitor',
-            label: 'AI tool monitor',
-            children: <AiUsageMonitor kind="tools" />,
-          },
-          {
-            key: 'model-monitor',
-            label: 'Model usage',
-            children: <AiUsageMonitor kind="models" />,
+            children: <HttpToolsSettings actions={actions('httptoolconfig')} readonly={isReadonly} roles={toolAccessRoles} canManageAccess={canManageHttpAccess} canDisableApproval={canDisableApproval} />,
           },
           {
             key: 'mcp',
             label: 'MCP Management',
             children: (
               <Space direction="vertical" size={16} style={{ width: '100%' }}>
-                <Card
+                {canViewMcp && <Card
                   title="Added MCP Servers"
                   extra={(
                     <Space>
                       <Button onClick={() => loadMcpServers()} loading={mcpLoading}>Refresh</Button>
-                      {isReadonly ? null : <Button type="primary" disabled={!toolAccessReady} onClick={() => openMcpModal()}>Add MCP</Button>}
+                      {!mcpActions.add ? null : <Button type="primary" onClick={() => openMcpModal()}>Add MCP</Button>}
                     </Space>
                   )}
                 >
@@ -606,38 +567,27 @@ export default function AiAssistantSettings() {
                         key: 'enabled',
                         width: 110,
                         render: (_: any, row: any) => (
-                          <Switch disabled={isReadonly || !toolAccessReady} checked={row.enabled !== false} onChange={(checked) => onToggleMcp(row, checked)} />
+                          <Switch disabled={!mcpActions.change} checked={row.enabled !== false} onChange={(checked) => onToggleMcp(row, checked)} />
                         ),
                       },
-                      ...(isReadonly ? [] : [{
+                      {
                         title: 'Action',
                         key: 'action',
                         width: 310,
                         render: (_: any, row: any) => (
                           <Space>
-                            <Button size="small" disabled={!toolAccessReady} onClick={() => openMcpModal(row)}>Edit</Button>
-                            <Button size="small" disabled={!toolAccessReady} onClick={() => setMcpToolsRow({ name: row.name, title: row.title })}>Configure tools</Button>
-                            <Button danger size="small" disabled={!toolAccessReady} onClick={() => onDeleteMcp(row)}>Delete</Button>
+                            <Button size="small" disabled={!mcpActions.change} onClick={() => openMcpModal(row)}>Edit</Button>
+                            <Button size="small" onClick={() => setMcpToolsRow({ name: row.name, title: row.title })}>{mcpActions.change ? 'Configure tools' : 'View tools'}</Button>
+                            <Button danger size="small" disabled={!mcpActions.remove} onClick={() => onDeleteMcp(row)}>Delete</Button>
                           </Space>
                         ),
-                      }]),
+                      },
                     ]}
                   />
-                </Card>
+                </Card>}
 
-                <Card title="Built-in MCP Tools">
-                  <Table
-                    size="small"
-                    rowKey={(r: any) => r.name}
-                    pagination={{ pageSize: 6 }}
-                    dataSource={internalMcpTools}
-                    locale={{ emptyText: 'No built-in MCP tools detected' }}
-                    columns={[
-                      { title: 'Tool', dataIndex: 'name', key: 'name' },
-                      { title: 'Description', dataIndex: 'description', key: 'description' },
-                    ]}
-                  />
-                </Card>
+                {has('view', 'builtinmcptoolaccess') && <BuiltinMcpSettings roles={toolAccessRoles}
+                  canEdit={toolAccessReady && actions('builtinmcptoolaccess').change} />}
 
                 <Card title="Skill MCP Tools">
                   <Table
@@ -686,7 +636,7 @@ export default function AiAssistantSettings() {
                         key: 'enabled',
                         width: 110,
                         render: (_: any, row: any) => (
-                          <Switch disabled={!canChangeSkills} checked={row.enabled !== false} onChange={(checked) => updateAiAssistantSkillConfig(row.name, { enabled: checked }).then(loadSkillConfigs).catch(() => message.error('Failed to update skill'))} />
+                          <Switch disabled={!canChangeSkills} checked={row.enabled !== false} onChange={(checked) => { if (canChangeSkills) void updateAiAssistantSkillConfig(row.name, { enabled: checked }).then(loadSkillConfigs).catch(() => message.error('Failed to update skill')); }} />
                         ),
                       },
                       ...(!canChangeSkills && !canDeleteSkills ? [] : [{
@@ -733,14 +683,28 @@ export default function AiAssistantSettings() {
               </Space>
             ),
           },
-        ]}
+          {
+            key: 'tool-monitor',
+            label: 'AI tool monitor',
+            children: <AiUsageMonitor kind="tools" />,
+          },
+          {
+            key: 'model-monitor',
+            label: 'Model usage',
+            children: <AiUsageMonitor kind="models" />,
+          },
+        ].filter((tab) => {
+          if (tab.key === 'mcp') return canViewMcp || has('view', 'builtinmcptoolaccess');
+          const model = tabModels[tab.key];
+          return model ? has('view', model) : permissions !== null;
+        })}
       />
-      {mcpToolsRow && toolAccessReady && <McpToolApprovals server={mcpToolsRow} readonly={isReadonly} canDisableApproval={canDisableApproval} onClose={() => setMcpToolsRow(null)}
+      {mcpToolsRow && canViewMcp && <McpToolApprovals server={mcpToolsRow} readonly={!mcpActions.change} canDisableApproval={canDisableApproval} onClose={() => setMcpToolsRow(null)}
         onSaved={() => { setMcpToolsRow(null); message.success('MCP tool approvals saved'); void loadMcpServers(); }} />}
 
       <Modal
         title={mcpEditRow ? 'Edit MCP Server' : 'Add MCP Server'}
-        open={mcpModalOpen && !isReadonly && toolAccessReady}
+        open={mcpModalOpen && (mcpEditRow ? mcpActions.change : mcpActions.add)}
         onCancel={() => setMcpModalOpen(false)}
         onOk={submitMcpModal}
         okText={mcpEditRow ? 'Save' : 'Create'}

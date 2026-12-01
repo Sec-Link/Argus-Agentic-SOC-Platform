@@ -8,7 +8,7 @@ from accounts.audit import AuditService, request_ip, request_user_agent
 from accounts.models import AuditLog
 from accounts.services import is_user_readonly
 from ai_assistant.models import SkillConfig
-from ai_assistant.skill_library import list_skills, read_skill
+from ai_assistant.skill_library import list_skills, read_skill_metadata
 from ai_assistant.tool_access import allowed_tools
 
 
@@ -64,21 +64,18 @@ def normalize_skill_names(value: Any) -> List[str]:
 def list_skill_catalog() -> List[Dict[str, Any]]:
     catalog: List[Dict[str, Any]] = []
     for name in list_skills():
-        doc = read_skill(name)
+        doc = read_skill_metadata(name)
         if doc:
             title = doc.name or name
             description = doc.description or ""
-            path = doc.path or ""
         else:
             title = name
             description = ""
-            path = ""
         catalog.append(
             {
                 "name": name,
                 "title": title,
                 "description": description,
-                "path": path,
             }
         )
     return catalog

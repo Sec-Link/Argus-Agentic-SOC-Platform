@@ -85,6 +85,8 @@ def tool_access_roles(request):
     if (not user.is_active or is_user_readonly(user) or not any(user.has_perm(permission) for permission in (
         "ai_assistant.manage_access_httptoolconfig", "ai_assistant.manage_access_externalmcpserver",
         "ai_assistant.manage_access_skillconfig", "ai_assistant.manage_access_agentconfig",
+        "ai_assistant.manage_access_modelprofile",
+        "ai_assistant.change_builtinmcptoolaccess",
     ))):
         raise PermissionDenied("Managing tool use roles requires the tool access permission.")
     return Response(list(Group.objects.order_by("name").values("id", "name")),

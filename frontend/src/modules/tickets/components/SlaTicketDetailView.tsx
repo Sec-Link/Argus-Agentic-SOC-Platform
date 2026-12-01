@@ -560,7 +560,7 @@ export default function SlaTicketDetailView(props: Props) {
       />
       {aiModelsError ? <Typography.Text type="danger">{aiModelsError} <Typography.Link onClick={() => void loadAiModels()}>Refresh</Typography.Link></Typography.Text> : null}
       {!aiModelsLoading && !aiModelsError && !aiModelAvailable ? (
-        <Typography.Text type="warning">Choose an enabled model or configure one in <Typography.Link href="/settings/ai-assistant">AI Assistant &gt; Models</Typography.Link>.</Typography.Text>
+        <Typography.Text type="warning">{aiModels.length ? 'Choose an available model.' : 'No models are available to your account. Ask a model administrator to enable a model and grant access to your role.'}</Typography.Text>
       ) : null}
     </div>
   );

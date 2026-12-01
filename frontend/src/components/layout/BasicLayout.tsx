@@ -198,6 +198,7 @@ export default function BasicLayout({
         'ai_assistant.view_agentconfig',
         'ai_assistant.view_httptoolconfig',
         'ai_assistant.view_externalmcpserver',
+        'ai_assistant.view_builtinmcptoolaccess',
         'ai_assistant.view_skillconfig',
         'ai_assistant.review_all_modelusage',
       ].some((permission) => effectivePermissions.includes(permission));
