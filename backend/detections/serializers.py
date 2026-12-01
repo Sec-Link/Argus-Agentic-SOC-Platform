@@ -22,9 +22,10 @@ class DetectionRuleSaveSerializer(serializers.Serializer):
 
 class DetectionRuleCompileSerializer(serializers.Serializer):
     yaml = serializers.CharField(required=True, allow_blank=False, max_length=262144)
-    target = serializers.ChoiceField(choices=['elastic', 'splunk'], default='elastic')
+    target = serializers.ChoiceField(choices=['elastic', 'splunk', 'clickstack'], default='elastic')
     splunk_index = serializers.RegexField(r'^[A-Za-z0-9_.-]{1,64}$', required=False)
     splunk_sourcetype = serializers.RegexField(r'^[A-Za-z0-9_:.-]{1,100}$', required=False, allow_blank=True)
+    clickstack_field_mapping = serializers.DictField(child=serializers.CharField(max_length=255), required=False)
 
 
 class DetectionMappingSerializer(serializers.ModelSerializer):
@@ -103,8 +104,8 @@ class DetectionDeploymentCreateSerializer(serializers.Serializer):
     payload = serializers.JSONField(required=False)
 
     def validate_target(self, value):
-        if value.startswith('splunk:'):
-            raise serializers.ValidationError('Splunk deployment records are created by the publisher service.')
+        if value.startswith(('splunk:', 'clickstack:')):
+            raise serializers.ValidationError('Publisher deployment records are created by the publisher service.')
         return value
 
 

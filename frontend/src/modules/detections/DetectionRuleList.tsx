@@ -64,6 +64,7 @@ type RuleRow = {
   publish_status?: string;
   kibana_enabled?: boolean;
   splunk_publications?: Array<{ integration_name: string; enabled: boolean; status: string; published_version: number | null }>;
+  clickstack_publications?: Array<{ integration_name: string; status: string; published_version: number | null }>;
 };
 
 type Option = { value: string; label: string };
@@ -242,6 +243,16 @@ export default function DetectionRuleList(props: Props) {
           <Tag key={index} color={publication.status === 'synced' ? publication.enabled ? 'green' : 'gold' : 'default'}
             style={{ marginInlineEnd: 0, whiteSpace: 'normal', overflowWrap: 'anywhere' }}>
             {publication.integration_name}: {publication.status === 'synced' ? publication.enabled ? 'Enabled' : 'Disabled' : publication.status}
+          </Tag>) : <Tag>Not Published</Tag>}
+      </Space>,
+    },
+    {
+      title: 'ClickStack', key: 'clickstack', width: 200,
+      render: (_, row) => <Space direction="vertical" size={4}>
+        {row.clickstack_publications?.length ? row.clickstack_publications.map((publication, index) =>
+          <Tag key={index} color={publication.status === 'synced' ? 'green' : 'default'}
+            style={{ marginInlineEnd: 0, whiteSpace: 'normal', overflowWrap: 'anywhere' }}>
+            {publication.integration_name}: {publication.status}
           </Tag>) : <Tag>Not Published</Tag>}
       </Space>,
     },

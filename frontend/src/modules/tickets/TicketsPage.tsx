@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { App, Button, Tabs } from 'antd';
+import { App, Tabs } from 'antd';
 import { addSlaTicketWorklog, fetchSlaTicket, fetchSlaTicketAttachments, fetchSlaTicketTimeline, fetchSlaTickets, updateSlaTicketStatus, uploadSlaTicketAttachment } from 'services/tickets';
 import type { SlaTicketAttachment, SlaTicketDetail, SlaTicketListItem, SlaTicketWorkLog } from '../../types';
 import SlaTicketDetailView from './components/SlaTicketDetailView';
@@ -96,14 +96,8 @@ const GUIDE_STEPS: GuideStep[] = [
   {
     selector: '[data-tour="td-comment"]',
     title: '7. Comment',
-    description: 'Write a comment for the team or use suggestions from the AI Assistant, then click Send.',
+    description: 'Write a comment for the team, then click Send.',
     placement: 'top',
-  },
-  {
-    selector: '[data-tour="td-ai"]',
-    title: '8. SOC AI Assistant',
-    description: 'Run AI Assistant to interpret and summarize the alert, or open Chat to ask questions about this incident.',
-    placement: 'left',
   },
 ];
 
@@ -269,10 +263,6 @@ const TicketsPage: React.FC<Props> = ({ initialTicketNumber, onNavigate }) => {
     <>
       {slaDetailOpen ? (
         <div style={{ marginTop: 8 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-            <div style={{ fontWeight: 600 }}>Ticket Details</div>
-            <Button onClick={closeSlaDetail}>Back to List</Button>
-          </div>
           {!slaDetail ? (
             <div style={{ padding: 16 }}>Loading...</div>
           ) : (
@@ -289,6 +279,7 @@ const TicketsPage: React.FC<Props> = ({ initialTicketNumber, onNavigate }) => {
               onUploadWorkLogImage={uploadWorkLogImage}
               onRefresh={() => openSlaDetail(slaDetail.ticket_number)}
               onRefreshWorkLogs={() => refreshSlaWorkLogs(slaDetail.ticket_number)}
+              onBackToList={closeSlaDetail}
               loading={slaLoading}
             />
           )}
