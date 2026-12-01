@@ -12,6 +12,7 @@
     "@ant-design/charts": "^2.6.7",
     "@ant-design/plots": "^2.6.6",
     "@ant-design/x": "1.6.1",
+    "@next/swc-darwin-arm64": "^16.2.9",
     "antd": "5.20.6",
     "axios": "^1.15.0",
     "dotenv": "^16.6.1",
