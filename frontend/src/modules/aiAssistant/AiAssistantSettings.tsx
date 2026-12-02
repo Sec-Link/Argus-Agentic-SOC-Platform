@@ -8,6 +8,8 @@ import ExecutionSettings from './ExecutionSettings';
 import ModelSettings from './ModelSettings';
 import AiUsageMonitor from './AiUsageMonitor';
 import McpToolApprovals from './McpToolApprovals';
+import { useGuide } from 'components/layout/useGuide';
+import type { GuideStep } from 'components/layout/useGuide';
 import {
   createAiAssistantMcpServer,
   createAiAssistantSkillConfig,
@@ -25,7 +27,23 @@ import {
   type ToolAccessRole,
 } from '../../api';
 
+const GUIDE_STEPS: GuideStep[] = [
+  {
+    selector: '[data-tour="ai-tabs"] .ant-tabs-nav',
+    title: '1. Settings tabs',
+    description: 'Models, execution limits, agents, tools, the AI tool and model usage monitors, and MCP Management each live in their own tab.',
+    placement: 'bottom',
+  },
+  {
+    selector: '[data-tour="ai-tabs"] .ant-tabs-content-holder',
+    title: '2. Tab content',
+    description: 'Configure the selected area here. Guest accounts get a read-only view.',
+    placement: 'top',
+  },
+];
+
 export default function AiAssistantSettings() {
+  const guide = useGuide(GUIDE_STEPS);
   const [message, messageContextHolder] = antdMessage.useMessage();
   const [mcpEditForm] = Form.useForm();
   const clearingMcpToken = Form.useWatch('clear_token', mcpEditForm);
@@ -521,7 +539,9 @@ export default function AiAssistantSettings() {
         />
       ) : null}
 
+      {guide}
       <Tabs
+        data-tour="ai-tabs"
         defaultActiveKey="models"
         items={[
           {

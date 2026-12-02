@@ -1,11 +1,34 @@
 import React, { useEffect, useState } from 'react'
 import { Card, Space, Input, Button, message, Typography, Divider } from 'antd'
 import { changePassword, getRbacMe, getUser, updateUser } from 'services/accounts'
+import { useGuide } from 'components/layout/useGuide'
+import type { GuideStep } from 'components/layout/useGuide'
+
+const GUIDE_STEPS: GuideStep[] = [
+  {
+    selector: '[data-tour="pf-details"]',
+    title: '1. Your account details',
+    description: 'Review your username and edit your email, first name and last name. The username cannot be changed.',
+    placement: 'right',
+  },
+  {
+    selector: '[data-tour="pf-save"]',
+    title: '2. Save your profile',
+    description: 'Click Save to store profile changes. If the fields are greyed out, your role does not allow editing profiles.',
+    placement: 'top',
+  },
+  {
+    selector: '[data-tour="pf-password"]',
+    title: '3. Change your password',
+    description: 'Enter your current password, then the new one twice, and click Update password.',
+    placement: 'top',
+  },
+]
 
 const Profile: React.FC = () => {
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [userId, setUserId] = useState<number | null>(null)
+  const [userId, setUserId] = useState<string | null>(null)
   const [canEdit, setCanEdit] = useState<boolean>(false)
   const [username, setUsername] = useState<string>('')
   const [email, setEmail] = useState<string>('')
@@ -15,13 +38,14 @@ const Profile: React.FC = () => {
   const [newPassword, setNewPassword] = useState<string>('')
   const [confirmPassword, setConfirmPassword] = useState<string>('')
   const [passwordSaving, setPasswordSaving] = useState(false)
+  const guide = useGuide(GUIDE_STEPS)
 
   useEffect(() => {
     const load = async () => {
       setLoading(true)
       try {
         const me = await getRbacMe()
-        const id = Number(me?.user_id)
+        const id = String(me?.public_id || '')
         if (!id) throw new Error('Invalid current user')
         const perms = Array.isArray(me?.permissions) ? me.permissions : []
         const allowEdit = !!me?.is_superuser || perms.includes('auth.change_user') || perms.includes('accounts.change_user') || perms.includes('users.change_userprofile') || perms.some((p: string) => p.endsWith('.change_user') || p.endsWith('.change_userprofile'))
@@ -98,13 +122,11 @@ const Profile: React.FC = () => {
       message.success('Password updated')
     } catch (e: any) {
       const data = e?.response?.data
-      const errText =
-        data?.detail ||
-        data?.message ||
-        data?.old_password?.[0] ||
-        data?.new_password?.[0] ||
-        data?.confirm_password?.[0] ||
-        e?.message
+      // Show every validation message (all fields and non_field_errors), not just the first one.
+      const fieldErrors = data && typeof data === 'object'
+        ? Object.values(data).flat().filter((m) => typeof m === 'string')
+        : []
+      const errText = data?.detail || data?.message || fieldErrors.join(' ') || e?.message
       message.error(errText || 'Failed to update password')
     } finally {
       setPasswordSaving(false)
@@ -114,7 +136,7 @@ const Profile: React.FC = () => {
   return (
     <Card title="My Profile" loading={loading}>
       <Space direction="vertical" style={{ width: '100%' }} size={12}>
-        <Space direction="vertical" style={{ width: '100%' }} size={6}>
+        <Space direction="vertical" style={{ width: '100%' }} size={6} data-tour="pf-details">
           <Typography.Text type="secondary">Username</Typography.Text>
           <Input value={username} disabled />
         </Space>
@@ -132,10 +154,10 @@ const Profile: React.FC = () => {
           <Input value={lastName} onChange={(e) => setLastName(e.target.value)} placeholder="Last name" disabled={!canEdit} />
         </Space>
         <Space>
-          <Button type="primary" onClick={handleSave} loading={saving} disabled={!canEdit || emailInvalid}>Save</Button>
+          <Button type="primary" onClick={handleSave} loading={saving} disabled={!canEdit || emailInvalid} data-tour="pf-save">Save</Button>
         </Space>
         <Divider />
-        <Space direction="vertical" style={{ width: '100%' }} size={8}>
+        <Space direction="vertical" style={{ width: '100%' }} size={8} data-tour="pf-password">
           <Typography.Text strong>Change Password</Typography.Text>
           <Input.Password
             value={oldPassword}
@@ -158,6 +180,7 @@ const Profile: React.FC = () => {
           </Space>
         </Space>
       </Space>
+      {guide}
     </Card>
   )
 }

@@ -1,5 +1,7 @@
 ﻿from django.contrib.auth.models import Group, Permission, User
+from django.shortcuts import get_object_or_404
 from rest_framework import permissions, status
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -23,6 +25,11 @@ COMMON_APP_LABELS = {
     'correlation',
     'users',
 }
+
+
+def _guard_superuser_target(request, user):
+    if user.is_superuser and not request.user.is_superuser:
+        raise PermissionDenied('Only a superuser can modify a superuser account.')
 
 
 class PermissionListAPIView(APIView):
@@ -90,20 +97,22 @@ class UserPermissionsAPIView(APIView):
 
     permission_classes = [permissions.IsAdminUser]
 
-    def get(self, request, user_id: int):
-        user = User.objects.prefetch_related('user_permissions__content_type').get(pk=user_id)
+    def get(self, request, public_id):
+        user = get_object_or_404(User.objects.prefetch_related('user_permissions__content_type'), user_auth_profile__public_id=public_id)
         perms = user.user_permissions.all().order_by('content_type__app_label', 'codename')
         return Response(
             {
                 'user_id': user.id,
+                'public_id': str(public_id),
                 'username': user.username,
                 'permission_ids': list(perms.values_list('id', flat=True)),
                 'permissions': PermissionSerializer(perms, many=True).data,
             }
         )
 
-    def put(self, request, user_id: int):
-        user = User.objects.get(pk=user_id)
+    def put(self, request, public_id):
+        user = get_object_or_404(User, user_auth_profile__public_id=public_id)
+        _guard_superuser_target(request, user)
         serializer = UserPermissionUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -127,20 +136,22 @@ class UserGroupsAPIView(APIView):
 
     permission_classes = [permissions.IsAdminUser]
 
-    def get(self, request, user_id: int):
-        user = User.objects.prefetch_related('groups').get(pk=user_id)
+    def get(self, request, public_id):
+        user = get_object_or_404(User.objects.prefetch_related('groups'), user_auth_profile__public_id=public_id)
         groups = user.groups.all().order_by('name')
         return Response(
             {
                 'user_id': user.id,
+                'public_id': str(public_id),
                 'username': user.username,
                 'group_ids': list(groups.values_list('id', flat=True)),
                 'groups': [{'id': g.id, 'name': g.name} for g in groups],
             }
         )
 
-    def put(self, request, user_id: int):
-        user = User.objects.get(pk=user_id)
+    def put(self, request, public_id):
+        user = get_object_or_404(User, user_auth_profile__public_id=public_id)
+        _guard_superuser_target(request, user)
         serializer = UserGroupUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 

@@ -1,5 +1,6 @@
 from rest_framework import serializers
 from django.contrib.auth.models import User, Group, Permission
+from django.contrib.auth.password_validation import validate_password
 from accounts.models import UserAuthProfile
 
 
@@ -8,11 +9,12 @@ class UserAdminSerializer(serializers.ModelSerializer):
     groups = serializers.PrimaryKeyRelatedField(many=True, queryset=Group.objects.all())
     is_readonly = serializers.SerializerMethodField()
     auth_method = serializers.SerializerMethodField()
+    public_id = serializers.UUIDField(source='user_auth_profile.public_id', read_only=True)
 
     class Meta:
         model = User
         fields = (
-            'id', 'username', 'email', 'first_name', 'last_name',
+            'id', 'public_id', 'username', 'email', 'first_name', 'last_name',
             'is_active', 'is_staff', 'is_superuser', 'date_joined', 'groups', 'is_readonly', 'auth_method',
         )
         read_only_fields = ('date_joined',)
@@ -26,6 +28,22 @@ class UserAdminSerializer(serializers.ModelSerializer):
         if profile is None:
             return UserAuthProfile.AuthMethod.PASSWORD
         return profile.auth_method
+
+
+class UserPasswordResetSerializer(serializers.Serializer):
+    """Admin sets a new password for another user (context['target'])."""
+
+    new_password = serializers.CharField(write_only=True)
+    confirm_password = serializers.CharField(write_only=True)
+
+    def validate_new_password(self, value):
+        validate_password(value, user=self.context.get('target'))
+        return value
+
+    def validate(self, data):
+        if data['new_password'] != data['confirm_password']:
+            raise serializers.ValidationError({'confirm_password': 'Passwords do not match.'})
+        return data
 
 
 class GroupSerializer(serializers.ModelSerializer):

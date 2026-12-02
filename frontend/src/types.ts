@@ -346,6 +346,8 @@ export interface EventFlow {
   alerts: number;
   open_tickets: number;
   incidents: number;
+  correlated: number;
+  false_positives: number;
   unattributed_tickets?: number;
   unattributed_open_tickets?: number;
   unattributed_incidents?: number;

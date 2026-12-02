@@ -5,6 +5,7 @@ from django.http import JsonResponse
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.views import APIView
 
+from accounts.models import UserAuthProfile
 from accounts.services import is_user_readonly
 
 
@@ -28,9 +29,11 @@ class CurrentUserPermissionsAPIView(APIView):
         user = request.user
         perms = user.get_all_permissions()
         role = "superuser" if user.is_superuser else ("admin" if user.is_staff else "user")
+        profile, _ = UserAuthProfile.objects.get_or_create(user=user)
         return JsonResponse(
             {
                 "user_id": user.id,
+                "public_id": str(profile.public_id),
                 "username": user.username,
                 "is_staff": user.is_staff,
                 "is_superuser": user.is_superuser,

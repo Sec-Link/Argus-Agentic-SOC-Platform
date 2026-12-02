@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Tour } from 'antd';
 import type { TourProps } from 'antd';
+import GuideTour from 'components/layout/GuideTour';
 import type { MonitoringPlatform } from 'types';
 
 export type TourMode = 'overview' | 'coverage';
@@ -132,11 +132,7 @@ const CoverageTour: React.FC<{ mode: TourMode; platform?: MonitoringPlatform; op
 
   if (!open || !steps || steps.length === 0) return null;
   return (
-    <Tour
-      open
-      steps={steps}
-      onClose={onClose}
-    />
+    <GuideTour steps={steps} onClose={onClose} />
   );
 };
 

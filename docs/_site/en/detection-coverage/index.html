@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark"><head>
+  <meta charset="utf-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1"><!-- Begin Jekyll SEO tag v2.8.0 -->
+<title>Detection Coverage | Argus — Agentic SOC Platform</title>
+<meta name="generator" content="Jekyll v3.10.0" />
+<meta property="og:title" content="Detection Coverage" />
+<meta property="og:locale" content="en" />
+<meta name="description" content="AI-native Security Operations Center for unified alert ingestion, incident investigation, MITRE ATT&amp;CK correlation, and automated response." />
+<meta property="og:description" content="AI-native Security Operations Center for unified alert ingestion, incident investigation, MITRE ATT&amp;CK correlation, and automated response." />
+<link rel="canonical" href="http://localhost:4000/Argus-Agentic-SOC-Platform/en/detection-coverage/" />
+<meta property="og:url" content="http://localhost:4000/Argus-Agentic-SOC-Platform/en/detection-coverage/" />
+<meta property="og:site_name" content="Argus — Agentic SOC Platform" />
+<meta property="og:type" content="website" />
+<meta name="twitter:card" content="summary" />
+<meta property="twitter:title" content="Detection Coverage" />
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebPage","description":"AI-native Security Operations Center for unified alert ingestion, incident investigation, MITRE ATT&amp;CK correlation, and automated response.","headline":"Detection Coverage","url":"http://localhost:4000/Argus-Agentic-SOC-Platform/en/detection-coverage/"}</script>
+<!-- End Jekyll SEO tag -->
+<link rel="stylesheet" href="/Argus-Agentic-SOC-Platform/assets/main.css"><link type="application/atom+xml" rel="alternate" href="http://localhost:4000/Argus-Agentic-SOC-Platform/feed.xml" title="Argus — Agentic SOC Platform" /><link rel="icon" type="image/png" href="/Argus-Agentic-SOC-Platform/assets/images/seclink-logo.png">
+</head>
+<body>
+    <div class="site-wrapper">
+
+      <!-- ── Left sidebar: logo / brand / search / nav / footer links ── -->
+      <aside class="sidebar" aria-label="Site navigation">
+
+        <!-- Brand: logo + name -->
+        <div class="sidebar-top">
+          <a class="sidebar-brand" href="/Argus-Agentic-SOC-Platform/">
+            <img src="/Argus-Agentic-SOC-Platform/assets/images/seclink-logo.png"
+                 alt="Argus" class="sidebar-logo">
+            Argus
+          </a>
+        </div>
+
+        <!-- Search -->
+        <div class="search-wrap">
+          <input type="search" id="doc-search" placeholder="Search docs…"
+                 aria-label="Search documentation" autocomplete="off">
+          <ul id="search-results" class="search-results" hidden></ul>
+        </div>
+
+        <!-- Module navigation -->
+        <nav class="sidebar-nav" aria-label="Module navigation"><a href="/Argus-Agentic-SOC-Platform/en/overview/"
+               class="nav-link">Overview</a><a href="/Argus-Agentic-SOC-Platform/en/installation/"
+               class="nav-link">Installation</a><a href="/Argus-Agentic-SOC-Platform/en/dashboard/"
+               class="nav-link">Dashboard</a><a href="/Argus-Agentic-SOC-Platform/en/detection-coverage/"
+               class="nav-link active">Detection Coverage</a><a href="/Argus-Agentic-SOC-Platform/en/ticket-handling/"
+               class="nav-link">Ticket Handling</a><a href="/Argus-Agentic-SOC-Platform/en/alerts/"
+               class="nav-link">Alerts</a><a href="/Argus-Agentic-SOC-Platform/en/assets/"
+               class="nav-link">Assets</a><a href="/Argus-Agentic-SOC-Platform/en/use-case-management/"
+               class="nav-link">Use Case Management</a><a href="/Argus-Agentic-SOC-Platform/en/data-onboarding/"
+               class="nav-link">Data Onboarding</a><a href="/Argus-Agentic-SOC-Platform/en/automation/"
+               class="nav-link">Automation</a><a href="/Argus-Agentic-SOC-Platform/en/reports/"
+               class="nav-link">Reports</a><a href="/Argus-Agentic-SOC-Platform/en/ai-agent/"
+               class="nav-link">AI Agent</a><a href="/Argus-Agentic-SOC-Platform/en/docker-deployment/"
+               class="nav-link">Docker Deployment</a></nav>
+
+        <!-- Sidebar footer: GitHub + Platform links -->
+        <div class="sidebar-footer">
+          <a href="https://github.com/Sec-Link/Argus-Agentic-SOC-Platform"
+             class="sidebar-ext-link" target="_blank" rel="noopener noreferrer"
+             title="GitHub — Sec-Link/Argus-Agentic-SOC-Platform" aria-label="GitHub">
+            <!-- GitHub mark -->
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 0C5.374 0 0 5.373 0 12c0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23A11.509 11.509 0 0 1 12 5.803c1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576C20.566 21.797 24 17.3 24 12c0-6.627-5.373-12-12-12z"/>
+            </svg>
+          </a>
+          <a href="https://siem.seclink.info/dashboard"
+             class="sidebar-ext-link" target="_blank" rel="noopener noreferrer"
+             title="Argus Platform" aria-label="Open platform">
+            <!-- Globe / website -->
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"
+                 stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"/>
+              <line x1="2" y1="12" x2="22" y2="12"/>
+              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+            </svg>
+          </a>
+        </div>
+      </aside>
+
+      <!-- ── Right body ── -->
+      <div class="site-body">
+
+        <!-- Top bar: lang switcher + theme toggle -->
+        <div class="top-bar">
+          <div class="top-bar-actions">
+            <div class="lang-switcher" role="navigation" aria-label="Language">
+              <a href="#" class="lang-btn lang-active"
+                 onclick="switchLang('en'); return false;">EN</a>
+              <span class="lang-sep">/</span>
+              <a href="#" class="lang-btn"
+                 onclick="switchLang('zh'); return false;">中文</a>
+            </div>
+            <button class="theme-toggle" onclick="toggleTheme()"
+                    aria-label="Toggle colour theme" title="Toggle light / dark">
+              <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                   stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+              </svg>
+              <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                   stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="5"/>
+                <line x1="12" y1="1" x2="12" y2="3"/>
+                <line x1="12" y1="21" x2="12" y2="23"/>
+                <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+                <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+                <line x1="1" y1="12" x2="3" y2="12"/>
+                <line x1="21" y1="12" x2="23" y2="12"/>
+                <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
+                <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Content row: article + right TOC -->
+        <div class="content-row">
+          <main class="page-content" aria-label="Content">
+            <div class="wrapper">
+              <h1 id="detection-coverage">Detection Coverage</h1>
+
+<p>Detection Coverage tells you whether the systems you should be monitoring are actually sending logs, and whether your enabled detection rules cover those systems and the MITRE ATT&amp;CK techniques you care about. It discovers log sources from Elasticsearch, groups them into categories (Endpoint, Firewall, Identity, …), and compares that picture with the rule library.</p>
+
+<p><strong>Navigation:</strong> <code class="language-plaintext highlighter-rouge">Monitoring → Overview → Coverage settings tab</code></p>
+
+<p>The Overview tab also carries a read-only <strong>Detection coverage</strong> card with the same headline numbers. Everything on this page is configured and explained on the <strong>Coverage settings</strong> tab (<code class="language-plaintext highlighter-rouge">/dashboard?tab=coverage</code>).</p>
+
+<!-- TODO screenshot: assets/images/detection-coverage/coverage-settings-tab.png (Coverage settings tab: Detection Log Source Coverage card above MITRE ATT&CK Coverage card) -->
+
+<h2 id="what-it-tells-you">What It Tells You</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th>Question</th>
+      <th>Where it is answered</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Is each kind of system we expect (endpoints, firewalls, identity, cloud, …) sending logs?</td>
+      <td><strong>Detection Log Source Coverage</strong> card</td>
+    </tr>
+    <tr>
+      <td>Do enabled rules exist for the logs we receive, and can those rules actually fire?</td>
+      <td>Rule counts and source status chips in the same card</td>
+    </tr>
+    <tr>
+      <td>Which ATT&amp;CK techniques are covered by at least one enabled rule?</td>
+      <td><strong>MITRE ATT&amp;CK Coverage</strong> card</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2 id="first-time-setup">First-Time Setup</h2>
+
+<p><strong>Prerequisite:</strong> an enabled Elasticsearch integration (<code class="language-plaintext highlighter-rouge">Data Pipeline → Integrations</code>). Without it, log sources cannot be discovered and coverage falls back to alert sources only.</p>
+
+<ol>
+  <li>Open <code class="language-plaintext highlighter-rouge">Monitoring → Overview</code> and select the <strong>Coverage settings</strong> tab. On the first visit with Elasticsearch enabled, the platform scans once automatically. If it has not (or you want fresh data), an administrator clicks <strong>Rescan</strong>.</li>
+  <li>Click <strong>Configure</strong> and open <strong>Discovered sources</strong>. Review the automatic classification and fix wrong or missing assignments (see <a href="#classifying-unknown-sources">Classifying Unknown Sources</a>).</li>
+  <li>In <strong>Configure → Categories</strong>, check that the categories, optional CMDB asset types and host field suit your environment.</li>
+  <li>In the <strong>MITRE ATT&amp;CK Coverage</strong> card, click <strong>Sync ATT&amp;CK catalog</strong> once, so coverage is measured against the full technique list.</li>
+  <li>Tag, enable and publish your detection rules (see <a href="#raising-coverage">Raising Coverage</a>).</li>
+</ol>
+
+<p>The scan, <strong>Configure</strong>, and catalog sync buttons are visible to administrators only (see <a href="#permissions">Permissions</a>).</p>
+
+<h2 id="log-source-discovery">Log Source Discovery</h2>
+
+<p>A <em>log source</em> is a logical group of Elasticsearch indices or data streams that carry one kind of log. Discovery works as follows:</p>
+
+<ul>
+  <li><strong>Stored scan.</strong> A scan reads Elasticsearch for the last 7 days and stores the result. The Coverage settings page and the Dashboard read the stored scan; opening the page never re-scans. The only automatic scan is the first one, when no scan exists yet.</li>
+  <li><strong>Rescan.</strong> An administrator can click <strong>Rescan</strong> (card) or <strong>Re-scan</strong> (drawer) at any time. If a scan fails, the previous successful snapshot is kept and the message <em>Re-scan failed: …</em> explains why.</li>
+  <li><strong>Up to 300 sources</strong>, busiest first. When more exist, the drawer shows <em>Only the busiest sources are listed.</em></li>
+  <li><strong>Skipped.</strong> Hidden indices whose names start with a dot (such as <code class="language-plaintext highlighter-rouge">.kibana</code> or <code class="language-plaintext highlighter-rouge">.alerts-*</code>) are never log sources, and neither is the index the platform itself reads alerts from.</li>
+  <li><strong>Name normalisation.</strong> Concrete index names are collapsed to one source key by removing dates, rollover numbers and versions, so a family of daily indices is a single source. For example <code class="language-plaintext highlighter-rouge">winlogbeat-8.11.0-2026.10.27</code> becomes <code class="language-plaintext highlighter-rouge">winlogbeat-*</code>, and a data stream backing index such as <code class="language-plaintext highlighter-rouge">.ds-logs-okta.system-default-2026.10.01-000001</code> becomes <code class="language-plaintext highlighter-rouge">logs-okta.system-*</code>.</li>
+  <li><strong>Automatic classification.</strong> Each source is suggested a category from its name, its <code class="language-plaintext highlighter-rouge">event.module</code> / <code class="language-plaintext highlighter-rouge">event.dataset</code> values and, as a weaker hint, its ECS <code class="language-plaintext highlighter-rouge">event.category</code> (for example <code class="language-plaintext highlighter-rouge">authentication</code> suggests Identity, <code class="language-plaintext highlighter-rouge">process</code> suggests Endpoint, <code class="language-plaintext highlighter-rouge">network</code> suggests Firewall). A suggestion is mapped to the category <em>of the same name</em>; if you renamed or deleted that category, the source stays unclassified. Suggestions can be wrong.</li>
+  <li><strong>Manual override wins.</strong> A category you assign by hand, or an ignore, replaces the suggestion and survives later scans. <strong>Reset to automatic</strong> removes it. A manual choice for a source that has disappeared from Elasticsearch stays listed so you can reset it.</li>
+</ul>
+
+<p>The status line <em>Last scanned …</em> shows the age of the scan; it turns into a warning after 24 hours, and reads <em>Never scanned</em> if no scan exists.</p>
+
+<h2 id="configure-drawer">Configure Drawer</h2>
+
+<p><strong>Configure</strong> (top right of the <strong>Detection Log Source Coverage</strong> card) opens the <strong>Log source coverage settings</strong> drawer with two tabs.</p>
+
+<!-- TODO screenshot: assets/images/detection-coverage/configure-drawer-sources.png (Configure drawer, Discovered sources tab) -->
+
+<h3 id="discovered-sources-tab">Discovered Sources Tab</h3>
+
+<table>
+  <thead>
+    <tr>
+      <th>Element</th>
+      <th>Description</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Filter</td>
+      <td><strong>All</strong>, <strong>Unclassified</strong>, <strong>Manual</strong>, <strong>Ignored</strong></td>
+    </tr>
+    <tr>
+      <td><strong>Search sources</strong></td>
+      <td>Filter by source name</td>
+    </tr>
+    <tr>
+      <td><strong>Re-scan</strong></td>
+      <td>Run a new scan; shows the scan age next to it</td>
+    </tr>
+    <tr>
+      <td>Columns</td>
+      <td><strong>Source</strong>, <strong>Docs</strong> (documents in the window), <strong>Last seen</strong>, <strong>Suggested</strong> (automatic category, coloured by confidence; tooltip shows the reason), <strong>Category</strong></td>
+    </tr>
+    <tr>
+      <td><strong>Category</strong> selector</td>
+      <td><strong>Auto (suggested)</strong>, any category, <strong>Unclassified</strong>, or <strong>Ignore</strong></td>
+    </tr>
+    <tr>
+      <td>Reset icon</td>
+      <td><strong>Reset to automatic</strong>; shown for sources with a manual choice</td>
+    </tr>
+    <tr>
+      <td><strong>Assign to…</strong> + <strong>Apply</strong></td>
+      <td>Select several rows, choose a target and apply to all of them</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>An alert reading <em>Elasticsearch is not available</em> means the integration is disabled or unreachable.</p>
+
+<h3 id="categories-tab">Categories Tab</h3>
+
+<p>A category counts as covered when any source mapped to it received data within the scan window. Each category is edited in its own card:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Field</th>
+      <th>Description</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Name</strong></td>
+      <td>Required, up to 100 characters, unique</td>
+    </tr>
+    <tr>
+      <td><strong>Enabled</strong></td>
+      <td>Only enabled categories are evaluated and shown on the cards</td>
+    </tr>
+    <tr>
+      <td><strong>Icon</strong></td>
+      <td>Custom icon (see below)</td>
+    </tr>
+    <tr>
+      <td><strong>Advanced: extra index patterns</strong></td>
+      <td>Optional wildcard patterns (for example <code class="language-plaintext highlighter-rouge">winlogbeat-*</code>) that pull additional sources into the category. Use only for indices that discovery misses. <strong>Test match</strong> lists the indices that match and their document counts for the last 7 days</td>
+    </tr>
+    <tr>
+      <td><strong>CMDB asset types (optional)</strong></td>
+      <td>Asset types whose hosts are expected to send logs; used for the <strong>Hosts reporting</strong> bar</td>
+    </tr>
+    <tr>
+      <td><strong>Host field in logs</strong></td>
+      <td>Elasticsearch field holding the host name; default <code class="language-plaintext highlighter-rouge">host.name</code></td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Click <strong>Save</strong>, or <strong>Add category</strong> for a new one. The trash icon deletes a category after a confirmation (<strong>Delete this category?</strong>); the manual assignments of its sources are removed with it. The platform ships with seven categories: <strong>Endpoint</strong>, <strong>EDR</strong>, <strong>Firewall</strong>, <strong>Identity</strong>, <strong>Cloud</strong>, <strong>DNS</strong> and <strong>Email</strong>.</p>
+
+<h3 id="custom-category-icons">Custom Category Icons</h3>
+
+<p>Icons appear in the Dashboard’s Events flow chart; categories without one use a default icon.</p>
+
+<ol>
+  <li>Save the category first (a new category cannot take an icon until it exists).</li>
+  <li>In <strong>Configure → Categories</strong>, open the category, and next to <strong>Icon</strong> click <strong>Upload</strong>.</li>
+  <li>To go back to the default, click <strong>Use default</strong>.</li>
+</ol>
+
+<table>
+  <thead>
+    <tr>
+      <th>Rule</th>
+      <th>Limit</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>File types</td>
+      <td>PNG, JPEG, WebP (SVG and GIF are rejected)</td>
+    </tr>
+    <tr>
+      <td>File size</td>
+      <td>256 KB maximum</td>
+    </tr>
+    <tr>
+      <td>Dimensions</td>
+      <td>4 million pixels maximum</td>
+    </tr>
+    <tr>
+      <td>Processing</td>
+      <td>Re-encoded as a PNG scaled to fit 96 × 96, so the original file and its metadata are not stored</td>
+    </tr>
+    <tr>
+      <td>Who</td>
+      <td>Administrators only</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2 id="classifying-unknown-sources">Classifying Unknown Sources</h2>
+
+<p>Sources that no category matched appear in the <strong>Unclassified sources (n)</strong> panel above the category cards. For administrators:</p>
+
+<ul>
+  <li><strong>Drag</strong> a chip onto a category card to assign it (dragging it back to the panel unassigns it).</li>
+  <li>Click <strong>×</strong> on a chip to <strong>ignore</strong> it, for example for metrics or internal indices. Ignored sources are excluded from coverage.</li>
+  <li>Use <strong>Show all (n)</strong> / <strong>Collapse</strong> when there are more than six chips.</li>
+  <li>To restore an ignored source, click <strong>Show ignored sources (n)</strong> below the cards and click the chip.</li>
+</ul>
+
+<p>Non-administrators see the panel but are asked to contact an administrator.</p>
+
+<!-- TODO screenshot: assets/images/detection-coverage/classify-sources.png (Unclassified sources panel with a chip being dragged onto a category card) -->
+
+<h2 id="reading-log-source-coverage">Reading Log Source Coverage</h2>
+
+<h3 id="source-status-and-borders">Source Status and Borders</h3>
+
+<p>Every source chip is coloured by its <strong>alerting status</strong>. Click the <strong>?</strong> at the top right of the card (<strong>Colour legend</strong>) to see this key in the page.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Status</th>
+      <th>Meaning</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Alerting</strong></td>
+      <td>Receiving logs and at least one enabled rule uses it</td>
+    </tr>
+    <tr>
+      <td><strong>Unmonitored</strong></td>
+      <td>Receiving logs but no enabled rule uses it — a detection gap</td>
+    </tr>
+    <tr>
+      <td><strong>Blind</strong></td>
+      <td>An enabled rule uses it but no logs arrived in the window, so the rule cannot fire</td>
+    </tr>
+    <tr>
+      <td><strong>Silent</strong></td>
+      <td>No logs in the window and no enabled rule</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>The chip border or marker shows how the source was classified:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Marker</th>
+      <th>Meaning</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Plain border</td>
+      <td>Classified automatically</td>
+    </tr>
+    <tr>
+      <td>Pin icon</td>
+      <td>Assigned manually by an administrator</td>
+    </tr>
+    <tr>
+      <td>Dashed border</td>
+      <td>Not assigned to any category yet</td>
+    </tr>
+    <tr>
+      <td>Ignored (restore list)</td>
+      <td>Ignored; excluded from coverage</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Hovering a chip shows its status, document count, how many enabled and total rules use it, and how it was classified.</p>
+
+<h3 id="metrics">Metrics</h3>
+
+<p>The numbers at the top of the card refer to the scan window (7 days by default). Click any number to open a table of what is behind it. The <strong>?</strong> beside each label explains it in the page.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Metric</th>
+      <th>How it is computed</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Log source coverage</strong></td>
+      <td>Receiving categories ÷ configured categories, as a percentage. After the first scan, every enabled category is <em>configured</em>; a category is <em>receiving</em> when at least one of its sources had documents in the window. A category with no sources therefore lowers the percentage. Green at 60% or more, amber at 30% or more, red below</td>
+    </tr>
+    <tr>
+      <td><strong>Receiving logs (last 7d)</strong></td>
+      <td><code class="language-plaintext highlighter-rouge">receiving / configured</code> categories</td>
+    </tr>
+    <tr>
+      <td><strong>Enabled rules / total</strong></td>
+      <td>Enabled rules ÷ all non-deleted rules in the Rule Library, with the percentage. “Enabled” is the state stored in the platform, which changes when a rule is published to or synced from Kibana</td>
+    </tr>
+    <tr>
+      <td><strong>Rules with live data</strong></td>
+      <td>Enabled rules that map to at least one category that is receiving logs, so they can fire</td>
+    </tr>
+    <tr>
+      <td><strong>Rules without data</strong></td>
+      <td>Enabled rules that map to categories, none of which received logs in the window; blind spots until logs arrive</td>
+    </tr>
+    <tr>
+      <td><strong>Rules, source unknown</strong></td>
+      <td>Enabled rules that cannot be tied to any category (see below)</td>
+    </tr>
+    <tr>
+      <td><strong>Unmonitored sources</strong></td>
+      <td>Sources that have documents in the window but no enabled rule attributed to them</td>
+    </tr>
+  </tbody>
+</table>
+
+<blockquote>
+  <p><strong>“Alerting” is a lower bound.</strong> Rules without index patterns, or with very generic ones such as <code class="language-plaintext highlighter-rouge">logs-*</code>, are not credited to any single source. A source can therefore be shown as Unmonitored although a broad rule does cover it.</p>
+</blockquote>
+
+<h3 id="how-rules-are-mapped-to-categories">How Rules Are Mapped to Categories</h3>
+
+<p>For each non-deleted rule the platform first reads the rule’s index patterns (the Elastic index patterns saved on the rule, and the <code class="language-plaintext highlighter-rouge">index</code> list stored with its Kibana definition).</p>
+
+<ul>
+  <li><strong>Categories.</strong> A pattern is matched against every source key, in both directions, using wildcards. The sources it hits determine the categories. A pattern that hits sources in more than two different categories (for example <code class="language-plaintext highlighter-rouge">logs-*</code>) is considered too broad and ignored.</li>
+  <li><strong>Sources.</strong> The same patterns attribute the rule to individual sources, but a pattern that hits more than eight sources is ignored for this purpose.</li>
+  <li><strong>Fallback.</strong> If the patterns yield no category, the platform applies the same name heuristic that is used for log sources to the rule’s index patterns and to its Sigma log source fields (<code class="language-plaintext highlighter-rouge">product</code>, <code class="language-plaintext highlighter-rouge">service</code>, <code class="language-plaintext highlighter-rouge">category</code>), and maps the guess to the category of that name.</li>
+  <li>A rule with no result is counted under <strong>Rules, source unknown</strong>. Adding a specific index pattern to the rule fixes it.</li>
+</ul>
+
+<p>The rule detail tables show up to 1,000 rules.</p>
+
+<h3 id="category-cards">Category Cards</h3>
+
+<p>Each enabled category appears as a card:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Element</th>
+      <th>Description</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Status dot</td>
+      <td>Green when receiving logs, red when not, grey when not configured</td>
+    </tr>
+    <tr>
+      <td>Tags</td>
+      <td><strong>Not configured</strong> (no scan yet and no index patterns), <strong>No sources</strong> (red; scan available but nothing assigned), <strong>alerts only</strong> (orange; Elasticsearch unavailable, coverage inferred from alert source indices and likely understated)</td>
+    </tr>
+    <tr>
+      <td>Last seen</td>
+      <td>Latest document time, or <em>No data in the last 7 days</em></td>
+    </tr>
+    <tr>
+      <td><strong>Rules on</strong> bar</td>
+      <td>Enabled rules / total rules attributed to the category</td>
+    </tr>
+    <tr>
+      <td>Source chips</td>
+      <td>The first six sources, then <code class="language-plaintext highlighter-rouge">+N</code> / <code class="language-plaintext highlighter-rouge">less</code></td>
+    </tr>
+    <tr>
+      <td><strong>Hosts reporting</strong> bar</td>
+      <td>Hosts seen in the logs (by <strong>Host field in logs</strong>) ÷ hosts of the linked <strong>CMDB asset types</strong>. Shown only when the category has asset types and Elasticsearch is reachable. Host names are compared case-insensitively</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>If a category has no sources at all, assign some in <strong>Configure</strong>.</p>
+
+<h2 id="mitre-attck-coverage">MITRE ATT&amp;CK Coverage</h2>
+
+<p>The <strong>MITRE ATT&amp;CK Coverage</strong> card measures how many ATT&amp;CK techniques are covered by enabled rules.</p>
+
+<h3 id="reading-the-cards-and-heatmap">Reading the Cards and Heatmap</h3>
+
+<ul>
+  <li><strong>Coverage (%)</strong> = parent techniques with at least one enabled rule ÷ parent techniques in the synced catalog. Sub-techniques (for example <code class="language-plaintext highlighter-rouge">T1059.001</code>) count toward their parent technique (<code class="language-plaintext highlighter-rouge">T1059</code>). Colour: green at 60% or more, amber at 30% or more, red below.</li>
+  <li><strong>Techniques covered</strong> <code class="language-plaintext highlighter-rouge">x / y</code> — click it to open the <strong>Covered techniques</strong> modal: each covered technique with its name, tactics and rule count. Click a technique ID to open the rule list filtered to it.</li>
+  <li><strong>Enabled rules</strong> — enabled rules considered for coverage; click to open the rule list.</li>
+  <li><strong>Coverage by tactic</strong> — one bar per tactic with <code class="language-plaintext highlighter-rouge">covered / total</code> techniques; hover for the covered techniques, click to open the rule list filtered to that tactic.</li>
+  <li><strong>Technique matrix</strong> — one small square per technique, grouped by tactic (a technique that belongs to several tactics appears under each). Colour follows the number of enabled rules: grey 0, light blue 1, blue 2–3, dark blue 4 or more. Hover for the technique and rule count; click to open the <strong>Detection</strong> rule list pre-filtered by that technique (<code class="language-plaintext highlighter-rouge">attack.&lt;technique&gt;</code>) or tactic.</li>
+</ul>
+
+<p>Two warnings can appear: <em>ATT&amp;CK catalog is not loaded</em> (sync it, see below) and <em>No ATT&amp;CK techniques found on enabled rules</em> (enabled rules exist but none carries ATT&amp;CK tags). Until the catalog is loaded, the matrix only lists the techniques already seen on rules and totals show <code class="language-plaintext highlighter-rouge">?</code>.</p>
+
+<!-- TODO screenshot: assets/images/detection-coverage/attack-coverage.png (MITRE ATT&CK Coverage card with tactic bars and technique matrix) -->
+
+<h3 id="syncing-the-attck-catalog">Syncing the ATT&amp;CK Catalog</h3>
+
+<p>Click <strong>Sync ATT&amp;CK catalog</strong> (administrators), leave the link empty to use the official latest MITRE ATT&amp;CK Enterprise data, or enter your own, and click <strong>Sync</strong>.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Requirement</th>
+      <th>Detail</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>URL</td>
+      <td><code class="language-plaintext highlighter-rouge">https</code> only, and it must resolve to a public address (private addresses are rejected). Up to 3 redirects, 60-second timeout</td>
+    </tr>
+    <tr>
+      <td>Content</td>
+      <td>A STIX 2.1 JSON bundle of the ATT&amp;CK <strong>Enterprise</strong> matrix (tactic objects with a <code class="language-plaintext highlighter-rouge">TA####</code> id and technique objects with a <code class="language-plaintext highlighter-rouge">T####</code> / <code class="language-plaintext highlighter-rouge">T####.###</code> id). Do not mix Mobile or ICS bundles</td>
+    </tr>
+    <tr>
+      <td>Size</td>
+      <td>Up to 100 MB</td>
+    </tr>
+    <tr>
+      <td>Effect</td>
+      <td><strong>Replaces the whole catalog</strong> (revoked and deprecated entries are skipped) and <strong>re-maps every rule’s ATT&amp;CK tags</strong>. The result is reported as *Synced ATT&amp;CK <version>: n techniques, m rules re-mapped*</version></td>
+    </tr>
+  </tbody>
+</table>
+
+<p>A bundle without tactics and techniques is refused and the existing catalog is kept. The last custom URL you used is remembered in your browser.</p>
+
+<h2 id="raising-coverage">Raising Coverage</h2>
+
+<p><strong>ATT&amp;CK coverage</strong></p>
+
+<ol>
+  <li>Open the rule in <code class="language-plaintext highlighter-rouge">Data Pipeline → Detection</code> and, in the <strong>Tags</strong> card, add an <code class="language-plaintext highlighter-rouge">attack.&lt;tactic&gt;</code> tag (for example <code class="language-plaintext highlighter-rouge">attack.execution</code>) followed by technique tags such as <code class="language-plaintext highlighter-rouge">attack.t1059.001</code>. A technique tag is attached to the closest tactic tag above it; with no tactic tag before it, the tactic is taken from the synced catalog.</li>
+  <li>Save the tags, then <strong>enable and publish</strong> the rule to Kibana.</li>
+  <li>Check the card again.</li>
+</ol>
+
+<p>Only rules that are <strong>enabled and not deleted</strong> count. Tag edits count toward coverage as soon as they are saved, even before publishing to Kibana. Techniques declared in a rule’s Kibana threat fields are counted as well.</p>
+
+<p><strong>Log source and rule coverage</strong></p>
+
+<ul>
+  <li>Assign or classify missing sources, and restore silent log feeds for categories shown in red.</li>
+  <li>Add or enable rules for <strong>Unmonitored</strong> sources.</li>
+  <li>Give rules a specific index pattern so they map to a source instead of <strong>Rules, source unknown</strong>.</li>
+  <li>If the enabled state in Kibana differs from the platform, run <strong>Sync with Kibana</strong> in the Rule Library (see <a href="/Argus-Agentic-SOC-Platform/en/use-case-management/">Use Case Management</a>); coverage reads the enabled flag stored in the platform.</li>
+</ul>
+
+<h2 id="permissions">Permissions</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th>Action</th>
+      <th>Who</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>View the cards, tooltips and detail tables</td>
+      <td>Any signed-in user</td>
+    </tr>
+    <tr>
+      <td><strong>Rescan</strong>, <strong>Configure</strong>, classify, ignore and restore sources, add/edit/delete categories, upload or reset icons, <strong>Test match</strong>, <strong>Sync ATT&amp;CK catalog</strong></td>
+      <td>Administrators (staff users)</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Users without that permission do not see those buttons, and the API rejects the requests.</p>
+
+<h2 id="troubleshooting">Troubleshooting</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th>Symptom</th>
+      <th>Cause and fix</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><em>Log sources have not been scanned yet</em></td>
+      <td>No stored scan. An administrator clicks <strong>Rescan</strong></td>
+    </tr>
+    <tr>
+      <td><em>Log sources could not be scanned</em> with a reason</td>
+      <td>Elasticsearch is disabled, unreachable, or the credentials lack index permissions. Fix the integration; meanwhile coverage uses alert sources only (<strong>alerts only</strong> tags)</td>
+    </tr>
+    <tr>
+      <td><em>Re-scan failed: …</em></td>
+      <td>The previous scan is still in use. Fix the cause and rescan</td>
+    </tr>
+    <tr>
+      <td>A source is missing</td>
+      <td>Dot-prefixed indices and the platform’s alert index are skipped; beyond 300 sources only the busiest are kept; the scan is up to 7 days old, so rescan after new indices appear</td>
+    </tr>
+    <tr>
+      <td>A category shows <strong>No sources</strong></td>
+      <td>Nothing is assigned. Assign sources in <strong>Configure → Discovered sources</strong>, or add index patterns to the category</td>
+    </tr>
+    <tr>
+      <td>A suggestion points to no category</td>
+      <td>The category with the suggested name was renamed or deleted. Assign the source manually</td>
+    </tr>
+    <tr>
+      <td>Many <strong>Rules, source unknown</strong></td>
+      <td>Rules lack specific index patterns. Add them to the rule</td>
+    </tr>
+    <tr>
+      <td><strong>Rules without data</strong> is high</td>
+      <td>The category has no recent logs. Restore the feed, or disable or retarget the rule</td>
+    </tr>
+    <tr>
+      <td><em>ATT&amp;CK catalog is not loaded</em></td>
+      <td>Click <strong>Sync ATT&amp;CK catalog</strong></td>
+    </tr>
+    <tr>
+      <td><em>No ATT&amp;CK techniques found on enabled rules</em></td>
+      <td>Add <code class="language-plaintext highlighter-rouge">attack.*</code> tags to the rules and enable them</td>
+    </tr>
+    <tr>
+      <td>Coverage did not change after enabling a rule in Kibana</td>
+      <td>The platform still has the old flag. Run <strong>Sync with Kibana</strong></td>
+    </tr>
+    <tr>
+      <td>Icon upload fails</td>
+      <td>Check the type (PNG/JPEG/WebP), size (256 KB) and dimensions (4 million pixels), and that the category was saved first</td>
+    </tr>
+    <tr>
+      <td>Catalog sync reports <em>Only https URLs are allowed.</em> or a non-public address error</td>
+      <td>Use a public <code class="language-plaintext highlighter-rouge">https</code> URL</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2 id="see-also">See Also</h2>
+
+<ul>
+  <li><a href="/Argus-Agentic-SOC-Platform/en/dashboard/">Dashboard</a> — the Overview tab, including the Detection coverage card and Events flow</li>
+  <li><a href="/Argus-Agentic-SOC-Platform/en/use-case-management/">Use Case Management</a> — tagging, publishing and syncing detection rules</li>
+  <li><a href="/Argus-Agentic-SOC-Platform/en/data-onboarding/">Data Onboarding</a> — connecting Elasticsearch</li>
+</ul>
+
+            </div>
+          </main>
+
+          <!-- Right TOC panel (populated by JS) -->
+          <aside class="toc-panel" id="toc-panel" aria-label="On this page" hidden>
+            <p class="toc-header">On this page</p>
+            <ul id="toc-list" class="toc-list"></ul>
+          </aside>
+        </div>
+
+        <footer class="site-footer">
+          <div class="wrapper footer-inner">
+            <span>Argus — Agentic SOC Platform</span>
+            <div class="footer-links">
+              <a href="https://github.com/Sec-Link/Argus-Agentic-SOC-Platform"
+                 target="_blank" rel="noopener noreferrer">GitHub</a>
+              <a href="https://siem.seclink.info/dashboard"
+                 target="_blank" rel="noopener noreferrer">Platform</a>
+            </div>
+          </div>
+        </footer>
+      </div>
+
+    </div>
+
+    <script>
+      var SITE_BASEURL = '/Argus-Agentic-SOC-Platform';
+      var PAGE_LANG_REF = 'detection-coverage';
+    </script>
+    <script src="/Argus-Agentic-SOC-Platform/assets/search.js"></script>
+  </body>
+</html>

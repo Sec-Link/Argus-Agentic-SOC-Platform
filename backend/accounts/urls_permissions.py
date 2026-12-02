@@ -17,9 +17,9 @@ urlpatterns = [
     path('groups/<int:group_id>/permissions/', GroupPermissionsAPIView.as_view(), name='group-permissions'),
 
     # User direct permissions
-    path('users/<int:user_id>/permissions/', UserPermissionsAPIView.as_view(), name='user-permissions'),
+    path('users/<uuid:public_id>/permissions/', UserPermissionsAPIView.as_view(), name='user-permissions'),
 
     # User groups
-    path('users/<int:user_id>/groups/', UserGroupsAPIView.as_view(), name='user-groups'),
+    path('users/<uuid:public_id>/groups/', UserGroupsAPIView.as_view(), name='user-groups'),
 ]
 

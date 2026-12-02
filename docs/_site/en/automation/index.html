@@ -1,0 +1,1307 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark"><head>
+  <meta charset="utf-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1"><!-- Begin Jekyll SEO tag v2.8.0 -->
+<title>Automation | Argus — Agentic SOC Platform</title>
+<meta name="generator" content="Jekyll v3.10.0" />
+<meta property="og:title" content="Automation" />
+<meta property="og:locale" content="en" />
+<meta name="description" content="AI-native Security Operations Center for unified alert ingestion, incident investigation, MITRE ATT&amp;CK correlation, and automated response." />
+<meta property="og:description" content="AI-native Security Operations Center for unified alert ingestion, incident investigation, MITRE ATT&amp;CK correlation, and automated response." />
+<link rel="canonical" href="http://localhost:4000/Argus-Agentic-SOC-Platform/en/automation/" />
+<meta property="og:url" content="http://localhost:4000/Argus-Agentic-SOC-Platform/en/automation/" />
+<meta property="og:site_name" content="Argus — Agentic SOC Platform" />
+<meta property="og:type" content="website" />
+<meta name="twitter:card" content="summary" />
+<meta property="twitter:title" content="Automation" />
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebPage","description":"AI-native Security Operations Center for unified alert ingestion, incident investigation, MITRE ATT&amp;CK correlation, and automated response.","headline":"Automation","url":"http://localhost:4000/Argus-Agentic-SOC-Platform/en/automation/"}</script>
+<!-- End Jekyll SEO tag -->
+<link rel="stylesheet" href="/Argus-Agentic-SOC-Platform/assets/main.css"><link type="application/atom+xml" rel="alternate" href="http://localhost:4000/Argus-Agentic-SOC-Platform/feed.xml" title="Argus — Agentic SOC Platform" /><link rel="icon" type="image/png" href="/Argus-Agentic-SOC-Platform/assets/images/seclink-logo.png">
+</head>
+<body>
+    <div class="site-wrapper">
+
+      <!-- ── Left sidebar: logo / brand / search / nav / footer links ── -->
+      <aside class="sidebar" aria-label="Site navigation">
+
+        <!-- Brand: logo + name -->
+        <div class="sidebar-top">
+          <a class="sidebar-brand" href="/Argus-Agentic-SOC-Platform/">
+            <img src="/Argus-Agentic-SOC-Platform/assets/images/seclink-logo.png"
+                 alt="Argus" class="sidebar-logo">
+            Argus
+          </a>
+        </div>
+
+        <!-- Search -->
+        <div class="search-wrap">
+          <input type="search" id="doc-search" placeholder="Search docs…"
+                 aria-label="Search documentation" autocomplete="off">
+          <ul id="search-results" class="search-results" hidden></ul>
+        </div>
+
+        <!-- Module navigation -->
+        <nav class="sidebar-nav" aria-label="Module navigation"><a href="/Argus-Agentic-SOC-Platform/en/overview/"
+               class="nav-link">Overview</a><a href="/Argus-Agentic-SOC-Platform/en/installation/"
+               class="nav-link">Installation</a><a href="/Argus-Agentic-SOC-Platform/en/dashboard/"
+               class="nav-link">Dashboard</a><a href="/Argus-Agentic-SOC-Platform/en/detection-coverage/"
+               class="nav-link">Detection Coverage</a><a href="/Argus-Agentic-SOC-Platform/en/ticket-handling/"
+               class="nav-link">Ticket Handling</a><a href="/Argus-Agentic-SOC-Platform/en/alerts/"
+               class="nav-link">Alerts</a><a href="/Argus-Agentic-SOC-Platform/en/assets/"
+               class="nav-link">Assets</a><a href="/Argus-Agentic-SOC-Platform/en/use-case-management/"
+               class="nav-link">Use Case Management</a><a href="/Argus-Agentic-SOC-Platform/en/data-onboarding/"
+               class="nav-link">Data Onboarding</a><a href="/Argus-Agentic-SOC-Platform/en/automation/"
+               class="nav-link active">Automation</a><a href="/Argus-Agentic-SOC-Platform/en/reports/"
+               class="nav-link">Reports</a><a href="/Argus-Agentic-SOC-Platform/en/ai-agent/"
+               class="nav-link">AI Agent</a><a href="/Argus-Agentic-SOC-Platform/en/docker-deployment/"
+               class="nav-link">Docker Deployment</a></nav>
+
+        <!-- Sidebar footer: GitHub + Platform links -->
+        <div class="sidebar-footer">
+          <a href="https://github.com/Sec-Link/Argus-Agentic-SOC-Platform"
+             class="sidebar-ext-link" target="_blank" rel="noopener noreferrer"
+             title="GitHub — Sec-Link/Argus-Agentic-SOC-Platform" aria-label="GitHub">
+            <!-- GitHub mark -->
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 0C5.374 0 0 5.373 0 12c0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23A11.509 11.509 0 0 1 12 5.803c1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576C20.566 21.797 24 17.3 24 12c0-6.627-5.373-12-12-12z"/>
+            </svg>
+          </a>
+          <a href="https://siem.seclink.info/dashboard"
+             class="sidebar-ext-link" target="_blank" rel="noopener noreferrer"
+             title="Argus Platform" aria-label="Open platform">
+            <!-- Globe / website -->
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"
+                 stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"/>
+              <line x1="2" y1="12" x2="22" y2="12"/>
+              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+            </svg>
+          </a>
+        </div>
+      </aside>
+
+      <!-- ── Right body ── -->
+      <div class="site-body">
+
+        <!-- Top bar: lang switcher + theme toggle -->
+        <div class="top-bar">
+          <div class="top-bar-actions">
+            <div class="lang-switcher" role="navigation" aria-label="Language">
+              <a href="#" class="lang-btn lang-active"
+                 onclick="switchLang('en'); return false;">EN</a>
+              <span class="lang-sep">/</span>
+              <a href="#" class="lang-btn"
+                 onclick="switchLang('zh'); return false;">中文</a>
+            </div>
+            <button class="theme-toggle" onclick="toggleTheme()"
+                    aria-label="Toggle colour theme" title="Toggle light / dark">
+              <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                   stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+              </svg>
+              <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                   stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="5"/>
+                <line x1="12" y1="1" x2="12" y2="3"/>
+                <line x1="12" y1="21" x2="12" y2="23"/>
+                <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+                <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+                <line x1="1" y1="12" x2="3" y2="12"/>
+                <line x1="21" y1="12" x2="23" y2="12"/>
+                <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
+                <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Content row: article + right TOC -->
+        <div class="content-row">
+          <main class="page-content" aria-label="Content">
+            <div class="wrapper">
+              <h1 id="automation">Automation</h1>
+
+<p>The Automation module runs response procedures without manual effort. A <strong>workflow</strong> is a graph of steps (send a notification, call an API, update a ticket, look up an IP, block an address) that starts from a trigger. Workflows are built in a visual editor, published as numbered versions, and executed by a Prefect worker. <strong>Interfaces</strong> are inbound HTTP endpoints that let external systems start workflows.</p>
+
+<p><strong>Navigation:</strong> <code class="language-plaintext highlighter-rouge">Automation → Workflows</code>, <code class="language-plaintext highlighter-rouge">Automation → Executions</code>, <code class="language-plaintext highlighter-rouge">Automation → Interfaces</code></p>
+
+<!-- TODO screenshot: assets/images/automation/workflows-list.png (Workflows list with the four summary cards, filters and table) -->
+
+<hr />
+
+<h2 id="workflows-list">Workflows List</h2>
+
+<p>Open <code class="language-plaintext highlighter-rouge">Automation → Workflows</code>. Four cards at the top show <strong>Total Workflows</strong>, <strong>Active</strong>, <strong>Total Executions</strong> and <strong>Success Rate</strong>. The list and cards refresh automatically every 5 seconds while the browser tab is visible.</p>
+
+<h3 id="header-controls">Header Controls</h3>
+
+<table>
+  <thead>
+    <tr>
+      <th>Control</th>
+      <th>Description</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Search workflows…</strong></td>
+      <td>Matches workflow name and description</td>
+    </tr>
+    <tr>
+      <td><strong>Status</strong> filter</td>
+      <td><code class="language-plaintext highlighter-rouge">Active</code>, <code class="language-plaintext highlighter-rouge">Inactive</code> or <code class="language-plaintext highlighter-rouge">Draft</code></td>
+    </tr>
+    <tr>
+      <td><strong>Trigger Type</strong> filter</td>
+      <td>Manual, On Alert, On Ticket Created, On Ticket Status, Scheduled, Webhook</td>
+    </tr>
+    <tr>
+      <td><strong>Refresh</strong></td>
+      <td>Reloads the list</td>
+    </tr>
+    <tr>
+      <td><strong>Import JSON</strong></td>
+      <td>Imports a workflow file (see Import and Export)</td>
+    </tr>
+    <tr>
+      <td><strong>View Executions</strong></td>
+      <td>Opens <code class="language-plaintext highlighter-rouge">Automation → Executions</code></td>
+    </tr>
+    <tr>
+      <td><strong>Create Visual Workflow</strong></td>
+      <td>Opens the visual editor with an empty workflow</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3 id="table-columns">Table Columns</h3>
+
+<table>
+  <thead>
+    <tr>
+      <th>Column</th>
+      <th>Description</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Name</strong></td>
+      <td>Click to open the editor. The second line shows <code class="language-plaintext highlighter-rouge">draft vN</code>, plus <code class="language-plaintext highlighter-rouge">published vM</code> once the workflow has been published</td>
+    </tr>
+    <tr>
+      <td><strong>Trigger</strong></td>
+      <td>Trigger type tag</td>
+    </tr>
+    <tr>
+      <td><strong>Steps</strong></td>
+      <td>Number of steps</td>
+    </tr>
+    <tr>
+      <td><strong>Status</strong></td>
+      <td>Run-status tag plus lifecycle tags (below)</td>
+    </tr>
+    <tr>
+      <td><strong>Ticket Labels</strong></td>
+      <td>Label filters bound to the workflow, or <code class="language-plaintext highlighter-rouge">Not bound</code></td>
+    </tr>
+    <tr>
+      <td><strong>Last Execution</strong></td>
+      <td>Status and start time of the most recent run, or <code class="language-plaintext highlighter-rouge">Never</code></td>
+    </tr>
+    <tr>
+      <td><strong>Executions</strong></td>
+      <td>Total number of runs</td>
+    </tr>
+    <tr>
+      <td><strong>Actions</strong></td>
+      <td>Row buttons (below)</td>
+    </tr>
+  </tbody>
+</table>
+
+<p><strong>Status tags</strong></p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Workflow</th>
+      <th>Not published</th>
+      <th>Published and active</th>
+      <th>Published and inactive</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Manual</td>
+      <td><code class="language-plaintext highlighter-rouge">Manual Run</code> (grey)</td>
+      <td><code class="language-plaintext highlighter-rouge">Manual Run</code> (blue)</td>
+      <td><code class="language-plaintext highlighter-rouge">Manual Run · Inactive</code></td>
+    </tr>
+    <tr>
+      <td>Scheduled</td>
+      <td><code class="language-plaintext highlighter-rouge">Schedule Disabled</code></td>
+      <td><code class="language-plaintext highlighter-rouge">Scheduled · Enabled</code> (shows the cron expression)</td>
+      <td><code class="language-plaintext highlighter-rouge">Scheduled · Disabled</code></td>
+    </tr>
+    <tr>
+      <td>On Alert / Ticket / Webhook</td>
+      <td><code class="language-plaintext highlighter-rouge">Event Trigger</code></td>
+      <td><code class="language-plaintext highlighter-rouge">Listening · Enabled</code></td>
+      <td><code class="language-plaintext highlighter-rouge">Listening · Disabled</code></td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Lifecycle tags: <code class="language-plaintext highlighter-rouge">Draft</code> (orange), <code class="language-plaintext highlighter-rouge">Published vN</code> (blue), <code class="language-plaintext highlighter-rouge">Unpublished</code> (workflow was never published) and <code class="language-plaintext highlighter-rouge">Changes</code> (red, edited since the last publish). A <code class="language-plaintext highlighter-rouge">Legacy Local / unavailable</code> tag marks old workflows created before the Prefect engine; publish them again to use them.</p>
+
+<h3 id="row-actions">Row Actions</h3>
+
+<table>
+  <thead>
+    <tr>
+      <th>Button</th>
+      <th>Description</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Schedule switch</td>
+      <td>For <strong>Scheduled</strong> workflows only; replaces the Execute and Stop buttons. Turns the schedule on or off</td>
+    </tr>
+    <tr>
+      <td>Execute</td>
+      <td>Starts a run</td>
+    </tr>
+    <tr>
+      <td>Stop</td>
+      <td>Replaces Execute while the latest run is <code class="language-plaintext highlighter-rouge">pending</code>, <code class="language-plaintext highlighter-rouge">running</code> or <code class="language-plaintext highlighter-rouge">paused</code>; requests cancellation</td>
+    </tr>
+    <tr>
+      <td>Visual Editor</td>
+      <td>Opens the editor</td>
+    </tr>
+    <tr>
+      <td>Clone</td>
+      <td>Creates an inactive draft copy</td>
+    </tr>
+    <tr>
+      <td>Export published version</td>
+      <td>Downloads the last published version as JSON (disabled until the first publish)</td>
+    </tr>
+    <tr>
+      <td>Publish to Prefect</td>
+      <td>Publishes the current draft as a new version (disabled while a run is in progress)</td>
+    </tr>
+    <tr>
+      <td>Delete</td>
+      <td>Deletes the workflow after confirmation</td>
+    </tr>
+  </tbody>
+</table>
+
+<p><strong>Execute</strong> rules:</p>
+
+<ul>
+  <li>The workflow must be <strong>Active</strong> and have been <strong>published at least once</strong>; otherwise the button is disabled and the tooltip says what is missing.</li>
+  <li>A run always uses the <strong>last published version</strong>, even when the draft has unpublished changes. The tooltip shows <code class="language-plaintext highlighter-rouge">Execute the last published version (vN)</code>.</li>
+</ul>
+
+<p><strong>Schedule switch</strong> rules (turning a schedule on):</p>
+
+<ul>
+  <li>The workflow must have been published at least once.</li>
+  <li>An execution deployment must be selected in the editor (see Deployments).</li>
+  <li>At least one enabled schedule must exist, either the <strong>Cron</strong> field of the workflow or an active schedule.</li>
+  <li>A workflow that is switched on but never published can still be switched off.</li>
+</ul>
+
+<p>If a request is refused, the reason is shown as an error message.</p>
+
+<hr />
+
+<h2 id="publishing-and-versions">Publishing and Versions</h2>
+
+<p>Editing and running are separate on purpose.</p>
+
+<ul>
+  <li><strong>Save Draft</strong> in the editor changes only the working copy (<code class="language-plaintext highlighter-rouge">draft vN</code>).</li>
+  <li><strong>Publish to Prefect</strong> in the list takes a snapshot of the active steps, variables, trigger and schedule settings and stores it as a new numbered version. Snapshots are stored in the platform database and are never changed afterwards.</li>
+  <li><strong>Execute</strong>, schedules, webhooks and event triggers always run the <strong>published version</strong>. Each execution records the version it started with, so editing or republishing never alters a run in progress or the history of earlier runs.</li>
+  <li>The editor header shows <code class="language-plaintext highlighter-rouge">vN</code>, <code class="language-plaintext highlighter-rouge">Published vM</code> or <code class="language-plaintext highlighter-rouge">Unpublished</code>, and a red <code class="language-plaintext highlighter-rouge">Unpublished Changes</code> tag when the draft differs from the published version.</li>
+</ul>
+
+<p>Publishing is refused when:</p>
+
+<ul>
+  <li>the workflow has no active step (<code class="language-plaintext highlighter-rouge">Cannot publish a workflow with no active steps.</code>);</li>
+  <li>the workflow is active and its execution deployment is empty or no longer available;</li>
+  <li>a step uses an unknown action type, or a required credential is missing from an action.</li>
+</ul>
+
+<p>After a successful publish the platform re-synchronizes the workflow’s schedules with Prefect. If that step fails, the workflow is still published and a warning reads <code class="language-plaintext highlighter-rouge">manifest published, but schedule synchronization failed: ...</code>; check the schedule list in the editor and publish again.</p>
+
+<hr />
+
+<h2 id="visual-editor">Visual Editor</h2>
+
+<p>Click a workflow name, the Visual Editor button, or <strong>Create Visual Workflow</strong>.</p>
+
+<!-- TODO screenshot: assets/images/automation/workflow-editor.png (visual editor: settings sidebar, canvas with Start/Action/End nodes) -->
+
+<h3 id="top-bar">Top Bar</h3>
+
+<table>
+  <thead>
+    <tr>
+      <th>Control</th>
+      <th>Description</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Back</strong></td>
+      <td>Returns to the list</td>
+    </tr>
+    <tr>
+      <td>Title and tags</td>
+      <td><code class="language-plaintext highlighter-rouge">Create Visual Workflow</code> or <code class="language-plaintext highlighter-rouge">Edit: &lt;name&gt;</code>, <code class="language-plaintext highlighter-rouge">vN</code>, <code class="language-plaintext highlighter-rouge">Published vM</code> / <code class="language-plaintext highlighter-rouge">Unpublished</code>, <code class="language-plaintext highlighter-rouge">Unpublished Changes</code></td>
+    </tr>
+    <tr>
+      <td><strong>Execute</strong></td>
+      <td>Runs the last published version (existing workflows, not Scheduled; same rules as in the list)</td>
+    </tr>
+    <tr>
+      <td><strong>Save Draft</strong></td>
+      <td>Saves without activating</td>
+    </tr>
+    <tr>
+      <td><strong>Save &amp; Activate</strong></td>
+      <td>Saves and turns the workflow on (hidden for Scheduled workflows, which are turned on with the list switch). Requires an execution deployment</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Saving never publishes. Publish from the list after you save.</p>
+
+<h3 id="workflow-settings">Workflow Settings</h3>
+
+<table>
+  <thead>
+    <tr>
+      <th>Field</th>
+      <th>Description</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Name</strong></td>
+      <td>Required</td>
+    </tr>
+    <tr>
+      <td><strong>Description</strong></td>
+      <td>Optional</td>
+    </tr>
+    <tr>
+      <td><strong>Execution deployment</strong></td>
+      <td>The Prefect deployment that runs the workflow. Drafts may be saved without one</td>
+    </tr>
+    <tr>
+      <td><strong>Schedules</strong></td>
+      <td>Appears when schedules exist (see below)</td>
+    </tr>
+    <tr>
+      <td><strong>Trigger</strong></td>
+      <td>One of the trigger types (see Triggers)</td>
+    </tr>
+    <tr>
+      <td><strong>Cron</strong></td>
+      <td>Shown for Scheduled workflows, for example <code class="language-plaintext highlighter-rouge">0 */4 * * *</code></td>
+    </tr>
+    <tr>
+      <td><strong>Active</strong> / <strong>Draft</strong></td>
+      <td>Switches. Active is hidden for Scheduled workflows</td>
+    </tr>
+    <tr>
+      <td><strong>Variables</strong></td>
+      <td>Workflow variables and secrets (see Variables and Secrets)</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Trigger details (webhook source, conditions) are edited in the Start node: select it and click <strong>Configure Node</strong>.</p>
+
+<p><strong>Schedules.</strong> The list shows each schedule with its name, an <code class="language-plaintext highlighter-rouge">Active</code> or <code class="language-plaintext highlighter-rouge">Paused</code> tag, and its cron expression or interval. A Scheduled workflow with a Cron value gets a schedule named <code class="language-plaintext highlighter-rouge">default</code>. To remove one, click its trash icon and confirm. Deleting <code class="language-plaintext highlighter-rouge">default</code> also clears the workflow’s Cron setting. To change the execution deployment you must first delete <strong>all</strong> schedules, including paused ones; the deployment selector is disabled while any schedule exists.</p>
+
+<h3 id="ticket-labels">Ticket Labels</h3>
+
+<p>Available for saved workflows. Choose which tickets the workflow is bound to by label.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Field</th>
+      <th>Description</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Binding Name</strong></td>
+      <td>Required, for example <code class="language-plaintext highlighter-rouge">Critical ticket routing</code></td>
+    </tr>
+    <tr>
+      <td><strong>Label Logic</strong></td>
+      <td><code class="language-plaintext highlighter-rouge">AND</code> (all label rows must match) or <code class="language-plaintext highlighter-rouge">OR</code> (any row may match)</td>
+    </tr>
+    <tr>
+      <td>Label rows</td>
+      <td><code class="language-plaintext highlighter-rouge">label_name</code> (required) and <code class="language-plaintext highlighter-rouge">label_value</code>; <strong>Add Label</strong> adds a row and <strong>Remove</strong> deletes one</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Click <strong>Save Labels</strong> to store the binding, or <strong>Delete Binding</strong> to remove it. Bound labels appear in the <strong>Ticket Labels</strong> column of the list.</p>
+
+<h3 id="node-palette">Node Palette</h3>
+
+<p>The <strong>Workflow Nodes</strong> panel lists nodes by category. Drag a node onto the canvas and connect nodes by dragging from one handle to another.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Category</th>
+      <th>Nodes</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Control Flow</td>
+      <td><strong>Start</strong> (entry point), <strong>End</strong> (termination point), <strong>Condition</strong> (branches into two paths)</td>
+    </tr>
+    <tr>
+      <td>Action categories</td>
+      <td>Every available action grouped by category, such as Actions, Enrichment, Tickets, Utility (see Actions)</td>
+    </tr>
+    <tr>
+      <td>Saved nodes</td>
+      <td>Reusable nodes you saved with <strong>Save As</strong>; manage them with the edit button of the panel</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3 id="node-settings">Node Settings</h3>
+
+<p>Click a node to open <strong>Configure Node</strong>. Buttons at the top: <strong>Delete</strong>, <strong>Save As</strong> (action and condition nodes; stores the node for reuse; Start and End nodes cannot be saved), <strong>Save</strong>.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Field</th>
+      <th>Applies to</th>
+      <th>Description</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Node Name</strong></td>
+      <td>All</td>
+      <td>Required</td>
+    </tr>
+    <tr>
+      <td><strong>Category</strong></td>
+      <td>Action, Condition</td>
+      <td>Palette category</td>
+    </tr>
+    <tr>
+      <td><strong>Action Configuration</strong></td>
+      <td>Action</td>
+      <td>Fields of the action (see Actions); a collapsible <strong>Available context</strong> list shows variable references you can paste</td>
+    </tr>
+    <tr>
+      <td><strong>Timeout (s)</strong></td>
+      <td>Action</td>
+      <td>Maximum run time of the step</td>
+    </tr>
+    <tr>
+      <td><strong>On Failure</strong></td>
+      <td>Action</td>
+      <td><code class="language-plaintext highlighter-rouge">Stop Workflow</code>, <code class="language-plaintext highlighter-rouge">Continue to Next Step</code>, <code class="language-plaintext highlighter-rouge">Retry Step</code> or <code class="language-plaintext highlighter-rouge">Skip to Next Step</code></td>
+    </tr>
+    <tr>
+      <td><strong>Retry Count</strong></td>
+      <td>Action</td>
+      <td>0 to 5</td>
+    </tr>
+    <tr>
+      <td><strong>Retry Delay (s)</strong></td>
+      <td>Action</td>
+      <td>0 to 3600</td>
+    </tr>
+    <tr>
+      <td><strong>Current Condition</strong> / <strong>Edit Condition</strong></td>
+      <td>Condition</td>
+      <td>Opens the condition builder: one or more rules joined by AND or OR, using operators such as Equals, Not Equals, Contains, Starts With, Greater Than, In List, Is Empty and Matches Regex</td>
+    </tr>
+    <tr>
+      <td><strong>Active</strong></td>
+      <td>All</td>
+      <td>A step switched off is left out of the published version</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Action forms have a <strong>Visual Editor</strong> / <strong>JSON</strong> toggle. Saved credentials are never displayed again: a configured field shows a green <code class="language-plaintext highlighter-rouge">Configured</code> tag, and leaving it empty keeps the existing value.</p>
+
+<hr />
+
+<h2 id="triggers">Triggers</h2>
+
+<p>Choose the trigger in <strong>Workflow Settings</strong> or in the Start node.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Trigger</th>
+      <th>Starts a run when</th>
+      <th>Configuration</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Manual Execution</strong></td>
+      <td>A user clicks Execute</td>
+      <td>None</td>
+    </tr>
+    <tr>
+      <td><strong>On Alert Created</strong></td>
+      <td>An alert event is dispatched to workflows</td>
+      <td>Condition builder (alert fields)</td>
+    </tr>
+    <tr>
+      <td><strong>On Ticket Created</strong></td>
+      <td>A new ticket is saved</td>
+      <td>Condition builder (ticket fields)</td>
+    </tr>
+    <tr>
+      <td><strong>On Ticket Status Change</strong></td>
+      <td>An existing ticket is saved again</td>
+      <td>None in the editor</td>
+    </tr>
+    <tr>
+      <td><strong>Scheduled</strong></td>
+      <td>The cron schedule fires</td>
+      <td><strong>Cron</strong> field and schedules</td>
+    </tr>
+    <tr>
+      <td><strong>External Webhook</strong></td>
+      <td>An external system calls an Interface</td>
+      <td><strong>Webhook Source</strong></td>
+    </tr>
+  </tbody>
+</table>
+
+<blockquote>
+  <p><strong>Notes.</strong> Event triggers (alert, ticket) only run workflows that are <strong>active</strong>, not in <strong>Draft</strong>, and published. Use <strong>Save &amp; Activate</strong>, then publish. <strong>On Ticket Status Change</strong> runs whenever an existing ticket is saved, whatever field changed. In the current release, alert ingestion does not dispatch events to workflows, so <strong>On Alert Created</strong> can be configured but is not started by newly ingested alerts; use ticket triggers or the scheduler instead.</p>
+</blockquote>
+
+<h3 id="condition-builder-start-node">Condition Builder (Start Node)</h3>
+
+<p>For <strong>On Alert Created</strong> and <strong>On Ticket Created</strong>, the Start node’s <strong>Configure Node</strong> drawer shows a <strong>Condition Logic</strong> selector (<code class="language-plaintext highlighter-rouge">AND (all conditions match)</code> or <code class="language-plaintext highlighter-rouge">OR (any condition matches)</code>) and rows of <strong>Field</strong>, <strong>Operator</strong>, <strong>Value</strong>. Without rows, every event matches. Click <strong>Add Alert Condition</strong> or <strong>Add Ticket Condition</strong> to add a row.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Trigger</th>
+      <th>Fields</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>On Alert Created</td>
+      <td>Alert ID, Severity, Rule ID, Title, Category, Source Index, Message</td>
+    </tr>
+    <tr>
+      <td>On Ticket Created</td>
+      <td>Ticket Number, Title, Creator, Status, Priority, Event Category, Event Result, <code class="language-plaintext highlighter-rouge">Label (name:value)</code></td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Operators: <strong>Equals</strong> (<code class="language-plaintext highlighter-rouge">==</code>), <strong>Not Equals</strong> (<code class="language-plaintext highlighter-rouge">!=</code>), <strong>Contains</strong>. Status, Priority, Event Category and Event Result offer a list of allowed values. For Label, enter <code class="language-plaintext highlighter-rouge">name:value</code> such as <code class="language-plaintext highlighter-rouge">env:prod</code>; the operator is always Contains.</p>
+
+<h3 id="webhook-trigger">Webhook Trigger</h3>
+
+<p>Select <strong>External Webhook</strong>, then choose a <strong>Webhook Source</strong>. The list contains only enabled Interfaces of type <strong>Webhook</strong>. Create one first (see Interfaces). The workflow starts when that Interface receives a valid request; the request body becomes <code class="language-plaintext highlighter-rouge">trigger_data</code>.</p>
+
+<h3 id="scheduled-trigger">Scheduled Trigger</h3>
+
+<p>Enter a five-field cron expression in <strong>Cron</strong>. Cron schedules are created with the UTC time zone.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Expression</th>
+      <th>Meaning</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">*/15 * * * *</code></td>
+      <td>Every 15 minutes</td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">0 */4 * * *</code></td>
+      <td>Every 4 hours</td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">0 8 * * 1-5</code></td>
+      <td>Weekdays at 08:00 UTC</td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">0 0 * * *</code></td>
+      <td>Daily at midnight UTC</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>A new Scheduled workflow is saved switched off. Publish it, choose an execution deployment, then turn on the switch in the list.</p>
+
+<hr />
+
+<h2 id="variables-and-secrets">Variables and Secrets</h2>
+
+<p>Declare values once in <strong>Workflow Settings → Variables</strong> and reuse them in step fields with <code class="language-plaintext highlighter-rouge">{{variables.name}}</code>.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Type</th>
+      <th>Stored as</th>
+      <th>Value format</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Text</strong></td>
+      <td>Plain text</td>
+      <td>Any string</td>
+    </tr>
+    <tr>
+      <td><strong>JSON</strong></td>
+      <td>Plain JSON</td>
+      <td>Valid JSON such as <code class="language-plaintext highlighter-rouge">123</code>, <code class="language-plaintext highlighter-rouge">true</code>, <code class="language-plaintext highlighter-rouge">["a"]</code>, <code class="language-plaintext highlighter-rouge">{"key":"value"}</code></td>
+    </tr>
+    <tr>
+      <td><strong>Secret</strong></td>
+      <td>Encrypted, write-only</td>
+      <td>Any non-empty string</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Rules:</p>
+
+<ul>
+  <li>A name starts with a letter or underscore and continues with letters, digits or underscores; names must be unique and cannot be shared between an ordinary variable and a secret.</li>
+  <li>Click <strong>Add variable</strong> to add a row; the row shows a copyable <code class="language-plaintext highlighter-rouge">{{variables.name}}</code> reference.</li>
+  <li>A saved secret is never shown again. The row shows <code class="language-plaintext highlighter-rouge">Secret · Configured</code>; leave the field blank to keep the stored value, or type a new one to replace it.</li>
+  <li>Secrets can only be referenced in credential fields of actions (fields that hold an API key, token or webhook URL) and in API Call headers or query parameters marked <strong>Sensitive</strong>. They are rejected in conditions and ordinary text fields.</li>
+  <li>Remove references to a secret before deleting or renaming it.</li>
+  <li>Outputs of steps can overwrite ordinary variables of the same name during a run.</li>
+</ul>
+
+<p><strong>Context variables.</strong> The collapsible <strong>Available context</strong> list in the editor shows what can be referenced:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Reference</th>
+      <th>Content</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">{{workflow_id}}</code>, <code class="language-plaintext highlighter-rouge">{{workflow_name}}</code>, <code class="language-plaintext highlighter-rouge">{{workflow_version}}</code>, <code class="language-plaintext highlighter-rouge">{{execution_id}}</code>, <code class="language-plaintext highlighter-rouge">{{trigger_source}}</code></td>
+      <td>Run metadata</td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">{{trigger_data}}</code></td>
+      <td>Data that started the run (ticket fields, webhook body, and so on)</td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">{{trigger_data.&lt;field&gt;}}</code>, <code class="language-plaintext highlighter-rouge">{{ticket.&lt;field&gt;}}</code></td>
+      <td>For ticket triggers: <code class="language-plaintext highlighter-rouge">ticket_number</code>, <code class="language-plaintext highlighter-rouge">title</code>, <code class="language-plaintext highlighter-rouge">status</code>, <code class="language-plaintext highlighter-rouge">priority</code>, <code class="language-plaintext highlighter-rouge">description</code>, <code class="language-plaintext highlighter-rouge">create_uid</code>, <code class="language-plaintext highlighter-rouge">event_category</code>, <code class="language-plaintext highlighter-rouge">event_result</code>, <code class="language-plaintext highlighter-rouge">labels</code>, <code class="language-plaintext highlighter-rouge">current_assign_group</code>, <code class="language-plaintext highlighter-rouge">current_assign_owner</code></td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">{{previous_step.output}}</code>, <code class="language-plaintext highlighter-rouge">{{previous_step.success}}</code>, <code class="language-plaintext highlighter-rouge">{{previous_step.step_id}}</code></td>
+      <td>Result of the step before (after it has run); append a field path for nested data</td>
+    </tr>
+  </tbody>
+</table>
+
+<p><strong>Encryption key.</strong> Secrets and action credentials are encrypted with Fernet keys listed in the <code class="language-plaintext highlighter-rouge">WORKFLOW_ENCRYPTION_KEYS</code> environment variable (comma-separated). The backend and the workflow worker must use the <strong>same</strong> value; the backend refuses to start without a valid key when <code class="language-plaintext highlighter-rouge">DEBUG</code> is off, and the worker cannot decrypt secrets without it. Keep the key: a secret encrypted with a different key cannot be read and must be re-entered.</p>
+
+<hr />
+
+<h2 id="import-and-export">Import and Export</h2>
+
+<p><strong>Export.</strong> The download button in the row exports the <strong>last published version</strong> as <code class="language-plaintext highlighter-rouge">&lt;workflow-name&gt;-published-vN.json</code>. It is disabled until the workflow has been published. Secrets stay encrypted in the file.</p>
+
+<p><strong>Import.</strong> Click <strong>Import JSON</strong> and choose a file.</p>
+
+<ul>
+  <li>The workflow is created as an <strong>inactive draft</strong>; review it, select a deployment, then publish and activate it.</li>
+  <li>If a workflow with the <strong>same name</strong> already exists, the import updates that workflow’s draft instead of creating a second one.</li>
+  <li>Encrypted credentials that this environment cannot decrypt (for example, a file exported from an environment with another encryption key) are removed, and a warning lists each step and field: <code class="language-plaintext highlighter-rouge">Some encrypted credentials could not be validated and were removed. Re-enter them before publishing.</code> Re-enter the credentials and secret variables in the editor.</li>
+</ul>
+
+<p><strong>Clone.</strong> Creates <code class="language-plaintext highlighter-rouge">&lt;name&gt; (Copy)</code> as an inactive draft at version 1 with the same trigger, variables, secrets, steps and deployment. Schedules and ticket label bindings are not copied.</p>
+
+<hr />
+
+<h2 id="deployments">Deployments</h2>
+
+<p>A workflow runs on a <strong>Prefect deployment</strong>. The platform maintains a list of deployments automatically: it registers Prefect deployments that carry the tag <code class="language-plaintext highlighter-rouge">soar</code> and use the SOAR flow entry point, and marks deployments that disappear as unavailable. Nothing is imported as a workflow.</p>
+
+<ul>
+  <li>Each workflow selects its own deployment in <strong>Execution deployment</strong>. There is <strong>no default</strong>: a workflow without one cannot be activated, published while active, or scheduled.</li>
+  <li>The deployment decides the <strong>work pool</strong> and <strong>work queue</strong> where the run is picked up, so choose the deployment whose worker has the access the workflow needs (network reach to your firewalls, for example).</li>
+  <li>An unavailable deployment shows a warning under the selector and blocks execution.</li>
+</ul>
+
+<hr />
+
+<h2 id="actions">Actions</h2>
+
+<p>Action nodes are the steps of a workflow. Fields support <code class="language-plaintext highlighter-rouge">{{variable.path}}</code> placeholders unless stated otherwise.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Action</th>
+      <th>Category</th>
+      <th>What it does</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Log Message</strong></td>
+      <td>Utility</td>
+      <td>Writes a message at info, warning or error level to the run log</td>
+    </tr>
+    <tr>
+      <td><strong>Delay</strong></td>
+      <td>Utility</td>
+      <td>Waits 1 to 3600 seconds (default 5)</td>
+    </tr>
+    <tr>
+      <td><strong>Send Email</strong></td>
+      <td>Actions</td>
+      <td>Sends an email to a list of recipients with subject and body; optional HTML</td>
+    </tr>
+    <tr>
+      <td><strong>Send Notification</strong></td>
+      <td>Actions</td>
+      <td>Posts a message to Slack, Feishu or Wecom (see below)</td>
+    </tr>
+    <tr>
+      <td><strong>API Call</strong></td>
+      <td>Actions</td>
+      <td>Calls an HTTP API (see below)</td>
+    </tr>
+    <tr>
+      <td><strong>Create Ticket</strong></td>
+      <td>Tickets</td>
+      <td>Creates a ticket with title, description, priority (default <code class="language-plaintext highlighter-rouge">medium</code>), status (default <code class="language-plaintext highlighter-rouge">new</code>), event category and assignment</td>
+    </tr>
+    <tr>
+      <td><strong>Update Ticket</strong></td>
+      <td>Tickets</td>
+      <td>Updates tickets selected by ticket number, title or match fields: status, priority, assignment, event result, event category, records, comment</td>
+    </tr>
+    <tr>
+      <td><strong>IP Lookup</strong></td>
+      <td>Enrichment</td>
+      <td>Checks IP reputation against a threat-intelligence API (URL and API key)</td>
+    </tr>
+    <tr>
+      <td><strong>Hash Lookup</strong></td>
+      <td>Enrichment</td>
+      <td>Checks MD5, SHA-1 or SHA-256 reputation against a threat-intelligence API</td>
+    </tr>
+    <tr>
+      <td><strong>Block IP</strong></td>
+      <td>Containment</td>
+      <td>Blocks an IP through a security-device API; provider <code class="language-plaintext highlighter-rouge">generic</code> or <code class="language-plaintext highlighter-rouge">opnsense</code>, alias name, optional kill states and duration</td>
+    </tr>
+    <tr>
+      <td><strong>Disable User</strong></td>
+      <td>Containment</td>
+      <td>Disables a user account through a security-device or directory API</td>
+    </tr>
+    <tr>
+      <td><strong>Release IP</strong></td>
+      <td>Release</td>
+      <td>Removes an IP from the block list (same providers as Block IP)</td>
+    </tr>
+    <tr>
+      <td><strong>Enable User</strong></td>
+      <td>Release</td>
+      <td>Re-enables a user account</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Credentials of these actions (API key, secret, webhook URL) are stored encrypted and never displayed again. They are bound to the target they were saved for: if you change the API URL (or, for Send Notification and the OPNsense actions, the provider or alias), re-enter the credential.</p>
+
+<h3 id="send-notification">Send Notification</h3>
+
+<p>Posts a message to a chat group through an <strong>incoming webhook</strong> of the selected provider.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Field</th>
+      <th>Description</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Provider</strong></td>
+      <td><code class="language-plaintext highlighter-rouge">Slack</code>, <code class="language-plaintext highlighter-rouge">Feishu</code> (default) or <code class="language-plaintext highlighter-rouge">Wecom</code></td>
+    </tr>
+    <tr>
+      <td><strong>Webhook Url</strong></td>
+      <td>The provider’s incoming webhook URL (required). Must be an absolute HTTP or HTTPS URL, without embedded credentials or fragment. Stored encrypted. Changing the provider requires re-entering it</td>
+    </tr>
+    <tr>
+      <td><strong>Title</strong></td>
+      <td>Optional; supports placeholders</td>
+    </tr>
+    <tr>
+      <td><strong>Message</strong></td>
+      <td>Required; supports placeholders. An empty message after substitution fails the step</td>
+    </tr>
+    <tr>
+      <td><strong>Format</strong></td>
+      <td><code class="language-plaintext highlighter-rouge">Markdown</code> (default) or <code class="language-plaintext highlighter-rouge">Text</code></td>
+    </tr>
+    <tr>
+      <td><strong>Mention All</strong></td>
+      <td>Notifies everyone where the provider supports it (Slack <code class="language-plaintext highlighter-rouge">@channel</code>, Feishu <code class="language-plaintext highlighter-rouge">@all</code>, Wecom <code class="language-plaintext highlighter-rouge">@all</code>)</td>
+    </tr>
+    <tr>
+      <td><strong>Include Context Payload</strong></td>
+      <td>Appends a JSON block of workflow data to the message</td>
+    </tr>
+    <tr>
+      <td><strong>Context Source</strong></td>
+      <td><code class="language-plaintext highlighter-rouge">Previous Step Output</code> (default), <code class="language-plaintext highlighter-rouge">Trigger Data</code> or <code class="language-plaintext highlighter-rouge">Workflow Variables</code></td>
+    </tr>
+    <tr>
+      <td><strong>Timeout</strong></td>
+      <td>1 to 60 seconds, default 15</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Behaviour and limits: the request is sent once with no redirects; for Feishu and Wecom the step fails when the provider’s reply carries a non-zero error code; the stored response is cut at 16 KB. With Markdown, Slack shows the title in bold and Feishu sends an interactive card.</p>
+
+<h3 id="api-call">API Call</h3>
+
+<table>
+  <thead>
+    <tr>
+      <th>Field</th>
+      <th>Description</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>URL</strong></td>
+      <td>Absolute HTTP or HTTPS URL. The hostname must be fixed (no variables); the path and query may use placeholders. No embedded credentials or fragments</td>
+    </tr>
+    <tr>
+      <td><strong>Method</strong></td>
+      <td><code class="language-plaintext highlighter-rouge">GET</code>, <code class="language-plaintext highlighter-rouge">POST</code>, <code class="language-plaintext highlighter-rouge">PUT</code>, <code class="language-plaintext highlighter-rouge">PATCH</code>, <code class="language-plaintext highlighter-rouge">DELETE</code></td>
+    </tr>
+    <tr>
+      <td><strong>Timeout (seconds)</strong></td>
+      <td>1 to 120, default 30</td>
+    </tr>
+    <tr>
+      <td><strong>Verify TLS</strong></td>
+      <td>On by default; turning it off is noted in the step log</td>
+    </tr>
+    <tr>
+      <td><strong>Authentication type</strong></td>
+      <td><code class="language-plaintext highlighter-rouge">none</code>, <code class="language-plaintext highlighter-rouge">bearer</code> or <code class="language-plaintext highlighter-rouge">basic</code> (with <strong>Username</strong>) and an <strong>Authentication secret</strong></td>
+    </tr>
+    <tr>
+      <td><strong>Headers</strong>, <strong>Query parameters</strong></td>
+      <td>Key and value rows; tick <strong>Sensitive</strong> to store a value encrypted. Authentication cannot be combined with an <code class="language-plaintext highlighter-rouge">Authorization</code> header</td>
+    </tr>
+    <tr>
+      <td><strong>JSON body</strong></td>
+      <td>Template for non-GET methods; must be valid JSON after substitution</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Limits: redirects are not followed; the response is cut at 64 KB (the step output then has <code class="language-plaintext highlighter-rouge">truncated: true</code> and no parsed JSON). A response outside 200 to 299 fails the step.</p>
+
+<p><strong>Allowed API targets (administrators).</strong> API Call can reach only targets that an administrator has approved. Open <code class="language-plaintext highlighter-rouge">Administration → System Settings</code>, <strong>Allowed API Targets</strong>, and enter <strong>one exact hostname, IP address or CIDR per line</strong> (for example <code class="language-plaintext highlighter-rouge">firewall.internal</code>, <code class="language-plaintext highlighter-rouge">192.168.1.10</code>, <code class="language-plaintext highlighter-rouge">10.20.0.0/16</code>). Wildcards, URLs and credentials are rejected. Every target that is not listed is denied, public or private. A listed hostname must still resolve to an allowed, non-blocked address. <strong>Loopback, link-local, unspecified, multicast and cloud-metadata addresses are always blocked</strong>, even when listed. A denied call fails with <code class="language-plaintext highlighter-rouge">API target is not present in the administrator allowlist.</code> The allowlist applies to the <strong>API Call</strong> action only.</p>
+
+<hr />
+
+<h2 id="executions">Executions</h2>
+
+<p>Open <code class="language-plaintext highlighter-rouge">Automation → Executions</code> (or <strong>View Executions</strong> in the workflow list).</p>
+
+<!-- TODO screenshot: assets/images/automation/executions.png (Executions table with an Execution Details panel open) -->
+
+<table>
+  <thead>
+    <tr>
+      <th>Control</th>
+      <th>Description</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Filter by Workflow</strong></td>
+      <td>Shows runs of one workflow</td>
+    </tr>
+    <tr>
+      <td><strong>Filter by Status</strong></td>
+      <td><code class="language-plaintext highlighter-rouge">Completed</code>, <code class="language-plaintext highlighter-rouge">Running</code>, <code class="language-plaintext highlighter-rouge">Pending</code>, <code class="language-plaintext highlighter-rouge">Failed</code>, <code class="language-plaintext highlighter-rouge">Cancelled</code></td>
+    </tr>
+    <tr>
+      <td><strong>Refresh</strong></td>
+      <td>Reloads; the table also refreshes every 5 seconds while the tab is visible</td>
+    </tr>
+  </tbody>
+</table>
+
+<table>
+  <thead>
+    <tr>
+      <th>Column</th>
+      <th>Description</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Workflow</strong></td>
+      <td>Workflow name</td>
+    </tr>
+    <tr>
+      <td><strong>Status</strong></td>
+      <td>Pending, running, paused, completed, failed or cancelled</td>
+    </tr>
+    <tr>
+      <td><strong>Progress</strong></td>
+      <td>Percentage and <code class="language-plaintext highlighter-rouge">completed/total steps</code></td>
+    </tr>
+    <tr>
+      <td><strong>Trigger</strong></td>
+      <td>Source of the run, such as <code class="language-plaintext highlighter-rouge">manual</code>, <code class="language-plaintext highlighter-rouge">schedule</code>, <code class="language-plaintext highlighter-rouge">ticket_created:&lt;id&gt;</code> or <code class="language-plaintext highlighter-rouge">interface:ingest:&lt;id&gt;</code></td>
+    </tr>
+    <tr>
+      <td><strong>Started</strong></td>
+      <td>Start time</td>
+    </tr>
+    <tr>
+      <td><strong>Duration</strong></td>
+      <td>Elapsed time</td>
+    </tr>
+    <tr>
+      <td><strong>Actions</strong></td>
+      <td><strong>View Logs</strong>, <strong>Details</strong>, and a cancel button for <code class="language-plaintext highlighter-rouge">running</code> or <code class="language-plaintext highlighter-rouge">pending</code> runs (asks for confirmation)</td>
+    </tr>
+  </tbody>
+</table>
+
+<ul>
+  <li><strong>Details</strong> (or clicking a row) opens the <strong>Execution Details</strong> panel: workflow, status, progress, trigger, start time, duration, executed by, the error message if any, and a <strong>Step Executions</strong> timeline. Each step expands to show its action, error, logs and output. <strong>Full Logs</strong> and <strong>Close</strong> are at the top of the panel.</li>
+  <li><strong>View Logs</strong> opens <strong>Execution Logs</strong> with three tabs: <strong>Step Timeline</strong>, <strong>Full Log</strong> (copy or download) and <strong>Context Data</strong> (Trigger Data, Execution Context, Result Data).</li>
+  <li><strong>Cancel</strong> stops a pending or running execution and marks it <code class="language-plaintext highlighter-rouge">cancelled</code>.</li>
+</ul>
+
+<hr />
+
+<h2 id="interfaces">Interfaces</h2>
+
+<p>An Interface is an inbound HTTP endpoint. A system outside the platform (a SIEM rule, a monitoring tool, a script) posts JSON to it, and the platform starts every workflow whose trigger is <strong>External Webhook</strong> and whose <strong>Webhook Source</strong> is that interface. <strong>An interface does not create alerts or tickets by itself.</strong> It only starts workflows.</p>
+
+<p><strong>Navigation:</strong> <code class="language-plaintext highlighter-rouge">Automation → Interfaces</code></p>
+
+<!-- TODO screenshot: assets/images/automation/interfaces.png (Interface Management table and Request Code Examples) -->
+
+<h3 id="interface-management">Interface Management</h3>
+
+<table>
+  <thead>
+    <tr>
+      <th>Control</th>
+      <th>Description</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Search keywords</strong></td>
+      <td>Matches name and description</td>
+    </tr>
+    <tr>
+      <td><strong>All Types / API / Webhook</strong></td>
+      <td>Type filter</td>
+    </tr>
+    <tr>
+      <td><strong>Refresh</strong></td>
+      <td>Reloads the table</td>
+    </tr>
+    <tr>
+      <td><strong>Create Interface</strong></td>
+      <td>Opens the dialog below</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>The table shows only interfaces <strong>you</strong> created.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Column</th>
+      <th>Description</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Name / Description</strong></td>
+      <td>Interface name and description</td>
+    </tr>
+    <tr>
+      <td><strong>Endpoint URL</strong></td>
+      <td>Full URL with a copy button</td>
+    </tr>
+    <tr>
+      <td><strong>Status</strong></td>
+      <td>Switch to enable or disable the interface</td>
+    </tr>
+    <tr>
+      <td><strong>Time</strong></td>
+      <td><code class="language-plaintext highlighter-rouge">Created</code> and <code class="language-plaintext highlighter-rouge">Last event</code> time</td>
+    </tr>
+    <tr>
+      <td><strong>Actions</strong></td>
+      <td><strong>Edit</strong>, <strong>Copy URL</strong>, <strong>Logs</strong>, <strong>Test</strong>, <strong>Delete</strong> (with confirmation)</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>The <strong>Request Code Examples</strong> card below the table shows cURL, Python and JavaScript examples (with the interface token filled in) for the interface whose logs you opened last, or the first one in the list.</p>
+
+<h3 id="create-interface">Create Interface</h3>
+
+<table>
+  <thead>
+    <tr>
+      <th>Field</th>
+      <th>Description</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Name</strong></td>
+      <td>Required</td>
+    </tr>
+    <tr>
+      <td><strong>Description</strong></td>
+      <td>Optional</td>
+    </tr>
+    <tr>
+      <td><strong>Type</strong></td>
+      <td><code class="language-plaintext highlighter-rouge">Webhook</code> (default) or <code class="language-plaintext highlighter-rouge">API</code>. Only <strong>Webhook</strong> interfaces can be chosen as a workflow’s Webhook Source</td>
+    </tr>
+    <tr>
+      <td><strong>HMAC Secret (optional)</strong></td>
+      <td>Turns on signature verification (see below)</td>
+    </tr>
+    <tr>
+      <td><strong>Enabled</strong></td>
+      <td>Switch; a disabled interface rejects requests</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>A secret token is generated automatically when the interface is created.</p>
+
+<h3 id="calling-an-interface">Calling an Interface</h3>
+
+<p>Send <code class="language-plaintext highlighter-rouge">POST</code>, <code class="language-plaintext highlighter-rouge">PUT</code> or <code class="language-plaintext highlighter-rouge">PATCH</code> with a JSON body to either URL form:</p>
+
+<div class="language-plaintext highlighter-rouge"><div class="highlight"><pre class="highlight"><code>/api/v1/interfaces/endpoints/&lt;id&gt;/ingest/
+/api/v1/interfaces/webhooks/&lt;id&gt;/
+</code></pre></div></div>
+
+<p>Prefix them with your platform address. No login is needed; the token authenticates the request.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Item</th>
+      <th>Description</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">X-Interface-Token</code></td>
+      <td>The interface’s secret token. It is also accepted as a <code class="language-plaintext highlighter-rouge">token</code> query parameter or JSON field</td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">X-Interface-Timestamp</code></td>
+      <td>Required with an HMAC secret: Unix time in seconds; requests more than 5 minutes away from server time are rejected</td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">X-Interface-Signature</code></td>
+      <td>Required with an HMAC secret: hex HMAC-SHA256 of <code class="language-plaintext highlighter-rouge">&lt;timestamp&gt;.&lt;raw body&gt;</code> using the HMAC secret (a <code class="language-plaintext highlighter-rouge">sha256=</code> prefix is accepted)</td>
+    </tr>
+  </tbody>
+</table>
+
+<table>
+  <thead>
+    <tr>
+      <th>Response</th>
+      <th>Meaning</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">202</code></td>
+      <td>Accepted. The body lists the executions that were started (<code class="language-plaintext highlighter-rouge">execution_count</code> can be <code class="language-plaintext highlighter-rouge">0</code> when no workflow matches)</td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">401</code></td>
+      <td>Invalid token, or missing, expired or wrong HMAC signature</td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">400</code></td>
+      <td>The interface is disabled</td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">404</code></td>
+      <td>Interface not found</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>The JSON body (minus any <code class="language-plaintext highlighter-rouge">token</code> field) is passed to each started workflow as <code class="language-plaintext highlighter-rouge">trigger_data</code>. Only workflows that are <strong>Active</strong> and published are started.</p>
+
+<h3 id="logs-and-test">Logs and Test</h3>
+
+<ul>
+  <li><strong>Logs</strong> opens <strong>Request Logs</strong> with the latest 100 requests: time, method, status, source IP and request body.</li>
+  <li><strong>Test</strong> sends a sample request (<code class="language-plaintext highlighter-rouge">{"event": "ui_test", "source": "interface_page"}</code>) through the same path, starts the matching workflows and records it in the log with method <code class="language-plaintext highlighter-rouge">TEST</code>.</li>
+</ul>
+
+<hr />
+
+<h2 id="troubleshooting">Troubleshooting</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th>Issue</th>
+      <th>Check</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Execute button is disabled</td>
+      <td>The workflow must be Active and published at least once; hover to read the reason</td>
+    </tr>
+    <tr>
+      <td>Run uses old behaviour after an edit</td>
+      <td>Editing only changes the draft; click <strong>Publish to Prefect</strong></td>
+    </tr>
+    <tr>
+      <td>Publish fails with “no active steps”</td>
+      <td>Switch on at least one step and save first</td>
+    </tr>
+    <tr>
+      <td>Publish or activate asks for a deployment</td>
+      <td>Select an <strong>Execution deployment</strong>; if the list is empty, ask an administrator to check the Prefect deployments</td>
+    </tr>
+    <tr>
+      <td>Schedule switch is disabled</td>
+      <td>Publish once, select a deployment, and make sure a Cron value or an active schedule exists</td>
+    </tr>
+    <tr>
+      <td>Cannot change the deployment</td>
+      <td>Delete all schedules (including paused) first</td>
+    </tr>
+    <tr>
+      <td>Ticket trigger does not start a run</td>
+      <td>Workflow must be Active, not Draft (use <strong>Save &amp; Activate</strong>), published, and its conditions must match</td>
+    </tr>
+    <tr>
+      <td>Secret errors on save or import</td>
+      <td>Same <code class="language-plaintext highlighter-rouge">WORKFLOW_ENCRYPTION_KEYS</code> on backend and worker; re-enter secrets after importing a file from another environment</td>
+    </tr>
+    <tr>
+      <td>API Call fails with allowlist error</td>
+      <td>Add the exact hostname, IP or CIDR under <code class="language-plaintext highlighter-rouge">Administration → System Settings</code></td>
+    </tr>
+    <tr>
+      <td>Webhook returns <code class="language-plaintext highlighter-rouge">401</code></td>
+      <td>Wrong token, or HMAC timestamp older than 5 minutes, or signature computed over a different body</td>
+    </tr>
+    <tr>
+      <td>Webhook returns <code class="language-plaintext highlighter-rouge">202</code> with <code class="language-plaintext highlighter-rouge">execution_count</code> 0</td>
+      <td>No active, published workflow uses this interface as its Webhook Source</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2 id="see-also">See Also</h2>
+
+<ul>
+  <li><a href="/Argus-Agentic-SOC-Platform/en/ticket-handling/">Ticket Handling</a></li>
+  <li><a href="/Argus-Agentic-SOC-Platform/en/data-onboarding/">Data Onboarding</a></li>
+</ul>
+
+            </div>
+          </main>
+
+          <!-- Right TOC panel (populated by JS) -->
+          <aside class="toc-panel" id="toc-panel" aria-label="On this page" hidden>
+            <p class="toc-header">On this page</p>
+            <ul id="toc-list" class="toc-list"></ul>
+          </aside>
+        </div>
+
+        <footer class="site-footer">
+          <div class="wrapper footer-inner">
+            <span>Argus — Agentic SOC Platform</span>
+            <div class="footer-links">
+              <a href="https://github.com/Sec-Link/Argus-Agentic-SOC-Platform"
+                 target="_blank" rel="noopener noreferrer">GitHub</a>
+              <a href="https://siem.seclink.info/dashboard"
+                 target="_blank" rel="noopener noreferrer">Platform</a>
+            </div>
+          </div>
+        </footer>
+      </div>
+
+    </div>
+
+    <script>
+      var SITE_BASEURL = '/Argus-Agentic-SOC-Platform';
+      var PAGE_LANG_REF = 'automation';
+    </script>
+    <script src="/Argus-Agentic-SOC-Platform/assets/search.js"></script>
+  </body>
+</html>
