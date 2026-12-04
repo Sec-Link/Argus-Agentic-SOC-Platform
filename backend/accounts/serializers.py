@@ -84,7 +84,7 @@ class PasswordChangeSerializer(serializers.Serializer):
         return value
 
     def validate_new_password(self, value):
-        validate_password(value)
+        validate_password(value, user=self.context["request"].user)
         return value
 
     def validate(self, data):

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 
 /** Each selection and reload owns its result, including failed and out-of-order reads. */
-export function useAccessSelection<T>(id: number | undefined, revision: number, load: (id: number) => Promise<T>) {
+export function useAccessSelection<I extends string | number, T>(id: I | undefined, revision: number, load: (id: I) => Promise<T>) {
   const selection = useMemo(() => ({ id, revision }), [id, revision])
   const [result, setResult] = useState<{ selection: typeof selection; data?: T; failed?: boolean }>()
   useEffect(() => {

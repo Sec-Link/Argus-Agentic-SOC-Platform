@@ -44,6 +44,7 @@ export default function Header({
         {startGuide ? (
           <Button
             type="default"
+            className="argus-header-btn"
             icon={<CompassOutlined />}
             onClick={startGuide}
             style={{
@@ -58,6 +59,7 @@ export default function Header({
         ) : null}
         <Button
           type="default"
+          className="argus-header-btn"
           icon={isDarkTheme ? <SunOutlined /> : <MoonOutlined />}
           onClick={onToggleTheme}
           style={{

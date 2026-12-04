@@ -431,7 +431,10 @@ class RegistrationService:
             raise ValueError("Guest registration cannot change an existing account.")
 
         user = User.objects.create_user(username=email, email=email, password=None)
-        UserAuthProfile.objects.create(user=user, is_readonly=True, auth_method=UserAuthProfile.AuthMethod.OTP_ONLY)
+        profile = user.user_auth_profile
+        profile.is_readonly = True
+        profile.auth_method = UserAuthProfile.AuthMethod.OTP_ONLY
+        profile.save(update_fields=["is_readonly", "auth_method", "updated_at"])
         ReadonlyRoleService.assign_readonly(user)
         return user
 

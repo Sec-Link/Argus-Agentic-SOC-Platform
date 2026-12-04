@@ -267,6 +267,7 @@ REST_FRAMEWORK = {
         'user': os.getenv('DRF_THROTTLE_USER_RATE', '600/min'),
         'otp_request': os.getenv('OTP_REQUEST_RATE', '10/hour'),
         'otp_verify': os.getenv('OTP_VERIFY_RATE', '30/hour'),
+        'password_change': os.getenv('PASSWORD_CHANGE_RATE', '10/hour'),
         'audit_logs': os.getenv('AUDIT_LOGS_RATE', '120/hour'),
         'ticket_playbook_invoke': os.getenv('TICKET_PLAYBOOK_INVOKE_RATE', '20/min'),
     },

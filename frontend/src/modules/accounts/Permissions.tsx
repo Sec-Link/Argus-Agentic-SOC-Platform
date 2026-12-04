@@ -4,8 +4,63 @@ import { PlusCircleOutlined, DeleteOutlined, FilterOutlined } from '@ant-design/
 import { createGroup, createUser, deleteGroup, deleteUser, getGroupPermissions, getRbacMe, getUser, getUserPermissions, listGroups, listPermissions, listUsers, resetUserPassword, updateGroup, updateGroupPermissions, updateUser, updateUserGroups, updateUserPermissions } from 'services/accounts'
 import { useAccessSelection } from './useAccessSelection'
 
+import { useGuide } from 'components/layout/useGuide'
+import type { GuideStep } from 'components/layout/useGuide'
+
+const GUIDE_STEPS: GuideStep[] = [
+  {
+    selector: '[data-tour="pm-tabs"]',
+    title: '1. Users and Groups',
+    description: 'Use the Users tab to manage individual accounts and the Groups tab to manage shared sets of permissions and members.',
+    placement: 'bottom',
+  },
+  {
+    selector: '[data-tour="pm-user-list"]',
+    title: '2. Find a user',
+    description: 'Search the list and click a username to select it. Superuser and Staff badges show elevated accounts.',
+    placement: 'right',
+  },
+  {
+    selector: '[data-tour="pm-user-create"]',
+    title: '3. Create a user',
+    description: 'Click Create user to add an account with a username, email, role flags and group membership.',
+    placement: 'right',
+  },
+  {
+    selector: '[data-tour="pm-user-detail"]',
+    title: '4. Edit the selected user',
+    description: 'Under Profile you can update details, Active / Staff / Superuser flags and groups, reset the password, preview the user\'s permissions or delete the user. Direct permissions and Effective permissions have their own tabs.',
+    placement: 'left',
+  },
+  {
+    selector: '[data-tour="pm-user-transfer"]',
+    title: '5. Assign direct permissions',
+    description: 'Pick a Category, then move permissions from Available to Assigned. Assign and Clear apply a whole category at once.',
+    placement: 'top',
+  },
+  {
+    selector: '[data-tour="pm-group-list"]',
+    title: '6. Manage groups',
+    description: 'Search groups, create a new one, and click a group to edit it. The number beside each name is its member count.',
+    placement: 'right',
+  },
+  {
+    selector: '[data-tour="pm-group-detail"]',
+    title: '7. Edit the selected group',
+    description: 'Rename or delete the group under Details, add or remove people under Members, and set what the group may do under Group permissions.',
+    placement: 'left',
+  },
+  {
+    selector: '[data-tour="pm-group-transfer"]',
+    title: '8. Group permissions',
+    description: 'Permissions given to a group apply to every member, in addition to each member\'s direct permissions.',
+    placement: 'top',
+  },
+]
+
 type BasicUser = {
   id: number
+  public_id: string
   username: string
   email?: string
   first_name?: string
@@ -24,9 +79,9 @@ async function loadGroupAccess(id: number): Promise<PermissionItem[]> {
   return result.permissions
 }
 
-async function loadUserAccess(id: number) {
+async function loadUserAccess(id: string) {
   const [user, direct] = await Promise.all([getUser(id), getUserPermissions(id)])
-  if (user?.id !== id || !Array.isArray(user.groups) || direct?.user_id !== id || !Array.isArray(direct.permissions)) {
+  if (user?.public_id !== id || !Array.isArray(user.groups) || direct?.public_id !== id || !Array.isArray(direct.permissions)) {
     throw new Error('Invalid user permissions')
   }
   const inherited = (await Promise.all((user.groups as number[]).map(loadGroupAccess))).flat()
@@ -37,7 +92,7 @@ const Permissions: React.FC = () => {
   const [users, setUsers] = useState<BasicUser[]>([])
   const [groups, setGroups] = useState<BasicGroup[]>([])
   const [permissions, setPermissions] = useState<PermissionItem[]>([])
-  const [selectedUserId, setSelectedUserId] = useState<number | undefined>(undefined)
+  const [selectedUserId, setSelectedUserId] = useState<string | undefined>(undefined)
   const [selectedGroupId, setSelectedGroupId] = useState<number | undefined>(undefined)
   const [revision, setRevision] = useState(0)
   const [directoryRevision, setDirectoryRevision] = useState(0)
@@ -56,6 +111,7 @@ const Permissions: React.FC = () => {
   const [activeTab, setActiveTab] = useState<string>('user')
   const [userTab, setUserTab] = useState('profile')
   const [groupTab, setGroupTab] = useState('details')
+  const guide = useGuide(GUIDE_STEPS)
   const [groupSearch, setGroupSearch] = useState<string>('')
   const [createGroupOpen, setCreateGroupOpen] = useState(false)
   const [createGroupName, setCreateGroupName] = useState<string>('')
@@ -80,7 +136,7 @@ const Permissions: React.FC = () => {
     groups: [] as number[],
   })
   const [userDraft, setUserDraft] = useState({
-    id: undefined as number | undefined,
+    id: undefined as string | undefined,
     username: '',
     email: '',
     first_name: '',
@@ -137,7 +193,7 @@ const Permissions: React.FC = () => {
       return
     }
     setUserDraft({
-      id: user.id,
+      id: user.public_id,
       username: user.username || '',
       email: user.email || '',
       first_name: (user as any).first_name || '',
@@ -149,7 +205,7 @@ const Permissions: React.FC = () => {
     })
   }, [userAccess?.data])
 
-  const groupMemberIds = users.filter((user) => selectedGroupId && user.groups?.includes(selectedGroupId)).map((user) => user.id)
+  const groupMemberIds = users.filter((user) => selectedGroupId && user.groups?.includes(selectedGroupId)).map((user) => user.public_id)
 
   const permissionCategoryOptions = useMemo(() => {
     const labelMap: Record<string, string> = {
@@ -252,7 +308,7 @@ const Permissions: React.FC = () => {
 
   const groupMemberTransferData = useMemo(() => {
     return users.map((u) => ({
-      key: String(u.id),
+      key: String(u.public_id),
       title: u.username,
       description: u.email || (u.is_superuser ? 'Superuser' : u.is_staff ? 'Staff' : 'User'),
     }))
@@ -289,10 +345,13 @@ const Permissions: React.FC = () => {
     try {
       await operation()
     } catch (error: any) {
+      const data = error?.response?.data
+      const fieldErrors = data && typeof data === 'object'
+        ? Object.values(data).flat().filter((value) => typeof value === 'string')
+        : []
       message.error(error?.response?.status === 409
         ? 'Access changed since it was loaded. Review the refreshed assignments before retrying.'
-        : error?.response?.data?.detail || error?.response?.data?.new_password?.[0] ||
-          error?.response?.data?.confirm_password?.[0] || error?.message || 'Could not save changes.')
+        : data?.detail || data?.message || fieldErrors.join(' ') || error?.message || 'Could not save changes.')
     } finally {
       // A failed response can still follow a successful write. Reload before accepting edits.
       setRevision((value) => value + 1)
@@ -305,11 +364,11 @@ const Permissions: React.FC = () => {
     }
   }
 
-  const updateGroupMembers = async (direction: 'left' | 'right', ids: number[]) => {
+  const updateGroupMembers = async (direction: 'left' | 'right', ids: string[]) => {
     if (!selectedGroupId || !canEditGroup) return
     await write('members', async () => {
       const updates = ids.map(async (id) => {
-        const current = users.find((user) => user.id === id)?.groups
+        const current = users.find((user) => user.public_id === id)?.groups
         if (!Array.isArray(current)) throw new Error('Group membership is unavailable.')
         const next = direction === 'right' ? Array.from(new Set([...current, selectedGroupId])) : current.filter((gid) => gid !== selectedGroupId)
         await updateUserGroups(id, next, current)
@@ -359,9 +418,9 @@ const Permissions: React.FC = () => {
     const original = isUser ? userPermissionIds : groupPermissionIds
     const changed = new Set(ids)
     const next = assign ? Array.from(new Set([...original, ...changed])) : original.filter((value) => !changed.has(value))
-    const update = isUser ? updateUserPermissions : updateGroupPermissions
     return write('permissions', async () => {
-      await update(id, next, original)
+      if (typeof id === 'string') await updateUserPermissions(id, next, original)
+      else await updateGroupPermissions(id, next, original)
       message.success(isUser ? 'User permissions updated' : 'Group permissions updated')
     }, false)
   }
@@ -383,7 +442,7 @@ const Permissions: React.FC = () => {
     }
     return write('createUser', async () => {
       const created = await createUser(payload)
-      setSelectedUserId(created.id)
+      setSelectedUserId(created.public_id)
       setCreateUserOpen(false)
       setCreateUserDraft({ username: '', email: '', first_name: '', last_name: '', is_active: true, is_staff: false, is_superuser: false, groups: [] })
       message.success('User created')
@@ -410,7 +469,7 @@ const Permissions: React.FC = () => {
     }
     if (!Object.keys(changes).length) return
     return write('user', async () => {
-      await updateUser(user.id, changes)
+      await updateUser(user.public_id, changes)
       message.success('User updated')
     })
   }
@@ -419,7 +478,7 @@ const Permissions: React.FC = () => {
     if (!selectedUserId || !canEditUser) return
     return write('userDelete', async () => {
       await deleteUser(selectedUserId)
-      setSelectedUserId(users.find((user) => user.id !== selectedUserId)?.id)
+      setSelectedUserId(users.find((user) => user.public_id !== selectedUserId)?.public_id)
       message.success('User deleted')
     })
   }
@@ -460,6 +519,7 @@ const Permissions: React.FC = () => {
     <Space direction="vertical" style={{ width: '100%' }} size={16}>
       {!canWrite && <Alert type="info" showIcon message="Only superusers can change accounts, groups and permissions." />}
       <Tabs
+        data-tour="pm-tabs"
         activeKey={activeTab}
         onChange={(key) => setActiveTab(key)}
         items={[
@@ -469,14 +529,14 @@ const Permissions: React.FC = () => {
             children: (
               <Row gutter={12}>
                 <Col span={7}>
-                  <Card size="small">
+                  <Card size="small" data-tour="pm-user-list">
                     <Space direction="vertical" style={{ width: '100%' }}>
                       <Input
                         placeholder="Search users"
                         value={userSearch}
                         onChange={(e) => setUserSearch(e.target.value)}
                       />
-                      <Button type="primary" icon={<PlusCircleOutlined />} disabled={!canWrite || saving} onClick={() => setCreateUserOpen(true)}>
+                      <Button type="primary" icon={<PlusCircleOutlined />} disabled={!canWrite || saving} onClick={() => setCreateUserOpen(true)} data-tour="pm-user-create">
                         Create user
                       </Button>
                       <List
@@ -497,14 +557,14 @@ const Permissions: React.FC = () => {
                         locale={{ emptyText: 'No users found' }}
                         renderItem={(u) => (
                           <List.Item
-                            onClick={() => { if (!writeLock.current) setSelectedUserId(u.id) }}
+                            onClick={() => { if (!writeLock.current) setSelectedUserId(u.public_id) }}
                             style={{
                               cursor: 'pointer',
-                              background: u.id === selectedUserId ? 'var(--access-list-selected-bg, #f0f6ff)' : undefined,
+                              background: u.public_id === selectedUserId ? 'var(--access-list-selected-bg, #f0f6ff)' : undefined,
                             }}
                           >
                             <Space>
-                              <Typography.Text strong={u.id === selectedUserId}>{u.username}</Typography.Text>
+                              <Typography.Text strong={u.public_id === selectedUserId}>{u.username}</Typography.Text>
                               {u.is_superuser ? <Tag color="red">Superuser</Tag> : null}
                               {!u.is_superuser && u.is_staff ? <Tag color="blue">Staff</Tag> : null}
                             </Space>
@@ -519,7 +579,7 @@ const Permissions: React.FC = () => {
                   {selectedUserId && !userReady ? (
                     userAccess?.failed ? <Alert type="error" message="Could not load the selected user." action={retrySelection} /> : <Card loading />
                   ) : selectedUserId ? (
-                    <Card size="small" key={selectedUserId}>
+                    <Card size="small" key={selectedUserId} data-tour="pm-user-detail">
                       <Tabs
                         activeKey={userTab}
                         onChange={setUserTab}
@@ -620,7 +680,7 @@ const Permissions: React.FC = () => {
                                     disabled={
                                       !userReady || saving ||
                                       (!!currentUsername &&
-                                        users.find((u) => u.id === selectedUserId)?.username === currentUsername)
+                                        users.find((u) => u.public_id === selectedUserId)?.username === currentUsername)
                                     }
                                   >
                                     Preview permissions
@@ -686,6 +746,7 @@ const Permissions: React.FC = () => {
                                   </Popconfirm>
                                 </Space>
                                 <Transfer
+                                  data-tour="pm-user-transfer"
                                   dataSource={userPermissionTransferData}
                                   titles={['Available', 'Assigned']}
                                   filterOption={(inputValue, item) =>
@@ -752,7 +813,7 @@ const Permissions: React.FC = () => {
             children: (
               <Row gutter={12}>
                 <Col span={7}>
-                  <Card size="small">
+                  <Card size="small" data-tour="pm-group-list">
                     <Space direction="vertical" style={{ width: '100%' }}>
                       <Input
                         placeholder="Search groups"
@@ -792,7 +853,7 @@ const Permissions: React.FC = () => {
                   {selectedGroupId && !groupReady ? (
                     groupAccess?.failed ? <Alert type="error" message="Could not load the selected group." action={retrySelection} /> : <Card loading />
                   ) : selectedGroupId ? (
-                    <Card size="small" key={selectedGroupId}>
+                    <Card size="small" key={selectedGroupId} data-tour="pm-group-detail">
                       <Tabs
                         activeKey={groupTab}
                         onChange={setGroupTab}
@@ -837,9 +898,9 @@ const Permissions: React.FC = () => {
                                 <Transfer
                                   dataSource={groupMemberTransferData}
                                   titles={['Available', 'Members']}
-                                  targetKeys={groupMemberIds.map(String)}
+                                  targetKeys={groupMemberIds}
                                   disabled={!canEditGroup}
-                                  onChange={(_, direction, keys) => updateGroupMembers(direction, keys.map(Number))}
+                                  onChange={(_, direction, keys) => updateGroupMembers(direction, keys.map(String))}
                                   render={(item) => (
                                     <div>
                                       <div>{item.title}</div>
@@ -901,6 +962,7 @@ const Permissions: React.FC = () => {
                                   </Popconfirm>
                                 </Space>
                                 <Transfer
+                                  data-tour="pm-group-transfer"
                                   dataSource={groupPermissionTransferData}
                                   titles={['Available', 'Assigned']}
                                   filterOption={(inputValue, item) =>
@@ -935,6 +997,7 @@ const Permissions: React.FC = () => {
           },
         ]}
       />
+      {guide}
       <Modal
         title="Create group"
         open={canWrite && createGroupOpen}

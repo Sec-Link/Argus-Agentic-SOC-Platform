@@ -1,0 +1,1307 @@
+<!DOCTYPE html>
+<html lang="zh" data-theme="dark"><head>
+  <meta charset="utf-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1"><!-- Begin Jekyll SEO tag v2.8.0 -->
+<title>自动化 | Argus — Agentic SOC Platform</title>
+<meta name="generator" content="Jekyll v3.10.0" />
+<meta property="og:title" content="自动化" />
+<meta property="og:locale" content="zh" />
+<meta name="description" content="AI-native Security Operations Center for unified alert ingestion, incident investigation, MITRE ATT&amp;CK correlation, and automated response." />
+<meta property="og:description" content="AI-native Security Operations Center for unified alert ingestion, incident investigation, MITRE ATT&amp;CK correlation, and automated response." />
+<link rel="canonical" href="http://localhost:4000/Argus-Agentic-SOC-Platform/zh/automation/" />
+<meta property="og:url" content="http://localhost:4000/Argus-Agentic-SOC-Platform/zh/automation/" />
+<meta property="og:site_name" content="Argus — Agentic SOC Platform" />
+<meta property="og:type" content="website" />
+<meta name="twitter:card" content="summary" />
+<meta property="twitter:title" content="自动化" />
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebPage","description":"AI-native Security Operations Center for unified alert ingestion, incident investigation, MITRE ATT&amp;CK correlation, and automated response.","headline":"自动化","url":"http://localhost:4000/Argus-Agentic-SOC-Platform/zh/automation/"}</script>
+<!-- End Jekyll SEO tag -->
+<link rel="stylesheet" href="/Argus-Agentic-SOC-Platform/assets/main.css"><link type="application/atom+xml" rel="alternate" href="http://localhost:4000/Argus-Agentic-SOC-Platform/feed.xml" title="Argus — Agentic SOC Platform" /><link rel="icon" type="image/png" href="/Argus-Agentic-SOC-Platform/assets/images/seclink-logo.png">
+</head>
+<body>
+    <div class="site-wrapper">
+
+      <!-- ── Left sidebar: logo / brand / search / nav / footer links ── -->
+      <aside class="sidebar" aria-label="Site navigation">
+
+        <!-- Brand: logo + name -->
+        <div class="sidebar-top">
+          <a class="sidebar-brand" href="/Argus-Agentic-SOC-Platform/">
+            <img src="/Argus-Agentic-SOC-Platform/assets/images/seclink-logo.png"
+                 alt="Argus" class="sidebar-logo">
+            Argus
+          </a>
+        </div>
+
+        <!-- Search -->
+        <div class="search-wrap">
+          <input type="search" id="doc-search" placeholder="Search docs…"
+                 aria-label="Search documentation" autocomplete="off">
+          <ul id="search-results" class="search-results" hidden></ul>
+        </div>
+
+        <!-- Module navigation -->
+        <nav class="sidebar-nav" aria-label="Module navigation"><a href="/Argus-Agentic-SOC-Platform/zh/overview/"
+               class="nav-link">项目总览</a><a href="/Argus-Agentic-SOC-Platform/zh/installation/"
+               class="nav-link">安装部署</a><a href="/Argus-Agentic-SOC-Platform/zh/dashboard/"
+               class="nav-link">仪表盘</a><a href="/Argus-Agentic-SOC-Platform/zh/detection-coverage/"
+               class="nav-link">检测覆盖</a><a href="/Argus-Agentic-SOC-Platform/zh/ticket-handling/"
+               class="nav-link">工单处理</a><a href="/Argus-Agentic-SOC-Platform/zh/alerts/"
+               class="nav-link">告警管理</a><a href="/Argus-Agentic-SOC-Platform/zh/assets/"
+               class="nav-link">资产管理</a><a href="/Argus-Agentic-SOC-Platform/zh/use-case-management/"
+               class="nav-link">用例管理</a><a href="/Argus-Agentic-SOC-Platform/zh/data-onboarding/"
+               class="nav-link">数据接入</a><a href="/Argus-Agentic-SOC-Platform/zh/automation/"
+               class="nav-link active">自动化</a><a href="/Argus-Agentic-SOC-Platform/zh/reports/"
+               class="nav-link">报告</a><a href="/Argus-Agentic-SOC-Platform/zh/ai-agent/"
+               class="nav-link">AI 智能体</a><a href="/Argus-Agentic-SOC-Platform/zh/docker-deployment/"
+               class="nav-link">Docker 部署</a></nav>
+
+        <!-- Sidebar footer: GitHub + Platform links -->
+        <div class="sidebar-footer">
+          <a href="https://github.com/Sec-Link/Argus-Agentic-SOC-Platform"
+             class="sidebar-ext-link" target="_blank" rel="noopener noreferrer"
+             title="GitHub — Sec-Link/Argus-Agentic-SOC-Platform" aria-label="GitHub">
+            <!-- GitHub mark -->
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 0C5.374 0 0 5.373 0 12c0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23A11.509 11.509 0 0 1 12 5.803c1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576C20.566 21.797 24 17.3 24 12c0-6.627-5.373-12-12-12z"/>
+            </svg>
+          </a>
+          <a href="https://siem.seclink.info/dashboard"
+             class="sidebar-ext-link" target="_blank" rel="noopener noreferrer"
+             title="Argus Platform" aria-label="Open platform">
+            <!-- Globe / website -->
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"
+                 stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"/>
+              <line x1="2" y1="12" x2="22" y2="12"/>
+              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+            </svg>
+          </a>
+        </div>
+      </aside>
+
+      <!-- ── Right body ── -->
+      <div class="site-body">
+
+        <!-- Top bar: lang switcher + theme toggle -->
+        <div class="top-bar">
+          <div class="top-bar-actions">
+            <div class="lang-switcher" role="navigation" aria-label="Language">
+              <a href="#" class="lang-btn"
+                 onclick="switchLang('en'); return false;">EN</a>
+              <span class="lang-sep">/</span>
+              <a href="#" class="lang-btn lang-active"
+                 onclick="switchLang('zh'); return false;">中文</a>
+            </div>
+            <button class="theme-toggle" onclick="toggleTheme()"
+                    aria-label="Toggle colour theme" title="Toggle light / dark">
+              <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                   stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+              </svg>
+              <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                   stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="5"/>
+                <line x1="12" y1="1" x2="12" y2="3"/>
+                <line x1="12" y1="21" x2="12" y2="23"/>
+                <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+                <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+                <line x1="1" y1="12" x2="3" y2="12"/>
+                <line x1="21" y1="12" x2="23" y2="12"/>
+                <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
+                <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Content row: article + right TOC -->
+        <div class="content-row">
+          <main class="page-content" aria-label="Content">
+            <div class="wrapper">
+              <h1 id="自动化">自动化</h1>
+
+<p>自动化模块让响应流程无需人工逐步操作。<strong>工作流（Workflow）</strong> 是由多个步骤组成的流程图（发送通知、调用 API、更新工单、查询 IP、封禁地址等），由触发器启动。工作流在可视化编辑器中构建，以带编号的版本发布，并由 Prefect Worker 执行。<strong>接口（Interface）</strong> 是对外部开放的 HTTP 入站端点，外部系统可通过它启动工作流。</p>
+
+<p><strong>导航路径：</strong> <code class="language-plaintext highlighter-rouge">Automation → Workflows</code>、<code class="language-plaintext highlighter-rouge">Automation → Executions</code>、<code class="language-plaintext highlighter-rouge">Automation → Interfaces</code></p>
+
+<!-- TODO screenshot: assets/images/automation/workflows-list.png (Workflows list with the four summary cards, filters and table) -->
+
+<hr />
+
+<h2 id="工作流列表">工作流列表</h2>
+
+<p>打开 <code class="language-plaintext highlighter-rouge">Automation → Workflows</code>。顶部四张卡片显示 <strong>Total Workflows</strong>、<strong>Active</strong>、<strong>Total Executions</strong> 和 <strong>Success Rate</strong>。浏览器标签页可见时，列表和卡片每 5 秒自动刷新。</p>
+
+<h3 id="顶部控件">顶部控件</h3>
+
+<table>
+  <thead>
+    <tr>
+      <th>控件</th>
+      <th>说明</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Search workflows…</strong></td>
+      <td>匹配工作流名称和描述</td>
+    </tr>
+    <tr>
+      <td><strong>Status</strong> 过滤</td>
+      <td><code class="language-plaintext highlighter-rouge">Active</code>、<code class="language-plaintext highlighter-rouge">Inactive</code> 或 <code class="language-plaintext highlighter-rouge">Draft</code></td>
+    </tr>
+    <tr>
+      <td><strong>Trigger Type</strong> 过滤</td>
+      <td>Manual、On Alert、On Ticket Created、On Ticket Status、Scheduled、Webhook</td>
+    </tr>
+    <tr>
+      <td><strong>Refresh</strong></td>
+      <td>重新加载列表</td>
+    </tr>
+    <tr>
+      <td><strong>Import JSON</strong></td>
+      <td>导入工作流文件（见下文“导入与导出”）</td>
+    </tr>
+    <tr>
+      <td><strong>View Executions</strong></td>
+      <td>打开 <code class="language-plaintext highlighter-rouge">Automation → Executions</code></td>
+    </tr>
+    <tr>
+      <td><strong>Create Visual Workflow</strong></td>
+      <td>打开可视化编辑器并新建空工作流</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3 id="表格列说明">表格列说明</h3>
+
+<table>
+  <thead>
+    <tr>
+      <th>列</th>
+      <th>说明</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Name</strong></td>
+      <td>点击打开编辑器。第二行显示 <code class="language-plaintext highlighter-rouge">draft vN</code>，发布后追加 <code class="language-plaintext highlighter-rouge">published vM</code></td>
+    </tr>
+    <tr>
+      <td><strong>Trigger</strong></td>
+      <td>触发类型标签</td>
+    </tr>
+    <tr>
+      <td><strong>Steps</strong></td>
+      <td>步骤数量</td>
+    </tr>
+    <tr>
+      <td><strong>Status</strong></td>
+      <td>运行状态标签和生命周期标签（见下）</td>
+    </tr>
+    <tr>
+      <td><strong>Ticket Labels</strong></td>
+      <td>绑定到该工作流的标签过滤条件，未绑定显示 <code class="language-plaintext highlighter-rouge">Not bound</code></td>
+    </tr>
+    <tr>
+      <td><strong>Last Execution</strong></td>
+      <td>最近一次运行的状态和开始时间，从未运行显示 <code class="language-plaintext highlighter-rouge">Never</code></td>
+    </tr>
+    <tr>
+      <td><strong>Executions</strong></td>
+      <td>运行总次数</td>
+    </tr>
+    <tr>
+      <td><strong>Actions</strong></td>
+      <td>行操作按钮（见下）</td>
+    </tr>
+  </tbody>
+</table>
+
+<p><strong>状态标签</strong></p>
+
+<table>
+  <thead>
+    <tr>
+      <th>工作流</th>
+      <th>未发布</th>
+      <th>已发布且启用</th>
+      <th>已发布但未启用</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Manual</td>
+      <td><code class="language-plaintext highlighter-rouge">Manual Run</code>（灰色）</td>
+      <td><code class="language-plaintext highlighter-rouge">Manual Run</code>（蓝色）</td>
+      <td><code class="language-plaintext highlighter-rouge">Manual Run · Inactive</code></td>
+    </tr>
+    <tr>
+      <td>Scheduled</td>
+      <td><code class="language-plaintext highlighter-rouge">Schedule Disabled</code></td>
+      <td><code class="language-plaintext highlighter-rouge">Scheduled · Enabled</code>（附带 cron 表达式）</td>
+      <td><code class="language-plaintext highlighter-rouge">Scheduled · Disabled</code></td>
+    </tr>
+    <tr>
+      <td>On Alert / Ticket / Webhook</td>
+      <td><code class="language-plaintext highlighter-rouge">Event Trigger</code></td>
+      <td><code class="language-plaintext highlighter-rouge">Listening · Enabled</code></td>
+      <td><code class="language-plaintext highlighter-rouge">Listening · Disabled</code></td>
+    </tr>
+  </tbody>
+</table>
+
+<p>生命周期标签：<code class="language-plaintext highlighter-rouge">Draft</code>（橙色）、<code class="language-plaintext highlighter-rouge">Published vN</code>（蓝色）、<code class="language-plaintext highlighter-rouge">Unpublished</code>（从未发布）、<code class="language-plaintext highlighter-rouge">Changes</code>（红色，自上次发布后已修改）。<code class="language-plaintext highlighter-rouge">Legacy Local / unavailable</code> 标签表示在 Prefect 引擎之前创建的旧工作流，需要重新发布后才能使用。</p>
+
+<h3 id="行操作">行操作</h3>
+
+<table>
+  <thead>
+    <tr>
+      <th>按钮</th>
+      <th>说明</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>计划开关</td>
+      <td>仅用于 <strong>Scheduled</strong> 工作流，取代 Execute 和 Stop 按钮，用于开启或关闭计划</td>
+    </tr>
+    <tr>
+      <td>Execute</td>
+      <td>启动一次运行</td>
+    </tr>
+    <tr>
+      <td>Stop</td>
+      <td>最近一次运行处于 <code class="language-plaintext highlighter-rouge">pending</code>、<code class="language-plaintext highlighter-rouge">running</code> 或 <code class="language-plaintext highlighter-rouge">paused</code> 时取代 Execute，用于请求取消</td>
+    </tr>
+    <tr>
+      <td>Visual Editor</td>
+      <td>打开编辑器</td>
+    </tr>
+    <tr>
+      <td>Clone</td>
+      <td>创建未启用的草稿副本</td>
+    </tr>
+    <tr>
+      <td>Export published version</td>
+      <td>以 JSON 下载最近发布的版本（首次发布前不可用）</td>
+    </tr>
+    <tr>
+      <td>Publish to Prefect</td>
+      <td>将当前草稿发布为新版本（有运行进行中时不可用）</td>
+    </tr>
+    <tr>
+      <td>Delete</td>
+      <td>确认后删除工作流</td>
+    </tr>
+  </tbody>
+</table>
+
+<p><strong>Execute</strong> 规则：</p>
+
+<ul>
+  <li>工作流必须处于 <strong>Active</strong> 状态且<strong>至少发布过一次</strong>，否则按钮置灰，悬停提示会说明缺少什么。</li>
+  <li>运行始终使用<strong>最近发布的版本</strong>，即使草稿存在未发布的修改。提示文字为 <code class="language-plaintext highlighter-rouge">Execute the last published version (vN)</code>。</li>
+</ul>
+
+<p><strong>计划开关</strong>规则（开启计划时）：</p>
+
+<ul>
+  <li>工作流必须至少发布过一次。</li>
+  <li>必须在编辑器中选择执行部署（见下文“部署”）。</li>
+  <li>必须至少存在一个已启用的计划，可以是工作流的 <strong>Cron</strong> 字段，也可以是一个激活的计划。</li>
+  <li>已开启但从未发布的工作流仍可关闭。</li>
+</ul>
+
+<p>请求被拒绝时，原因会以错误消息显示。</p>
+
+<hr />
+
+<h2 id="发布与版本">发布与版本</h2>
+
+<p>编辑和运行是刻意分开的。</p>
+
+<ul>
+  <li>编辑器中的 <strong>Save Draft</strong> 只修改工作副本（<code class="language-plaintext highlighter-rouge">draft vN</code>）。</li>
+  <li>列表中的 <strong>Publish to Prefect</strong> 会对启用的步骤、变量、触发器和计划设置做快照，保存为新的编号版本。快照存放在平台数据库中，此后不会再被修改。</li>
+  <li><strong>Execute</strong>、计划、Webhook 和事件触发器始终运行<strong>已发布的版本</strong>。每次执行都会记录启动时所用的版本，因此编辑或重新发布不会影响进行中的运行和历史运行。</li>
+  <li>编辑器顶部显示 <code class="language-plaintext highlighter-rouge">vN</code>、<code class="language-plaintext highlighter-rouge">Published vM</code> 或 <code class="language-plaintext highlighter-rouge">Unpublished</code>，当草稿与已发布版本不同时显示红色 <code class="language-plaintext highlighter-rouge">Unpublished Changes</code> 标签。</li>
+</ul>
+
+<p>以下情况发布会被拒绝：</p>
+
+<ul>
+  <li>工作流没有启用的步骤（<code class="language-plaintext highlighter-rouge">Cannot publish a workflow with no active steps.</code>）；</li>
+  <li>工作流处于启用状态，但执行部署为空或已不可用；</li>
+  <li>某个步骤使用了未知的动作类型，或动作缺少必需的凭据。</li>
+</ul>
+
+<p>发布成功后，平台会将工作流的计划重新同步到 Prefect。若同步失败，工作流仍已发布，并显示警告 <code class="language-plaintext highlighter-rouge">manifest published, but schedule synchronization failed: ...</code>；请检查编辑器中的计划列表并再次发布。</p>
+
+<hr />
+
+<h2 id="可视化编辑器">可视化编辑器</h2>
+
+<p>点击工作流名称、Visual Editor 按钮或 <strong>Create Visual Workflow</strong>。</p>
+
+<!-- TODO screenshot: assets/images/automation/workflow-editor.png (visual editor: settings sidebar, canvas with Start/Action/End nodes) -->
+
+<h3 id="顶部栏">顶部栏</h3>
+
+<table>
+  <thead>
+    <tr>
+      <th>控件</th>
+      <th>说明</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Back</strong></td>
+      <td>返回列表</td>
+    </tr>
+    <tr>
+      <td>标题和标签</td>
+      <td><code class="language-plaintext highlighter-rouge">Create Visual Workflow</code> 或 <code class="language-plaintext highlighter-rouge">Edit: &lt;名称&gt;</code>、<code class="language-plaintext highlighter-rouge">vN</code>、<code class="language-plaintext highlighter-rouge">Published vM</code> / <code class="language-plaintext highlighter-rouge">Unpublished</code>、<code class="language-plaintext highlighter-rouge">Unpublished Changes</code></td>
+    </tr>
+    <tr>
+      <td><strong>Execute</strong></td>
+      <td>运行最近发布的版本（仅限已有的非 Scheduled 工作流；规则与列表相同）</td>
+    </tr>
+    <tr>
+      <td><strong>Save Draft</strong></td>
+      <td>保存但不启用</td>
+    </tr>
+    <tr>
+      <td><strong>Save &amp; Activate</strong></td>
+      <td>保存并启用工作流（Scheduled 工作流不显示，使用列表中的开关启用）。需要先选择执行部署</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>保存不会发布。保存后请在列表中发布。</p>
+
+<h3 id="工作流设置">工作流设置</h3>
+
+<table>
+  <thead>
+    <tr>
+      <th>字段</th>
+      <th>说明</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Name</strong></td>
+      <td>必填</td>
+    </tr>
+    <tr>
+      <td><strong>Description</strong></td>
+      <td>可选</td>
+    </tr>
+    <tr>
+      <td><strong>Execution deployment</strong></td>
+      <td>运行该工作流的 Prefect 部署。草稿可在未选择时保存</td>
+    </tr>
+    <tr>
+      <td><strong>Schedules</strong></td>
+      <td>存在计划时显示（见下）</td>
+    </tr>
+    <tr>
+      <td><strong>Trigger</strong></td>
+      <td>触发类型之一（见下文“触发器”）</td>
+    </tr>
+    <tr>
+      <td><strong>Cron</strong></td>
+      <td>Scheduled 工作流显示，例如 <code class="language-plaintext highlighter-rouge">0 */4 * * *</code></td>
+    </tr>
+    <tr>
+      <td><strong>Active</strong> / <strong>Draft</strong></td>
+      <td>开关。Scheduled 工作流不显示 Active</td>
+    </tr>
+    <tr>
+      <td><strong>Variables</strong></td>
+      <td>工作流变量和密钥（见下文“变量与密钥”）</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>触发器的详细配置（Webhook 来源、条件）在 Start 节点中编辑：选中该节点并点击 <strong>Configure Node</strong>。</p>
+
+<p><strong>计划（Schedules）：</strong> 列表显示每个计划的名称、<code class="language-plaintext highlighter-rouge">Active</code> 或 <code class="language-plaintext highlighter-rouge">Paused</code> 标签，以及 cron 表达式或间隔。设置了 Cron 的 Scheduled 工作流会得到名为 <code class="language-plaintext highlighter-rouge">default</code> 的计划。点击垃圾桶图标并确认即可删除；删除 <code class="language-plaintext highlighter-rouge">default</code> 同时会清除工作流的 Cron 设置。若要更换执行部署，必须先删除<strong>所有</strong>计划（包括已暂停的）；只要存在计划，部署选择器就处于禁用状态。</p>
+
+<h3 id="ticket-labels">Ticket Labels</h3>
+
+<p>适用于已保存的工作流。通过标签选择该工作流绑定哪些工单。</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>字段</th>
+      <th>说明</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Binding Name</strong></td>
+      <td>必填，例如 <code class="language-plaintext highlighter-rouge">Critical ticket routing</code></td>
+    </tr>
+    <tr>
+      <td><strong>Label Logic</strong></td>
+      <td><code class="language-plaintext highlighter-rouge">AND</code>（所有标签行都必须匹配）或 <code class="language-plaintext highlighter-rouge">OR</code>（任一行匹配即可）</td>
+    </tr>
+    <tr>
+      <td>标签行</td>
+      <td><code class="language-plaintext highlighter-rouge">label_name</code>（必填）和 <code class="language-plaintext highlighter-rouge">label_value</code>；<strong>Add Label</strong> 添加一行，<strong>Remove</strong> 删除一行</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>点击 <strong>Save Labels</strong> 保存绑定，点击 <strong>Delete Binding</strong> 删除绑定。已绑定的标签显示在列表的 <strong>Ticket Labels</strong> 列。</p>
+
+<h3 id="节点面板">节点面板</h3>
+
+<p><strong>Workflow Nodes</strong> 面板按类别列出节点。将节点拖到画布上，并通过从一个连接点拖到另一个连接点来连线。</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>类别</th>
+      <th>节点</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Control Flow</td>
+      <td><strong>Start</strong>（入口）、<strong>End</strong>（终点）、<strong>Condition</strong>（分为两条路径）</td>
+    </tr>
+    <tr>
+      <td>动作类别</td>
+      <td>所有可用动作按类别分组，如 Actions、Enrichment、Tickets、Utility（见下文“动作”）</td>
+    </tr>
+    <tr>
+      <td>已保存节点</td>
+      <td>通过 <strong>Save As</strong> 保存的可复用节点；使用面板的编辑按钮管理</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3 id="节点设置">节点设置</h3>
+
+<p>点击节点打开 <strong>Configure Node</strong>。顶部按钮：<strong>Delete</strong>、<strong>Save As</strong>（动作和条件节点；保存为可复用节点，Start 和 End 节点不能保存）、<strong>Save</strong>。</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>字段</th>
+      <th>适用于</th>
+      <th>说明</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Node Name</strong></td>
+      <td>全部</td>
+      <td>必填</td>
+    </tr>
+    <tr>
+      <td><strong>Category</strong></td>
+      <td>Action、Condition</td>
+      <td>面板类别</td>
+    </tr>
+    <tr>
+      <td><strong>Action Configuration</strong></td>
+      <td>Action</td>
+      <td>动作字段（见下文“动作”）；可折叠的 <strong>Available context</strong> 列表提供可粘贴的变量引用</td>
+    </tr>
+    <tr>
+      <td><strong>Timeout (s)</strong></td>
+      <td>Action</td>
+      <td>步骤最长运行时间</td>
+    </tr>
+    <tr>
+      <td><strong>On Failure</strong></td>
+      <td>Action</td>
+      <td><code class="language-plaintext highlighter-rouge">Stop Workflow</code>、<code class="language-plaintext highlighter-rouge">Continue to Next Step</code>、<code class="language-plaintext highlighter-rouge">Retry Step</code> 或 <code class="language-plaintext highlighter-rouge">Skip to Next Step</code></td>
+    </tr>
+    <tr>
+      <td><strong>Retry Count</strong></td>
+      <td>Action</td>
+      <td>0 到 5</td>
+    </tr>
+    <tr>
+      <td><strong>Retry Delay (s)</strong></td>
+      <td>Action</td>
+      <td>0 到 3600</td>
+    </tr>
+    <tr>
+      <td><strong>Current Condition</strong> / <strong>Edit Condition</strong></td>
+      <td>Condition</td>
+      <td>打开条件构建器：由 AND 或 OR 连接的一条或多条规则，运算符包括 Equals、Not Equals、Contains、Starts With、Greater Than、In List、Is Empty 和 Matches Regex 等</td>
+    </tr>
+    <tr>
+      <td><strong>Active</strong></td>
+      <td>全部</td>
+      <td>关闭的步骤不会包含在发布版本中</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>动作表单提供 <strong>Visual Editor</strong> / <strong>JSON</strong> 切换。已保存的凭据不会再次显示：已配置的字段带有绿色 <code class="language-plaintext highlighter-rouge">Configured</code> 标签，留空表示保留现有值。</p>
+
+<hr />
+
+<h2 id="触发器">触发器</h2>
+
+<p>在 <strong>Workflow Settings</strong> 或 Start 节点中选择触发器。</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>触发器</th>
+      <th>触发运行的时机</th>
+      <th>配置</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Manual Execution</strong></td>
+      <td>用户点击 Execute</td>
+      <td>无</td>
+    </tr>
+    <tr>
+      <td><strong>On Alert Created</strong></td>
+      <td>告警事件被分发给工作流时</td>
+      <td>条件构建器（告警字段）</td>
+    </tr>
+    <tr>
+      <td><strong>On Ticket Created</strong></td>
+      <td>新工单被保存时</td>
+      <td>条件构建器（工单字段）</td>
+    </tr>
+    <tr>
+      <td><strong>On Ticket Status Change</strong></td>
+      <td>已有工单再次被保存时</td>
+      <td>编辑器中无配置</td>
+    </tr>
+    <tr>
+      <td><strong>Scheduled</strong></td>
+      <td>cron 计划触发时</td>
+      <td><strong>Cron</strong> 字段和计划</td>
+    </tr>
+    <tr>
+      <td><strong>External Webhook</strong></td>
+      <td>外部系统调用某个接口时</td>
+      <td><strong>Webhook Source</strong></td>
+    </tr>
+  </tbody>
+</table>
+
+<blockquote>
+  <p><strong>说明：</strong> 事件触发器（告警、工单）只会运行处于<strong>启用</strong>状态、<strong>非 Draft</strong> 且已发布的工作流。请使用 <strong>Save &amp; Activate</strong>，然后发布。<strong>On Ticket Status Change</strong> 会在已有工单被保存时触发，无论修改了哪个字段。在当前版本中，告警入库不会向工作流分发事件，因此 <strong>On Alert Created</strong> 可以配置，但不会被新入库的告警启动；请改用工单触发器或计划任务。</p>
+</blockquote>
+
+<h3 id="条件构建器start-节点">条件构建器（Start 节点）</h3>
+
+<p>对于 <strong>On Alert Created</strong> 和 <strong>On Ticket Created</strong>，Start 节点的 <strong>Configure Node</strong> 抽屉会显示 <strong>Condition Logic</strong> 选择器（<code class="language-plaintext highlighter-rouge">AND (all conditions match)</code> 或 <code class="language-plaintext highlighter-rouge">OR (any condition matches)</code>）以及由 <strong>Field</strong>、<strong>Operator</strong>、<strong>Value</strong> 组成的规则行。没有规则行时，所有事件都匹配。点击 <strong>Add Alert Condition</strong> 或 <strong>Add Ticket Condition</strong> 添加规则行。</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>触发器</th>
+      <th>字段</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>On Alert Created</td>
+      <td>Alert ID、Severity、Rule ID、Title、Category、Source Index、Message</td>
+    </tr>
+    <tr>
+      <td>On Ticket Created</td>
+      <td>Ticket Number、Title、Creator、Status、Priority、Event Category、Event Result、<code class="language-plaintext highlighter-rouge">Label (name:value)</code></td>
+    </tr>
+  </tbody>
+</table>
+
+<p>运算符：<strong>Equals</strong>（<code class="language-plaintext highlighter-rouge">==</code>）、<strong>Not Equals</strong>（<code class="language-plaintext highlighter-rouge">!=</code>）、<strong>Contains</strong>。Status、Priority、Event Category 和 Event Result 提供可选值列表。Label 请输入 <code class="language-plaintext highlighter-rouge">name:value</code>，例如 <code class="language-plaintext highlighter-rouge">env:prod</code>，其运算符固定为 Contains。</p>
+
+<h3 id="webhook-触发器">Webhook 触发器</h3>
+
+<p>选择 <strong>External Webhook</strong>，然后选择 <strong>Webhook Source</strong>。列表中只包含已启用的 <strong>Webhook</strong> 类型接口，请先创建接口（见下文“接口”）。当该接口收到有效请求时，工作流启动，请求体成为 <code class="language-plaintext highlighter-rouge">trigger_data</code>。</p>
+
+<h3 id="定时触发器">定时触发器</h3>
+
+<p>在 <strong>Cron</strong> 中输入五段式 cron 表达式。cron 计划按 UTC 时区创建。</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>表达式</th>
+      <th>含义</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">*/15 * * * *</code></td>
+      <td>每 15 分钟</td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">0 */4 * * *</code></td>
+      <td>每 4 小时</td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">0 8 * * 1-5</code></td>
+      <td>工作日 08:00（UTC）</td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">0 0 * * *</code></td>
+      <td>每天午夜（UTC）</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>新建的 Scheduled 工作流默认处于关闭状态。请先发布，选择执行部署，然后在列表中打开开关。</p>
+
+<hr />
+
+<h2 id="变量与密钥">变量与密钥</h2>
+
+<p>在 <strong>Workflow Settings → Variables</strong> 中声明一次值，之后可在步骤字段中通过 <code class="language-plaintext highlighter-rouge">{{variables.name}}</code> 复用。</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>类型</th>
+      <th>存储方式</th>
+      <th>值格式</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Text</strong></td>
+      <td>明文</td>
+      <td>任意字符串</td>
+    </tr>
+    <tr>
+      <td><strong>JSON</strong></td>
+      <td>明文 JSON</td>
+      <td>有效的 JSON，如 <code class="language-plaintext highlighter-rouge">123</code>、<code class="language-plaintext highlighter-rouge">true</code>、<code class="language-plaintext highlighter-rouge">["a"]</code>、<code class="language-plaintext highlighter-rouge">{"key":"value"}</code></td>
+    </tr>
+    <tr>
+      <td><strong>Secret</strong></td>
+      <td>加密、只写</td>
+      <td>任意非空字符串</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>规则：</p>
+
+<ul>
+  <li>名称以字母或下划线开头，后接字母、数字或下划线；名称必须唯一，普通变量和密钥不能重名。</li>
+  <li>点击 <strong>Add variable</strong> 添加一行；该行会显示可复制的 <code class="language-plaintext highlighter-rouge">{{variables.name}}</code> 引用。</li>
+  <li>已保存的密钥不会再次显示。该行显示 <code class="language-plaintext highlighter-rouge">Secret · Configured</code>；留空表示保留已存储的值，输入新值则替换。</li>
+  <li>密钥只能在动作的凭据字段（存放 API Key、令牌或 Webhook URL 的字段）以及标记为 <strong>Sensitive</strong> 的 API Call 请求头或查询参数中引用。在条件和普通文本字段中引用会被拒绝。</li>
+  <li>删除或重命名密钥之前，请先移除对它的引用。</li>
+  <li>步骤输出可以在运行期间覆盖同名的普通变量。</li>
+</ul>
+
+<p><strong>上下文变量：</strong> 编辑器中可折叠的 <strong>Available context</strong> 列表显示可引用的内容：</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>引用</th>
+      <th>内容</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">{{workflow_id}}</code>、<code class="language-plaintext highlighter-rouge">{{workflow_name}}</code>、<code class="language-plaintext highlighter-rouge">{{workflow_version}}</code>、<code class="language-plaintext highlighter-rouge">{{execution_id}}</code>、<code class="language-plaintext highlighter-rouge">{{trigger_source}}</code></td>
+      <td>运行元数据</td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">{{trigger_data}}</code></td>
+      <td>启动本次运行的数据（工单字段、Webhook 请求体等）</td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">{{trigger_data.&lt;field&gt;}}</code>、<code class="language-plaintext highlighter-rouge">{{ticket.&lt;field&gt;}}</code></td>
+      <td>工单触发器可用：<code class="language-plaintext highlighter-rouge">ticket_number</code>、<code class="language-plaintext highlighter-rouge">title</code>、<code class="language-plaintext highlighter-rouge">status</code>、<code class="language-plaintext highlighter-rouge">priority</code>、<code class="language-plaintext highlighter-rouge">description</code>、<code class="language-plaintext highlighter-rouge">create_uid</code>、<code class="language-plaintext highlighter-rouge">event_category</code>、<code class="language-plaintext highlighter-rouge">event_result</code>、<code class="language-plaintext highlighter-rouge">labels</code>、<code class="language-plaintext highlighter-rouge">current_assign_group</code>、<code class="language-plaintext highlighter-rouge">current_assign_owner</code></td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">{{previous_step.output}}</code>、<code class="language-plaintext highlighter-rouge">{{previous_step.success}}</code>、<code class="language-plaintext highlighter-rouge">{{previous_step.step_id}}</code></td>
+      <td>上一步的结果（该步运行之后可用）；追加字段路径可访问嵌套数据</td>
+    </tr>
+  </tbody>
+</table>
+
+<p><strong>加密密钥：</strong> 密钥和动作凭据使用环境变量 <code class="language-plaintext highlighter-rouge">WORKFLOW_ENCRYPTION_KEYS</code> 中列出的 Fernet 密钥加密（以逗号分隔）。后端和工作流 Worker 必须使用<strong>相同</strong>的值；<code class="language-plaintext highlighter-rouge">DEBUG</code> 关闭时，没有有效密钥后端将拒绝启动，Worker 没有它也无法解密密钥。请妥善保管密钥：用其他密钥加密的内容无法读取，必须重新输入。</p>
+
+<hr />
+
+<h2 id="导入与导出">导入与导出</h2>
+
+<p><strong>导出：</strong> 行内的下载按钮会将<strong>最近发布的版本</strong>导出为 <code class="language-plaintext highlighter-rouge">&lt;工作流名称&gt;-published-vN.json</code>。工作流发布之前该按钮不可用。文件中的密钥仍保持加密。</p>
+
+<p><strong>导入：</strong> 点击 <strong>Import JSON</strong> 并选择文件。</p>
+
+<ul>
+  <li>工作流会作为<strong>未启用的草稿</strong>创建；请检查内容、选择部署，然后发布并启用。</li>
+  <li>如果已存在<strong>同名</strong>工作流，导入会更新该工作流的草稿，而不是创建第二个。</li>
+  <li>当前环境无法解密的加密凭据（例如文件来自使用其他加密密钥的环境）会被移除，并通过警告列出每个步骤和字段：<code class="language-plaintext highlighter-rouge">Some encrypted credentials could not be validated and were removed. Re-enter them before publishing.</code> 请在编辑器中重新输入凭据和密钥变量。</li>
+</ul>
+
+<p><strong>克隆：</strong> 创建名为 <code class="language-plaintext highlighter-rouge">&lt;名称&gt; (Copy)</code> 的未启用草稿，版本为 1，沿用相同的触发器、变量、密钥、步骤和部署。计划和工单标签绑定不会被复制。</p>
+
+<hr />
+
+<h2 id="部署">部署</h2>
+
+<p>工作流运行在 <strong>Prefect 部署</strong>上。平台会自动维护部署列表：它登记带有 <code class="language-plaintext highlighter-rouge">soar</code> 标签并使用 SOAR 流程入口的 Prefect 部署，并将已消失的部署标记为不可用。不会因此导入任何工作流。</p>
+
+<ul>
+  <li>每个工作流在 <strong>Execution deployment</strong> 中选择自己的部署。<strong>没有默认值</strong>：未选择部署的工作流不能被启用、不能在启用状态下发布，也不能被调度。</li>
+  <li>部署决定运行由哪个 <strong>work pool</strong> 和 <strong>work queue</strong> 领取，因此请选择其 Worker 具备所需访问权限的部署（例如能访问你的防火墙网络）。</li>
+  <li>部署不可用时，选择器下方会显示警告，并阻止执行。</li>
+</ul>
+
+<hr />
+
+<h2 id="动作">动作</h2>
+
+<p>动作节点是工作流的步骤。除非另有说明，字段均支持 <code class="language-plaintext highlighter-rouge">{{variable.path}}</code> 占位符。</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>动作</th>
+      <th>类别</th>
+      <th>作用</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Log Message</strong></td>
+      <td>Utility</td>
+      <td>以 info、warning 或 error 级别向运行日志写入一条消息</td>
+    </tr>
+    <tr>
+      <td><strong>Delay</strong></td>
+      <td>Utility</td>
+      <td>等待 1 到 3600 秒（默认 5）</td>
+    </tr>
+    <tr>
+      <td><strong>Send Email</strong></td>
+      <td>Actions</td>
+      <td>向收件人列表发送邮件，包含主题和正文，可选 HTML</td>
+    </tr>
+    <tr>
+      <td><strong>Send Notification</strong></td>
+      <td>Actions</td>
+      <td>向 Slack、Feishu 或 Wecom 发送消息（见下）</td>
+    </tr>
+    <tr>
+      <td><strong>API Call</strong></td>
+      <td>Actions</td>
+      <td>调用 HTTP API（见下）</td>
+    </tr>
+    <tr>
+      <td><strong>Create Ticket</strong></td>
+      <td>Tickets</td>
+      <td>创建工单，包含标题、描述、优先级（默认 <code class="language-plaintext highlighter-rouge">medium</code>）、状态（默认 <code class="language-plaintext highlighter-rouge">new</code>）、事件类别和分派信息</td>
+    </tr>
+    <tr>
+      <td><strong>Update Ticket</strong></td>
+      <td>Tickets</td>
+      <td>更新按工单编号、标题或匹配字段选定的工单：状态、优先级、分派、事件结果、事件类别、记录、评论</td>
+    </tr>
+    <tr>
+      <td><strong>IP Lookup</strong></td>
+      <td>Enrichment</td>
+      <td>通过威胁情报 API（URL 和 API Key）查询 IP 信誉</td>
+    </tr>
+    <tr>
+      <td><strong>Hash Lookup</strong></td>
+      <td>Enrichment</td>
+      <td>通过威胁情报 API 查询 MD5、SHA-1 或 SHA-256 的信誉</td>
+    </tr>
+    <tr>
+      <td><strong>Block IP</strong></td>
+      <td>Containment</td>
+      <td>通过安全设备 API 封禁 IP；提供方为 <code class="language-plaintext highlighter-rouge">generic</code> 或 <code class="language-plaintext highlighter-rouge">opnsense</code>，可设置别名、清除连接状态和时长</td>
+    </tr>
+    <tr>
+      <td><strong>Disable User</strong></td>
+      <td>Containment</td>
+      <td>通过安全设备或目录 API 禁用用户账号</td>
+    </tr>
+    <tr>
+      <td><strong>Release IP</strong></td>
+      <td>Release</td>
+      <td>将 IP 从封禁列表中移除（提供方与 Block IP 相同）</td>
+    </tr>
+    <tr>
+      <td><strong>Enable User</strong></td>
+      <td>Release</td>
+      <td>重新启用用户账号</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>这些动作的凭据（API Key、密钥、Webhook URL）以加密形式保存，不会再次显示。凭据与保存时的目标绑定：如果修改了 API URL（对于 Send Notification 和 OPNsense 动作，还包括提供方或别名），需要重新输入凭据。</p>
+
+<h3 id="send-notification">Send Notification</h3>
+
+<p>通过所选提供方的<strong>传入 Webhook</strong>向聊天群发送消息。</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>字段</th>
+      <th>说明</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Provider</strong></td>
+      <td><code class="language-plaintext highlighter-rouge">Slack</code>、<code class="language-plaintext highlighter-rouge">Feishu</code>（默认）或 <code class="language-plaintext highlighter-rouge">Wecom</code></td>
+    </tr>
+    <tr>
+      <td><strong>Webhook Url</strong></td>
+      <td>提供方的传入 Webhook URL（必填）。必须是绝对的 HTTP 或 HTTPS URL，不能包含内嵌凭据或片段。加密存储。更换提供方后需要重新输入</td>
+    </tr>
+    <tr>
+      <td><strong>Title</strong></td>
+      <td>可选；支持占位符</td>
+    </tr>
+    <tr>
+      <td><strong>Message</strong></td>
+      <td>必填；支持占位符。替换后消息为空会导致步骤失败</td>
+    </tr>
+    <tr>
+      <td><strong>Format</strong></td>
+      <td><code class="language-plaintext highlighter-rouge">Markdown</code>（默认）或 <code class="language-plaintext highlighter-rouge">Text</code></td>
+    </tr>
+    <tr>
+      <td><strong>Mention All</strong></td>
+      <td>在提供方支持时通知所有人（Slack <code class="language-plaintext highlighter-rouge">@channel</code>、Feishu <code class="language-plaintext highlighter-rouge">@all</code>、Wecom <code class="language-plaintext highlighter-rouge">@all</code>）</td>
+    </tr>
+    <tr>
+      <td><strong>Include Context Payload</strong></td>
+      <td>在消息后追加一段工作流数据的 JSON</td>
+    </tr>
+    <tr>
+      <td><strong>Context Source</strong></td>
+      <td><code class="language-plaintext highlighter-rouge">Previous Step Output</code>（默认）、<code class="language-plaintext highlighter-rouge">Trigger Data</code> 或 <code class="language-plaintext highlighter-rouge">Workflow Variables</code></td>
+    </tr>
+    <tr>
+      <td><strong>Timeout</strong></td>
+      <td>1 到 60 秒，默认 15</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>行为与限制：请求只发送一次且不跟随重定向；对于 Feishu 和 Wecom，若提供方返回非零错误码则步骤失败；保存的响应内容截断为 16 KB。使用 Markdown 时，Slack 以粗体显示标题，Feishu 发送交互式卡片。</p>
+
+<h3 id="api-call">API Call</h3>
+
+<table>
+  <thead>
+    <tr>
+      <th>字段</th>
+      <th>说明</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>URL</strong></td>
+      <td>绝对 HTTP 或 HTTPS URL。主机名必须固定（不能使用变量）；路径和查询部分可使用占位符。不能包含内嵌凭据或片段</td>
+    </tr>
+    <tr>
+      <td><strong>Method</strong></td>
+      <td><code class="language-plaintext highlighter-rouge">GET</code>、<code class="language-plaintext highlighter-rouge">POST</code>、<code class="language-plaintext highlighter-rouge">PUT</code>、<code class="language-plaintext highlighter-rouge">PATCH</code>、<code class="language-plaintext highlighter-rouge">DELETE</code></td>
+    </tr>
+    <tr>
+      <td><strong>Timeout (seconds)</strong></td>
+      <td>1 到 120，默认 30</td>
+    </tr>
+    <tr>
+      <td><strong>Verify TLS</strong></td>
+      <td>默认开启；关闭时会记录在步骤日志中</td>
+    </tr>
+    <tr>
+      <td><strong>Authentication type</strong></td>
+      <td><code class="language-plaintext highlighter-rouge">none</code>、<code class="language-plaintext highlighter-rouge">bearer</code> 或 <code class="language-plaintext highlighter-rouge">basic</code>（需 <strong>Username</strong>），并填写 <strong>Authentication secret</strong></td>
+    </tr>
+    <tr>
+      <td><strong>Headers</strong>、<strong>Query parameters</strong></td>
+      <td>键值行；勾选 <strong>Sensitive</strong> 可加密存储该值。内置认证不能与 <code class="language-plaintext highlighter-rouge">Authorization</code> 请求头同时使用</td>
+    </tr>
+    <tr>
+      <td><strong>JSON body</strong></td>
+      <td>非 GET 方法的模板；替换后必须是有效 JSON</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>限制：不跟随重定向；响应截断为 64 KB（此时步骤输出带有 <code class="language-plaintext highlighter-rouge">truncated: true</code>，且不解析 JSON）。响应状态码不在 200 至 299 范围内时步骤失败。</p>
+
+<p><strong>允许的 API 目标（管理员）：</strong> API Call 只能访问管理员已批准的目标。打开 <code class="language-plaintext highlighter-rouge">Administration → System Settings</code> 的 <strong>Allowed API Targets</strong>，<strong>每行填写一个精确的主机名、IP 地址或 CIDR</strong>（例如 <code class="language-plaintext highlighter-rouge">firewall.internal</code>、<code class="language-plaintext highlighter-rouge">192.168.1.10</code>、<code class="language-plaintext highlighter-rouge">10.20.0.0/16</code>）。通配符、URL 和凭据会被拒绝。未列出的目标一律拒绝，无论公网还是内网。已列出的主机名解析出的地址仍必须是被允许且未被封锁的地址。<strong>环回、链路本地、未指定、组播和云元数据地址始终被封锁</strong>，即使已列入名单。被拒绝的调用会失败并提示 <code class="language-plaintext highlighter-rouge">API target is not present in the administrator allowlist.</code> 该允许列表仅适用于 <strong>API Call</strong> 动作。</p>
+
+<hr />
+
+<h2 id="执行记录">执行记录</h2>
+
+<p>打开 <code class="language-plaintext highlighter-rouge">Automation → Executions</code>（或工作流列表中的 <strong>View Executions</strong>）。</p>
+
+<!-- TODO screenshot: assets/images/automation/executions.png (Executions table with an Execution Details panel open) -->
+
+<table>
+  <thead>
+    <tr>
+      <th>控件</th>
+      <th>说明</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Filter by Workflow</strong></td>
+      <td>仅显示某个工作流的运行</td>
+    </tr>
+    <tr>
+      <td><strong>Filter by Status</strong></td>
+      <td><code class="language-plaintext highlighter-rouge">Completed</code>、<code class="language-plaintext highlighter-rouge">Running</code>、<code class="language-plaintext highlighter-rouge">Pending</code>、<code class="language-plaintext highlighter-rouge">Failed</code>、<code class="language-plaintext highlighter-rouge">Cancelled</code></td>
+    </tr>
+    <tr>
+      <td><strong>Refresh</strong></td>
+      <td>重新加载；标签页可见时表格每 5 秒自动刷新</td>
+    </tr>
+  </tbody>
+</table>
+
+<table>
+  <thead>
+    <tr>
+      <th>列</th>
+      <th>说明</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Workflow</strong></td>
+      <td>工作流名称</td>
+    </tr>
+    <tr>
+      <td><strong>Status</strong></td>
+      <td>pending、running、paused、completed、failed 或 cancelled</td>
+    </tr>
+    <tr>
+      <td><strong>Progress</strong></td>
+      <td>百分比和 <code class="language-plaintext highlighter-rouge">已完成/总步骤数</code></td>
+    </tr>
+    <tr>
+      <td><strong>Trigger</strong></td>
+      <td>运行来源，如 <code class="language-plaintext highlighter-rouge">manual</code>、<code class="language-plaintext highlighter-rouge">schedule</code>、<code class="language-plaintext highlighter-rouge">ticket_created:&lt;id&gt;</code> 或 <code class="language-plaintext highlighter-rouge">interface:ingest:&lt;id&gt;</code></td>
+    </tr>
+    <tr>
+      <td><strong>Started</strong></td>
+      <td>开始时间</td>
+    </tr>
+    <tr>
+      <td><strong>Duration</strong></td>
+      <td>已用时间</td>
+    </tr>
+    <tr>
+      <td><strong>Actions</strong></td>
+      <td><strong>View Logs</strong>、<strong>Details</strong>，以及 <code class="language-plaintext highlighter-rouge">running</code> 或 <code class="language-plaintext highlighter-rouge">pending</code> 运行的取消按钮（需确认）</td>
+    </tr>
+  </tbody>
+</table>
+
+<ul>
+  <li><strong>Details</strong>（或点击某一行）打开 <strong>Execution Details</strong> 面板：工作流、状态、进度、触发来源、开始时间、时长、执行人、错误信息（如有），以及 <strong>Step Executions</strong> 时间线。每个步骤可展开查看其动作、错误、日志和输出。面板顶部有 <strong>Full Logs</strong> 和 <strong>Close</strong>。</li>
+  <li><strong>View Logs</strong> 打开 <strong>Execution Logs</strong>，包含三个标签页：<strong>Step Timeline</strong>、<strong>Full Log</strong>（可复制或下载）和 <strong>Context Data</strong>（Trigger Data、Execution Context、Result Data）。</li>
+  <li><strong>取消</strong>会停止处于 pending 或 running 的执行，并将其标记为 <code class="language-plaintext highlighter-rouge">cancelled</code>。</li>
+</ul>
+
+<hr />
+
+<h2 id="接口">接口</h2>
+
+<p>接口（Interface）是入站 HTTP 端点。平台外部的系统（SIEM 规则、监控工具、脚本）向它发送 JSON，平台随即启动所有触发器为 <strong>External Webhook</strong> 且 <strong>Webhook Source</strong> 为该接口的工作流。<strong>接口本身不会创建告警或工单</strong>，它只负责启动工作流。</p>
+
+<p><strong>导航路径：</strong> <code class="language-plaintext highlighter-rouge">Automation → Interfaces</code></p>
+
+<!-- TODO screenshot: assets/images/automation/interfaces.png (Interface Management table and Request Code Examples) -->
+
+<h3 id="接口管理">接口管理</h3>
+
+<table>
+  <thead>
+    <tr>
+      <th>控件</th>
+      <th>说明</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Search keywords</strong></td>
+      <td>匹配名称和描述</td>
+    </tr>
+    <tr>
+      <td><strong>All Types / API / Webhook</strong></td>
+      <td>类型过滤</td>
+    </tr>
+    <tr>
+      <td><strong>Refresh</strong></td>
+      <td>重新加载表格</td>
+    </tr>
+    <tr>
+      <td><strong>Create Interface</strong></td>
+      <td>打开下方的对话框</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>表格只显示<strong>你自己</strong>创建的接口。</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>列</th>
+      <th>说明</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Name / Description</strong></td>
+      <td>接口名称和描述</td>
+    </tr>
+    <tr>
+      <td><strong>Endpoint URL</strong></td>
+      <td>完整 URL，附带复制按钮</td>
+    </tr>
+    <tr>
+      <td><strong>Status</strong></td>
+      <td>启用或禁用接口的开关</td>
+    </tr>
+    <tr>
+      <td><strong>Time</strong></td>
+      <td><code class="language-plaintext highlighter-rouge">Created</code> 和 <code class="language-plaintext highlighter-rouge">Last event</code> 时间</td>
+    </tr>
+    <tr>
+      <td><strong>Actions</strong></td>
+      <td><strong>Edit</strong>、<strong>Copy URL</strong>、<strong>Logs</strong>、<strong>Test</strong>、<strong>Delete</strong>（需确认）</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>表格下方的 <strong>Request Code Examples</strong> 卡片显示 cURL、Python 和 JavaScript 示例（已填入接口令牌），对应你最近打开日志的接口，或列表中的第一个接口。</p>
+
+<h3 id="创建接口">创建接口</h3>
+
+<table>
+  <thead>
+    <tr>
+      <th>字段</th>
+      <th>说明</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Name</strong></td>
+      <td>必填</td>
+    </tr>
+    <tr>
+      <td><strong>Description</strong></td>
+      <td>可选</td>
+    </tr>
+    <tr>
+      <td><strong>Type</strong></td>
+      <td><code class="language-plaintext highlighter-rouge">Webhook</code>（默认）或 <code class="language-plaintext highlighter-rouge">API</code>。只有 <strong>Webhook</strong> 类型的接口才能被选为工作流的 Webhook Source</td>
+    </tr>
+    <tr>
+      <td><strong>HMAC Secret (optional)</strong></td>
+      <td>开启签名校验（见下）</td>
+    </tr>
+    <tr>
+      <td><strong>Enabled</strong></td>
+      <td>开关；已禁用的接口会拒绝请求</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>创建接口时会自动生成一个密钥令牌。</p>
+
+<h3 id="调用接口">调用接口</h3>
+
+<p>使用 <code class="language-plaintext highlighter-rouge">POST</code>、<code class="language-plaintext highlighter-rouge">PUT</code> 或 <code class="language-plaintext highlighter-rouge">PATCH</code> 并携带 JSON 请求体，访问以下任一 URL 形式：</p>
+
+<div class="language-plaintext highlighter-rouge"><div class="highlight"><pre class="highlight"><code>/api/v1/interfaces/endpoints/&lt;id&gt;/ingest/
+/api/v1/interfaces/webhooks/&lt;id&gt;/
+</code></pre></div></div>
+
+<p>请在前面加上平台地址。无需登录，由令牌认证请求。</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>项目</th>
+      <th>说明</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">X-Interface-Token</code></td>
+      <td>接口的密钥令牌。也可通过查询参数 <code class="language-plaintext highlighter-rouge">token</code> 或 JSON 字段传递</td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">X-Interface-Timestamp</code></td>
+      <td>设置 HMAC 密钥后必填：以秒为单位的 Unix 时间；与服务器时间相差超过 5 分钟的请求会被拒绝</td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">X-Interface-Signature</code></td>
+      <td>设置 HMAC 密钥后必填：使用 HMAC 密钥对 <code class="language-plaintext highlighter-rouge">&lt;timestamp&gt;.&lt;原始请求体&gt;</code> 计算的十六进制 HMAC-SHA256（允许带 <code class="language-plaintext highlighter-rouge">sha256=</code> 前缀）</td>
+    </tr>
+  </tbody>
+</table>
+
+<table>
+  <thead>
+    <tr>
+      <th>响应</th>
+      <th>含义</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">202</code></td>
+      <td>已接受。响应体列出已启动的执行（没有匹配的工作流时 <code class="language-plaintext highlighter-rouge">execution_count</code> 可能为 <code class="language-plaintext highlighter-rouge">0</code>）</td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">401</code></td>
+      <td>令牌无效，或 HMAC 签名缺失、过期或错误</td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">400</code></td>
+      <td>接口已被禁用</td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">404</code></td>
+      <td>接口不存在</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>JSON 请求体（去除 <code class="language-plaintext highlighter-rouge">token</code> 字段）会作为 <code class="language-plaintext highlighter-rouge">trigger_data</code> 传递给每个被启动的工作流。只有处于 <strong>Active</strong> 状态且已发布的工作流才会被启动。</p>
+
+<h3 id="日志与测试">日志与测试</h3>
+
+<ul>
+  <li><strong>Logs</strong> 打开 <strong>Request Logs</strong>，显示最近 100 次请求：时间、方法、状态、来源 IP 和请求体。</li>
+  <li><strong>Test</strong> 通过同一路径发送一个示例请求（<code class="language-plaintext highlighter-rouge">{"event": "ui_test", "source": "interface_page"}</code>），启动匹配的工作流，并以方法 <code class="language-plaintext highlighter-rouge">TEST</code> 记入日志。</li>
+</ul>
+
+<hr />
+
+<h2 id="故障排查">故障排查</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th>问题</th>
+      <th>检查项</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Execute 按钮置灰</td>
+      <td>工作流必须处于 Active 状态且至少发布过一次；悬停查看原因</td>
+    </tr>
+    <tr>
+      <td>编辑后运行仍是旧行为</td>
+      <td>编辑只会修改草稿；请点击 <strong>Publish to Prefect</strong></td>
+    </tr>
+    <tr>
+      <td>发布时提示没有启用的步骤</td>
+      <td>先启用至少一个步骤并保存</td>
+    </tr>
+    <tr>
+      <td>发布或启用时要求选择部署</td>
+      <td>选择 <strong>Execution deployment</strong>；如果列表为空，请联系管理员检查 Prefect 部署</td>
+    </tr>
+    <tr>
+      <td>计划开关不可用</td>
+      <td>先发布一次，选择部署，并确保存在 Cron 值或已激活的计划</td>
+    </tr>
+    <tr>
+      <td>无法更改部署</td>
+      <td>先删除所有计划（包括已暂停的）</td>
+    </tr>
+    <tr>
+      <td>工单触发器没有启动运行</td>
+      <td>工作流必须是 Active、非 Draft（使用 <strong>Save &amp; Activate</strong>）且已发布，并且条件必须匹配</td>
+    </tr>
+    <tr>
+      <td>保存或导入时出现密钥错误</td>
+      <td>后端和 Worker 的 <code class="language-plaintext highlighter-rouge">WORKFLOW_ENCRYPTION_KEYS</code> 必须一致；导入来自其他环境的文件后需重新输入密钥</td>
+    </tr>
+    <tr>
+      <td>API Call 因允许列表错误失败</td>
+      <td>在 <code class="language-plaintext highlighter-rouge">Administration → System Settings</code> 中添加精确的主机名、IP 或 CIDR</td>
+    </tr>
+    <tr>
+      <td>Webhook 返回 <code class="language-plaintext highlighter-rouge">401</code></td>
+      <td>令牌错误、HMAC 时间戳超过 5 分钟，或签名所对应的请求体不一致</td>
+    </tr>
+    <tr>
+      <td>Webhook 返回 <code class="language-plaintext highlighter-rouge">202</code> 但 <code class="language-plaintext highlighter-rouge">execution_count</code> 为 0</td>
+      <td>没有处于 Active 状态且已发布的工作流把该接口作为其 Webhook Source</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2 id="相关页面">相关页面</h2>
+
+<ul>
+  <li><a href="/Argus-Agentic-SOC-Platform/zh/ticket-handling/">工单处理</a></li>
+  <li><a href="/Argus-Agentic-SOC-Platform/zh/data-onboarding/">数据接入</a></li>
+</ul>
+
+            </div>
+          </main>
+
+          <!-- Right TOC panel (populated by JS) -->
+          <aside class="toc-panel" id="toc-panel" aria-label="On this page" hidden>
+            <p class="toc-header">本页导航</p>
+            <ul id="toc-list" class="toc-list"></ul>
+          </aside>
+        </div>
+
+        <footer class="site-footer">
+          <div class="wrapper footer-inner">
+            <span>Argus — Agentic SOC Platform</span>
+            <div class="footer-links">
+              <a href="https://github.com/Sec-Link/Argus-Agentic-SOC-Platform"
+                 target="_blank" rel="noopener noreferrer">GitHub</a>
+              <a href="https://siem.seclink.info/dashboard"
+                 target="_blank" rel="noopener noreferrer">Platform</a>
+            </div>
+          </div>
+        </footer>
+      </div>
+
+    </div>
+
+    <script>
+      var SITE_BASEURL = '/Argus-Agentic-SOC-Platform';
+      var PAGE_LANG_REF = 'automation';
+    </script>
+    <script src="/Argus-Agentic-SOC-Platform/assets/search.js"></script>
+  </body>
+</html>
