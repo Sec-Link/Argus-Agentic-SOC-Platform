@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, App, Button, Descriptions, Empty, Form, Input, InputNumber, Popconfirm, Select, Space, Spin, Table, Tabs, Tag } from 'antd';
-import { Code, Plus, RefreshCw, Save, Trash2, Upload } from 'lucide-react';
+import { Code, RefreshCw, Save, Trash2, Upload } from 'lucide-react';
 import { getIsReadonly } from 'lib/auth';
 import { discoverClickStackIntegration, listIntegrations, type ClickStackDiscovery, type ClickStackIntegration } from 'services/integrations';
 import {
@@ -9,9 +9,8 @@ import {
   type ClickStackRuleConfig, type ClickStackRulePublication, type DetectionRuleDetail,
 } from 'services/detections';
 
-type Values = Omit<ClickStackRuleConfig, 'field_mapping'> & { mappings: Array<{ sigma: string; field: string }> };
-const defaults: Values = { source_id: '', webhook_id: '', interval: '5m', threshold_type: 'above', threshold: 1, mappings: [] };
-const fieldPattern = /^[A-Za-z_][A-Za-z0-9_.]*$/;
+type Values = Omit<ClickStackRuleConfig, 'field_mapping'>;
+const defaults: Values = { source_id: '', webhook_id: '', interval: '5m', threshold_type: 'above', threshold: 1 };
 function errorText(cause: any): string {
   const data = cause?.response?.data;
   if (typeof data?.detail === 'string') return data.detail;
@@ -33,6 +32,7 @@ export default function ClickStackRulePanel({ rule, versions, onChanged }: {
   const [busy, setBusy] = useState('');
   const [dirty, setDirty] = useState(false);
   const [query, setQuery] = useState('');
+  const [queryHash, setQueryHash] = useState('');
   const [error, setError] = useState('');
   const [readonly, setReadonly] = useState(true);
   const [reload, setReload] = useState(0);
@@ -57,10 +57,10 @@ export default function ClickStackRulePanel({ rule, versions, onChanged }: {
   }, [rule.id, reload]);
 
   useEffect(() => {
-    const config: ClickStackRuleConfig | null = JSON.parse(configKey);
+    const { field_mapping: _legacyMapping, ...config }: Partial<ClickStackRuleConfig> = JSON.parse(configKey) || {};
     form.setFieldsValue({ ...defaults, source_id: defaultSource, webhook_id: defaultWebhook,
-      ...config, mappings: Object.entries(config?.field_mapping || {}).map(([sigma, field]) => ({ sigma, field })) });
-    setDirty(false); setQuery('');
+      ...config });
+    setDirty(false); setQuery(''); setQueryHash('');
   }, [integrationId, configKey, defaultSource, defaultWebhook, form, rule.version]);
 
   useEffect(() => {
@@ -78,26 +78,23 @@ export default function ClickStackRulePanel({ rule, versions, onChanged }: {
     setBusy(action); setError('');
     try {
       if (action === 'save' || action === 'compile') {
-        const { mappings, ...values } = await form.validateFields();
-        if (new Set(mappings.map(row => row.sigma)).size !== mappings.length) {
-          setError('Each Sigma field can have only one ClickStack mapping.'); return;
-        }
-        const config: ClickStackRuleConfig = { ...values, field_mapping: Object.fromEntries(mappings.map(row => [row.sigma, row.field])) };
+        const config = await form.validateFields();
         if (action === 'compile') {
-          const compiled = await compileDetectionRule(rule.yaml || '', { target: 'clickstack', clickstack_field_mapping: config.field_mapping });
-          setQuery(compiled.lucene || ''); return;
+          const compiled = await compileDetectionRule(rule.yaml || '', { target: 'clickstack', clickstack_field_mapping: publication?.config.field_mapping });
+          setQuery(compiled.lucene || ''); setQueryHash(compiled.query_hash || ''); return;
         }
         await saveClickStackRulePublication(rule.id, integrationId, config);
         setDirty(false);
       } else if (publication) {
         if (action === 'delete') await deleteClickStackRulePublication(rule.id, publication.id);
-        else await runClickStackRulePublication(rule.id, publication.id, action, rule.version);
+        else await runClickStackRulePublication(rule.id, publication.id, action, rule.version, action === 'publish' ? queryHash : undefined, action === 'publish' ? publication.config.source_id : undefined);
       }
       setPublications(await listClickStackRulePublications(rule.id));
       await onChanged?.();
       message.success(action === 'publish' ? 'Saved Search and active Alert published to ClickStack.' : 'ClickStack publication updated.');
     } catch (cause: any) {
       if (!cause?.errorFields) setError(errorText(cause));
+      if (action === 'publish') setQueryHash('');
       // A failed create/update may have succeeded remotely. Preserve the server journal in the UI.
       if (['publish', 'refresh', 'delete'].includes(action)) {
         try { setPublications(await listClickStackRulePublications(rule.id)); } catch { /* Keep the original error visible. */ }
@@ -134,7 +131,7 @@ export default function ClickStackRulePanel({ rule, versions, onChanged }: {
         { key: 'time', label: 'Last updated', children: publication.updated_at },
       ]} />}
       <Form form={form} layout="vertical" initialValues={defaults} disabled={disabled}
-        onValuesChange={() => { setDirty(true); setQuery(''); setError(''); }}>
+        onValuesChange={() => { setDirty(true); setQuery(''); setQueryHash(''); setError(''); }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '0 20px' }}>
           <Form.Item name="source_id" label="Log Source" rules={[{ required: true }]}><Select showSearch optionFilterProp="label" loading={discovering} options={options(discovery?.sources, sourceId)} /></Form.Item>
           <Form.Item name="webhook_id" label="Webhook" rules={[{ required: true }]}><Select showSearch optionFilterProp="label" loading={discovering} options={options(discovery?.webhooks, webhookId)} /></Form.Item>
@@ -145,23 +142,17 @@ export default function ClickStackRulePanel({ rule, versions, onChanged }: {
           ]} /></Form.Item>
           <Form.Item name="threshold" label="Result count" rules={[{ required: true }]}><InputNumber min={0} max={1000000} precision={0} /></Form.Item>
         </div>
-        <Form.Item label="ClickStack field mappings">
-          <Form.List name="mappings">{(fields, { add, remove }) => <>
-            {fields.map(field => <div key={field.key} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) 32px', gap: 8 }}>
-              <Form.Item name={[field.name, 'sigma']} rules={[{ required: true }, { pattern: fieldPattern }, { max: 255 }]}><Input aria-label="Sigma field" placeholder="Sigma field" /></Form.Item>
-              <Form.Item name={[field.name, 'field']} rules={[{ required: true }, { pattern: fieldPattern }, { max: 255 }]}><Input aria-label="ClickStack field" placeholder="ClickStack field" /></Form.Item>
-              <Button aria-label="Remove field mapping" title="Remove field mapping" icon={<Trash2 size={16} />} onClick={() => remove(field.name)} />
-            </div>)}
-            <Button icon={<Plus size={16} />} disabled={disabled || fields.length >= 200} onClick={() => add({ sigma: '', field: '' })}>Add Mapping</Button>
-          </>}</Form.List>
-        </Form.Item>
       </Form>
       <Space wrap style={{ marginBottom: 16 }}>
         <Button icon={<Save size={16} />} disabled={disabled || !integrationId || Boolean(uncertain)} loading={busy === 'save'} onClick={() => run('save')}>Save Configuration</Button>
         <Button icon={<Code size={16} />} disabled={disabled || !integrationId} loading={busy === 'compile'} onClick={() => run('compile')}>Compile Lucene</Button>
-        <Popconfirm title="Publish an active ClickStack Alert?" description="It can immediately evaluate data and send Webhook notifications."
-          disabled={disabled || !publication || dirty || Boolean(uncertain)} onConfirm={() => run('publish')}>
-          <Button type="primary" icon={<Upload size={16} />} disabled={disabled || !publication || dirty || Boolean(uncertain)} loading={busy === 'publish'}>Publish to ClickStack</Button>
+        <Popconfirm title="Publish an active ClickStack Alert?" description={<div style={{ maxWidth: 400, overflowWrap: 'anywhere' }}>
+          <div>Source: {discovery?.sources.find(row => row.id === publication?.config.source_id)?.name || publication?.config.source_id}</div>
+          <div>Source ID: {publication?.config.source_id}</div>
+          <div>Confirm the previewed query matches this Source. Notifications may be sent immediately.</div>
+        </div>}
+          disabled={disabled || !publication || dirty || !queryHash || Boolean(uncertain)} onConfirm={() => run('publish')}>
+          <Button type="primary" icon={<Upload size={16} />} disabled={disabled || !publication || dirty || !queryHash || Boolean(uncertain)} loading={busy === 'publish'}>Publish to ClickStack</Button>
         </Popconfirm>
         <Button icon={<RefreshCw size={16} />} disabled={disabled || !publication} loading={busy === 'refresh'} onClick={() => run('refresh')}>Refresh Status</Button>
         <Popconfirm title="Delete the ClickStack Alert, Saved Search and binding?" description="The local Sigma rule will be kept."
