@@ -34,10 +34,10 @@ class ClickStackPublicationDetailView(APIView):
     permission_classes = [IsAuthenticated, DenyReadonlyUser, HasDjangoPermissions]
     required_permissions = {'POST': 'integrations.change_integration', 'DELETE': 'integrations.delete_integration'}
 
-    def _execute(self, request, rule_id, publication_id, action, expected_version=None):
+    def _execute(self, request, rule_id, publication_id, action, expected_version=None, expected_query_hash=None, expected_source_id=None):
         publication = get_object_or_404(ClickStackRulePublication, pk=publication_id, rule__rule_uuid=rule_id)
         try:
-            result = execute_publication(publication, action, request, expected_version)
+            result = execute_publication(publication, action, request, expected_version, expected_query_hash, expected_source_id)
         except DatabaseError:
             return Response({'detail': 'Publication state could not be saved. The remote operation may have succeeded; refresh before retrying.'}, status=503)
         return Response(ClickStackPublicationSerializer(result).data if result else {'deleted': True})
@@ -46,7 +46,7 @@ class ClickStackPublicationDetailView(APIView):
         serializer = ClickStackPublicationActionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        return self._execute(request, rule_id, publication_id, data['action'], data.get('expected_version'))
+        return self._execute(request, rule_id, publication_id, data['action'], data.get('expected_version'), data.get('expected_query_hash'), data.get('expected_source_id'))
 
     def delete(self, request, rule_id, publication_id):
         return self._execute(request, rule_id, publication_id, 'delete')

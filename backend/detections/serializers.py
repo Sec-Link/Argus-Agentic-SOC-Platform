@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from .models import LocalDetectionDeployment, LocalDetectionFieldMapping
+from .clickstack_compiler import ClickStackFieldMappingSerializer, FIELD
 
 
 class DetectionRuleSaveSerializer(serializers.Serializer):
@@ -32,6 +33,7 @@ class DetectionMappingSerializer(serializers.ModelSerializer):
     sigma = serializers.CharField(source="sigma_field")
     splunk = serializers.CharField(source="splunk_field")
     elastic = serializers.CharField(source="elastic_field")
+    clickstack = serializers.CharField(source="clickstack_field")
     elastic_index_patterns = serializers.ListField(child=serializers.CharField(), read_only=True)
 
     class Meta:
@@ -45,6 +47,7 @@ class DetectionMappingSerializer(serializers.ModelSerializer):
             "sigma",
             "splunk",
             "elastic",
+            "clickstack",
             "elastic_is_multivalue",
             "elastic_index_patterns",
         )
@@ -56,6 +59,7 @@ class DetectionMappingSaveSerializer(serializers.Serializer):
     sigma = serializers.CharField(required=True, allow_blank=False)
     splunk = serializers.CharField(required=False, allow_blank=True, default="")
     elastic = serializers.CharField(required=False, allow_blank=True, default="")
+    clickstack = serializers.RegexField(FIELD, max_length=255, required=False, allow_blank=True)
     elastic_is_multivalue = serializers.BooleanField(required=False, default=False)
     elastic_index_patterns = serializers.ListField(
         child=serializers.CharField(allow_blank=False),
@@ -65,6 +69,11 @@ class DetectionMappingSaveSerializer(serializers.Serializer):
     category = serializers.CharField(required=False, allow_blank=True, default="")
     data_source = serializers.CharField(required=False, allow_blank=True, default="")
     event_category = serializers.CharField(required=False, allow_blank=True, default="")
+
+    def validate(self, data):
+        if data.get('clickstack'):
+            ClickStackFieldMappingSerializer().run_validation({data['sigma']: data['clickstack']})
+        return data
 
 
 class DetectionMappingDeleteSerializer(serializers.Serializer):

@@ -9,6 +9,7 @@ type LocalMapRow = {
   sigma: string;
   splunk: string;
   elastic: string;
+  clickstack: string;
   elastic_is_multivalue?: boolean;
   elastic_index_patterns?: string[];
   mapping_profile?: string;
@@ -22,6 +23,7 @@ type MappingDraft = {
   sigma: string;
   splunk: string;
   elastic: string;
+  clickstack: string;
   elastic_is_multivalue: boolean;
   elastic_index_patterns: string;
   category: string;
@@ -63,6 +65,7 @@ export default function DetectionMappings(props: Props) {
         row.sigma,
         row.splunk,
         row.elastic,
+        row.clickstack,
         row.elastic_is_multivalue ? "multivalue" : "single value",
         row.category,
         row.data_source,
@@ -79,6 +82,7 @@ export default function DetectionMappings(props: Props) {
     { title: "Sigma", dataIndex: "sigma", key: "sigma" },
     { title: "Splunk", dataIndex: "splunk", key: "splunk" },
     { title: "Elastic ECS", dataIndex: "elastic", key: "elastic" },
+    { title: "ClickStack", dataIndex: "clickstack", key: "clickstack" },
     {
       title: "Multivalue",
       dataIndex: "elastic_is_multivalue",
@@ -167,6 +171,7 @@ export default function DetectionMappings(props: Props) {
         rowKey="id"
         dataSource={filteredRows}
         columns={columns}
+        scroll={{ x: 1500 }}
         pagination={{
           pageSize,
           showSizeChanger: true,
@@ -196,6 +201,7 @@ export default function DetectionMappings(props: Props) {
             rows={3}
           />
           <Input placeholder="Splunk Field" value={props.draft.splunk} onChange={(e) => setField("splunk", e.target.value)} />
+          <Input placeholder="ClickStack Field" value={props.draft.clickstack} onChange={(e) => setField("clickstack", e.target.value)} />
           <Input placeholder="Category" value={props.draft.category} onChange={(e) => setField("category", e.target.value)} />
           <Input placeholder="Data Source" value={props.draft.data_source} onChange={(e) => setField("data_source", e.target.value)} />
           <Input placeholder="Event Category" value={props.draft.event_category} onChange={(e) => setField("event_category", e.target.value)} />
