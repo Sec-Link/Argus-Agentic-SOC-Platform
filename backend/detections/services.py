@@ -589,6 +589,19 @@ def import_mapping_files(*, files, actor: str) -> dict:
             "elastic_index_patterns": parse_index_patterns(row.get("elastic_index_patterns") or row.get("index_patterns") or row.get("indices")),
             "updated_by": actor,
         }
+        if "clickstack" in row or "clickstack_field" in row:
+            from .clickstack_compiler import ClickStackFieldMappingSerializer
+
+            clickstack_field = str(row.get("clickstack") or row.get("clickstack_field") or "").strip()
+            if clickstack_field:
+                from rest_framework.exceptions import ValidationError
+
+                try:
+                    ClickStackFieldMappingSerializer().run_validation({sigma_field: clickstack_field})
+                except ValidationError:
+                    skipped += 1
+                    return "skipped"
+            defaults["clickstack_field"] = clickstack_field
         obj, is_created = LocalDetectionFieldMapping.objects.update_or_create(
             mapping_profile=profile,
             sigma_field=sigma_field,
@@ -710,6 +723,7 @@ def export_mapping_bundle(*, mapping_ids: list[str] | None = None) -> dict:
             "sigma": row.sigma_field,
             "splunk": row.splunk_field,
             "elastic": row.elastic_field,
+            "clickstack": row.clickstack_field,
             "elastic_is_multivalue": bool(row.elastic_is_multivalue),
             "elastic_index_patterns": row.elastic_index_patterns if isinstance(row.elastic_index_patterns, list) else [],
         }
@@ -726,7 +740,7 @@ def export_mapping_csv(*, mapping_ids: list[str] | None = None) -> str:
     output = io.StringIO()
     writer = csv.DictWriter(
         output,
-        fieldnames=["mapping_profile", "category", "data_source", "event_category", "sigma", "splunk", "elastic", "elastic_is_multivalue", "elastic_index_patterns"],
+        fieldnames=["mapping_profile", "category", "data_source", "event_category", "sigma", "splunk", "elastic", "clickstack", "elastic_is_multivalue", "elastic_index_patterns"],
     )
     writer.writeheader()
     for row in rows:
@@ -739,6 +753,7 @@ def export_mapping_csv(*, mapping_ids: list[str] | None = None) -> str:
                 "sigma": row.sigma_field,
                 "splunk": row.splunk_field,
                 "elastic": row.elastic_field,
+                "clickstack": row.clickstack_field,
                 "elastic_is_multivalue": "true" if row.elastic_is_multivalue else "false",
                 "elastic_index_patterns": ", ".join(row.elastic_index_patterns if isinstance(row.elastic_index_patterns, list) else []),
             }

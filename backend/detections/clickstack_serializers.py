@@ -13,7 +13,7 @@ class ClickStackRuleConfigSerializer(serializers.Serializer):
     interval = serializers.ChoiceField(choices=['1m', '5m', '15m', '30m', '1h', '6h', '12h', '1d'], default='5m')
     threshold_type = serializers.ChoiceField(choices=['above', 'above_exclusive', 'below', 'below_or_equal', 'equal', 'not_equal'], default='above')
     threshold = serializers.IntegerField(min_value=0, max_value=1000000, default=1)
-    field_mapping = ClickStackFieldMappingSerializer(default=dict)
+    field_mapping = ClickStackFieldMappingSerializer(required=False)
 
 
 class ClickStackPublicationSaveSerializer(serializers.Serializer):
@@ -24,6 +24,8 @@ class ClickStackPublicationSaveSerializer(serializers.Serializer):
 class ClickStackPublicationActionSerializer(serializers.Serializer):
     action = serializers.ChoiceField(choices=['publish', 'refresh'])
     expected_version = serializers.IntegerField(min_value=1, required=False)
+    expected_query_hash = serializers.RegexField(r'^[a-f0-9]{64}$', required=False)
+    expected_source_id = serializers.RegexField(RESOURCE_ID, required=False)
     confirm_active = serializers.BooleanField(default=False)
 
     def validate(self, data):
@@ -32,6 +34,10 @@ class ClickStackPublicationActionSerializer(serializers.Serializer):
                 raise serializers.ValidationError({'expected_version': 'The current local rule version is required.'})
             if not data['confirm_active']:
                 raise serializers.ValidationError({'confirm_active': 'Confirm that publishing can immediately evaluate and send notifications.'})
+            if 'expected_query_hash' not in data:
+                raise serializers.ValidationError({'expected_query_hash': 'Preview the query before publishing.'})
+            if 'expected_source_id' not in data:
+                raise serializers.ValidationError({'expected_source_id': 'Confirm the selected Source before publishing.'})
         return data
 
 
