@@ -63,7 +63,7 @@ type RuleRow = DetectionRuleItem & {
   kibana_rule_id?: string;
 };
 
-type LocalMapRow = { id: string | number; sigma: string; splunk: string; elastic: string; elastic_is_multivalue?: boolean; elastic_index_patterns?: string[]; mapping_profile?: string };
+type LocalMapRow = { id: string | number; sigma: string; splunk: string; elastic: string; clickstack: string; elastic_is_multivalue?: boolean; elastic_index_patterns?: string[]; mapping_profile?: string };
 type ConnectorRow = { id: string; name: string; connector_type_id?: string };
 type KibanaMetadata = { published?: boolean; remote_id?: string; rule_id?: string; enabled?: boolean; name?: string; updated_at?: string };
 type MappingDraft = {
@@ -71,6 +71,7 @@ type MappingDraft = {
   sigma: string;
   splunk: string;
   elastic: string;
+  clickstack: string;
   elastic_is_multivalue: boolean;
   elastic_index_patterns: string;
   category: string;
@@ -307,6 +308,7 @@ export default function Detections({ initialRuleId }: { initialRuleId?: string }
     sigma: "",
     splunk: "",
     elastic: "",
+    clickstack: "",
     elastic_is_multivalue: false,
     elastic_index_patterns: "",
     category: "",
@@ -391,6 +393,7 @@ export default function Detections({ initialRuleId }: { initialRuleId?: string }
           sigma: String(row.sigma || ""),
           splunk: String(row.splunk || ""),
           elastic: String(row.elastic || ""),
+          clickstack: String(row.clickstack || ""),
           elastic_is_multivalue: Boolean(row.elastic_is_multivalue),
           elastic_index_patterns: Array.isArray(row.elastic_index_patterns) ? row.elastic_index_patterns.map((item: any) => String(item || "").trim()).filter(Boolean) : [],
           mapping_profile: String(row.mapping_profile || ""),
@@ -1241,6 +1244,7 @@ export default function Detections({ initialRuleId }: { initialRuleId?: string }
         sigma: "",
         splunk: "",
         elastic: "",
+        clickstack: "",
         elastic_is_multivalue: false,
         elastic_index_patterns: "",
         category: "",
@@ -1256,9 +1260,9 @@ export default function Detections({ initialRuleId }: { initialRuleId?: string }
 
   const handleDownloadMappingTemplate = () => {
     const lines = [
-      "mapping_profile,category,data_source,event_category,sigma,splunk,elastic,elastic_is_multivalue,elastic_index_patterns",
-      'aws_cloudtrail,,,,"eventName","","event.action","false","logs-aws.cloudtrail-*"',
-      'aws_cloudtrail,,,,"sourceIPAddress","","source.ip","false","logs-aws.cloudtrail-*"',
+      "mapping_profile,category,data_source,event_category,sigma,splunk,elastic,clickstack,elastic_is_multivalue,elastic_index_patterns",
+      'aws_cloudtrail,,,,"eventName","","event.action","LogAttributes.eventName","false","logs-aws.cloudtrail-*"',
+      'aws_cloudtrail,,,,"sourceIPAddress","","source.ip","LogAttributes.sourceIPAddress","false","logs-aws.cloudtrail-*"',
     ];
     downloadText("detection-mappings-template.csv", lines.join("\n"), "text/csv;charset=utf-8");
     message.success("CSV template downloaded");
@@ -1415,6 +1419,7 @@ export default function Detections({ initialRuleId }: { initialRuleId?: string }
                     sigma: "",
                     splunk: "",
                     elastic: "",
+                    clickstack: "",
                     elastic_is_multivalue: false,
                     elastic_index_patterns: "",
                     category: "",
@@ -1430,6 +1435,7 @@ export default function Detections({ initialRuleId }: { initialRuleId?: string }
                     sigma: String(row.sigma || ""),
                     splunk: String(row.splunk || ""),
                     elastic: String(row.elastic || ""),
+                    clickstack: String(row.clickstack || ""),
                     elastic_is_multivalue: Boolean(row.elastic_is_multivalue),
                     elastic_index_patterns: Array.isArray(row.elastic_index_patterns) ? row.elastic_index_patterns.join("\n") : "",
                     category: String(row.category || ""),

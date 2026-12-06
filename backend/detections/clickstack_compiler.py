@@ -1,5 +1,6 @@
 """Compile a deliberately limited Sigma subset for HyperDX's Lucene dialect."""
 
+import hashlib
 import logging
 import re
 
@@ -7,7 +8,8 @@ import yaml
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
-from .sigma import _normalize_yaml_for_pysigma
+from .models import LocalDetectionFieldMapping
+from .sigma import _mapping_candidates, _normalize_yaml_for_pysigma
 
 logger = logging.getLogger(__name__)
 FIELD = r'^[A-Za-z_][A-Za-z0-9_.]*$'
@@ -32,7 +34,16 @@ def compile_clickstack(yaml_text, *, field_mapping=None):
     if (len(documents) != 1 or not isinstance(documents[0], dict) or 'correlation' in documents[0]
             or not isinstance(documents[0].get('detection'), dict)):
         raise ValidationError('ClickStack publishing supports one Sigma event rule, not correlation or multi-document rules.')
+    # Older bindings retain per-rule mappings until explicitly replaced centrally.
     mapping = ClickStackFieldMappingSerializer().run_validation(field_mapping or {})
+    profiles = [*_mapping_candidates(documents[0]), 'common']
+    rows = LocalDetectionFieldMapping.objects.filter(mapping_profile__in=profiles).exclude(clickstack_field='').order_by('id')
+    by_profile = {profile: {} for profile in profiles}
+    for row in rows:
+        by_profile[row.mapping_profile][row.sigma_field] = row.clickstack_field
+    for profile in reversed(profiles):
+        mapping.update(by_profile[profile])
+    mapping = ClickStackFieldMappingSerializer().run_validation(mapping)
     selections = documents[0]['detection']
     condition = selections.get('condition')
     if condition is None or (isinstance(condition, str) and not condition.strip()):
@@ -89,4 +100,5 @@ def compile_clickstack(yaml_text, *, field_mapping=None):
     query = queries[0].strip()
     if query.strip('()" ') == '*' or len(query) > 8192:
         raise ValidationError('An unrestricted or oversized Lucene query cannot be published.')
-    return {'language': 'lucene', 'lucene': query}
+    return {'language': 'lucene', 'lucene': query, 'profiles': profiles,
+            'query_hash': hashlib.sha256(query.encode('utf-8')).hexdigest()}

@@ -36,7 +36,7 @@ def _marker(publication):
 
 def _snapshot(publication):
     source = str(publication.rule.payload.get('yaml') or '')
-    query = compile_clickstack(source, field_mapping=publication.config['field_mapping'])['lucene']
+    query = compile_clickstack(source, field_mapping=publication.config.get('field_mapping', {}))['lucene']
     name = _marker(publication) + publication.rule.name[:200]
     config = publication.config
     return {
@@ -62,6 +62,8 @@ def save_publication(rule, integration, config, actor):
         _idle(publication)
         if publication.pending_payload or publication.status in {'pending', 'pending_sync'}:
             raise ClickStackConflict('Refresh the uncertain remote state before editing this configuration.')
+        if 'field_mapping' not in config and 'field_mapping' in publication.config:
+            config = {**config, 'field_mapping': publication.config['field_mapping']}
         publication.config = config
         publication.updated_by = actor
         publication.save()
@@ -144,7 +146,7 @@ def _write(publication, client, collection, field, payload, exists):
     return _owned(publication, collection, row)
 
 
-def execute_publication(publication, action, request, expected_version=None):
+def execute_publication(publication, action, request, expected_version=None, expected_query_hash=None, expected_source_id=None):
     actor = user_name_from_request(request)
     with transaction.atomic():
         # Integration -> rule -> publication is also the binding-save lock order.
@@ -154,11 +156,15 @@ def execute_publication(publication, action, request, expected_version=None):
         _idle(publication)
         if action == 'publish' and (publication.rule.is_deleted or publication.rule.version != expected_version):
             raise ClickStackConflict('The local rule changed or was deleted. Reload before publishing.')
+        if action == 'publish' and publication.config.get('source_id') != expected_source_id:
+            raise ClickStackConflict('The selected Source changed. Refresh and preview before publishing.')
         if action == 'publish' and (publication.pending_payload or publication.status in {'pending', 'pending_sync'}):
             raise ClickStackConflict('Refresh the uncertain remote state before publishing again.')
         local_only = action == 'delete' and publication.status == 'draft' and not publication.pending_payload and not publication.saved_search_id and not publication.alert_id
         connection = None if local_only else validate_clickstack_config({}, publication.integration.config)
         snapshot = _snapshot(publication) if action == 'publish' else dict(publication.pending_payload)
+        if action == 'publish' and hashlib.sha256(snapshot['query'].encode('utf-8')).hexdigest() != expected_query_hash:
+            raise ClickStackConflict('The compiled query changed. Preview it again before publishing.')
         if publication.operation_id:
             LocalDetectionDeployment.objects.filter(target=f'clickstack:{publication.integration_id}', status='pending',
                 payload__publication_id=str(publication.pk)).update(status='pending_sync', message='Operation lease expired; remote state is being reconciled.')

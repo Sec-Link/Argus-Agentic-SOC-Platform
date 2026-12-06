@@ -157,6 +157,8 @@ class DetectionMappingListView(APIView):
             "event_category": str(data.get("event_category") or ""),
             "updated_by": user_name_from_request(request),
         }
+        if "clickstack" in data:
+            defaults["clickstack_field"] = data["clickstack"]
         mapping_id = data.get("id")
         if mapping_id:
             row = LocalDetectionFieldMapping.objects.filter(id=mapping_id).first()

@@ -101,7 +101,7 @@ class MitreAttackTechniqueTactic(models.Model):
 
 
 class LocalDetectionFieldMapping(models.Model):
-    """Persisted field mapping rows (Sigma -> Splunk/Elastic)."""
+    """Persisted field mapping rows (Sigma -> Splunk/Elastic/ClickStack)."""
 
     category = models.CharField(max_length=64, blank=True, default="")
     data_source = models.CharField(max_length=128, blank=True, default="")
@@ -110,6 +110,7 @@ class LocalDetectionFieldMapping(models.Model):
     sigma_field = models.CharField(max_length=255)
     splunk_field = models.CharField(max_length=255, blank=True, default="")
     elastic_field = models.CharField(max_length=255, blank=True, default="")
+    clickstack_field = models.CharField(max_length=255, blank=True, default="")
     elastic_is_multivalue = models.BooleanField(default=False)
     elastic_index_patterns = models.JSONField(default=list, blank=True)
     created_by = models.CharField(max_length=150, blank=True, default="")
