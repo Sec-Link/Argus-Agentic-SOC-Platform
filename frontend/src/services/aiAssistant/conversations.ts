@@ -14,6 +14,7 @@ export interface ConversationSummary {
   readonly: boolean;
   can_continue: boolean;
   can_manage: boolean;
+  partial_history?: boolean;
 }
 
 export interface ConversationTurn {

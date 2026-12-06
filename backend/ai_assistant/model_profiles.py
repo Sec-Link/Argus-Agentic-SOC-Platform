@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
-from rest_framework import serializers, viewsets
+from rest_framework import serializers
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.exceptions import APIException, PermissionDenied
 from rest_framework.pagination import PageNumberPagination
@@ -15,10 +15,10 @@ from rest_framework.response import Response
 
 from accounts.audit import AuditService, request_ip, request_user_agent
 from accounts.models import AuditLog
-from accounts.permissions import DenyReadonlyUser, RbacModelPermissions
 from accounts.services import is_user_readonly
 from .model_secret_crypto import decrypt_model_api_key, encrypt_model_api_key
 from .models import ModelProfile
+from .tool_access import AIConfigViewSet, UseGroupSerializer, allowed_tools
 from .usage_recording import model_usage_context, profile_usage_context
 
 
@@ -48,7 +48,7 @@ def validate_model_base_url(value):
     return value.rstrip("/")
 
 
-class ModelProfileSerializer(serializers.ModelSerializer):
+class ModelProfileSerializer(UseGroupSerializer):
     api_key = serializers.CharField(write_only=True, required=False, allow_blank=True, max_length=4096, trim_whitespace=False)
     clear_api_key = serializers.BooleanField(write_only=True, required=False, default=False)
     has_api_key = serializers.SerializerMethodField()
@@ -58,7 +58,7 @@ class ModelProfileSerializer(serializers.ModelSerializer):
         model = ModelProfile
         fields = (
             "id", "name", "model", "base_url", "timeout_seconds", "enabled", "api_key", "clear_api_key",
-            "has_api_key", "created_at", "updated_at", "send_temperature", "temperature", "streaming_enabled",
+            "has_api_key", "created_at", "updated_at", "send_temperature", "temperature", "streaming_enabled", "use_group_ids", "use_roles",
             "input_price_per_million", "output_price_per_million", "cached_input_price_per_million", "currency",
         )
         read_only_fields = ("id", "created_at", "updated_at")
@@ -67,7 +67,7 @@ class ModelProfileSerializer(serializers.ModelSerializer):
         return bool(instance.encrypted_api_key)
 
     def to_internal_value(self, data):
-        writable = set(self.fields) - set(self.Meta.read_only_fields) - {"has_api_key"}
+        writable = set(self.fields) - set(self.Meta.read_only_fields) - {"has_api_key", "use_roles"}
         if not isinstance(data, dict) or set(data) - writable:
             raise serializers.ValidationError({"detail": "Only writable model configuration fields are accepted."})
         if "timeout_seconds" in data and type(data["timeout_seconds"]) is not int:
@@ -89,6 +89,7 @@ class ModelProfileSerializer(serializers.ModelSerializer):
         return value
 
     def validate(self, attrs):
+        attrs = super().validate(attrs)
         current = self.instance or ModelProfile()
         secret, clear = attrs.get("api_key", ""), attrs.get("clear_api_key", False)
         if secret and (secret != secret.strip() or re.search(r"[^\x21-\x7e]", secret)):
@@ -126,10 +127,9 @@ class ModelProfilePagination(PageNumberPagination):
     max_page_size = 50
 
 
-class ModelProfileViewSet(viewsets.ModelViewSet):
-    queryset = ModelProfile.objects.order_by("name")
+class ModelProfileViewSet(AIConfigViewSet):
+    queryset = ModelProfile.objects.prefetch_related("use_groups").order_by("name")
     serializer_class = ModelProfileSerializer
-    permission_classes = (IsAuthenticated, DenyReadonlyUser, RbacModelPermissions)
     pagination_class = ModelProfilePagination
     rbac_action_perms = {"test_connection": "view"}
 
@@ -137,10 +137,6 @@ class ModelProfileViewSet(viewsets.ModelViewSet):
         response = super().finalize_response(request, response, *args, **kwargs)
         response["Cache-Control"] = "private, no-store"
         return response
-
-    def get_queryset(self):
-        queryset = super().get_queryset()
-        return queryset.select_for_update() if self.action in {"update", "partial_update", "destroy"} else queryset
 
     def _audit(self, instance, action, *, status=AuditLog.Status.SUCCESS):
         AuditService.log_event(
@@ -150,7 +146,8 @@ class ModelProfileViewSet(viewsets.ModelViewSet):
             ip_address=request_ip(self.request), user_agent=request_user_agent(self.request),
             path=self.request.path, method=self.request.method,
             metadata={"resource": "model_profile", "id": str(instance.pk), "actor_id": self.request.user.pk,
-                      "action": action, "enabled": instance.enabled},
+                      "action": action, "enabled": instance.enabled,
+                      "use_group_ids": list(instance.use_groups.values_list("pk", flat=True))},
         )
 
     @transaction.atomic
@@ -160,16 +157,8 @@ class ModelProfileViewSet(viewsets.ModelViewSet):
             raise serializers.ValidationError({"detail": f"At most {MAX_MODEL_PROFILES} models may be configured."})
         self._audit(serializer.save(), "create")
 
-    @transaction.atomic
-    def update(self, request, *args, **kwargs):
-        return super().update(request, *args, **kwargs)
-
     def perform_update(self, serializer):
         self._audit(serializer.save(), "update")
-
-    @transaction.atomic
-    def destroy(self, request, *args, **kwargs):
-        return super().destroy(request, *args, **kwargs)
 
     def perform_destroy(self, instance):
         self._audit(instance, "delete")
@@ -205,7 +194,7 @@ class ModelProfileViewSet(viewsets.ModelViewSet):
 def model_catalog(request):
     if not request.user.is_active or is_user_readonly(request.user):
         raise PermissionDenied("Readonly or inactive users cannot use the AI assistant.")
-    response = Response(list(ModelProfile.objects.filter(enabled=True).exclude(encrypted_api_key="").order_by("name").values(
+    response = Response(list(allowed_tools(ModelProfile.objects.all(), request.user).exclude(encrypted_api_key="").order_by("name").values(
         "id", "name", "model",
     )[:MAX_MODEL_PROFILES]))
     response["Cache-Control"] = "private, no-store"
@@ -219,8 +208,12 @@ def resolve_model_profile(user, profile_id, *, allow_disabled=False):
         raise PermissionDenied("This user cannot use the AI assistant.")
     if allow_disabled and not actor.has_perm("ai_assistant.view_modelprofile"):
         raise PermissionDenied("Model configuration access is required to test a saved model.")
-    filters = {} if allow_disabled else {"enabled": True}
-    profile = ModelProfile.objects.filter(pk=profile_id, **filters).first()
+    def permitted_profiles(operator):
+        profiles = ModelProfile.objects.filter(pk=profile_id)
+        # The connectivity probe accepts no user prompt and also tests disabled configurations.
+        return profiles if allow_disabled else allowed_tools(profiles, operator)
+
+    profile = permitted_profiles(actor).first()
     if profile is None or not profile.encrypted_api_key:
         raise ModelProfileUnavailable()
     try:
@@ -229,7 +222,7 @@ def resolve_model_profile(user, profile_id, *, allow_disabled=False):
         raise ModelProfileUnavailable() from None
     if not api_key:
         raise ModelProfileUnavailable()
-    profile_pk, version, actor_pk = profile.pk, profile.updated_at, actor.pk
+    version, actor_pk = profile.updated_at, actor.pk
 
     def guard():
         from .model_client import ModelCallError
@@ -239,7 +232,7 @@ def resolve_model_profile(user, profile_id, *, allow_disabled=False):
             raise PermissionDenied("This user can no longer use the AI assistant.")
         if allow_disabled and not current_actor.has_perm("ai_assistant.view_modelprofile"):
             raise PermissionDenied("Model configuration access is required to test a saved model.")
-        if not ModelProfile.objects.filter(pk=profile_pk, updated_at=version, **filters).exists():
+        if not permitted_profiles(current_actor).filter(updated_at=version).exists():
             raise ModelCallError(MODEL_PROFILE_UNAVAILABLE, code="model_profile_unavailable")
 
     return (

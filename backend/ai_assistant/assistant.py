@@ -21,7 +21,8 @@ from ai_assistant.mcp_gateway import (
 from ai_assistant.mcp_tools import load_mcp_tools
 from ai_assistant.monitoring import start_mcp_execution, finish_mcp_execution
 from ai_assistant.skills import apply_local_skills
-from ai_assistant.skill_config import normalize_skill_names
+from ai_assistant.conversation_history import current_actor
+from ai_assistant.skill_config import get_enabled_skill_configs, normalize_skill_names
 from ai_assistant.skill_tools import SkillsMiddleware
 from tickets.models import EventTicket, TicketWorkLog
 
@@ -576,7 +577,8 @@ def _ticket_enrichment(name, overrides, **arguments):
     from ai_assistant.mcp_protocol_views import _call_tool
 
     actor = _actor(mcp["actor_id"])
-    _check_internal(actor, "ticket_context", arguments)
+    if not actor.has_perm("tickets.view_eventticket"):
+        raise PermissionError("Your account does not have permission to read ticket data.")
     execution_id = start_mcp_execution(name, arguments, source="ticket_analysis", audit_context={
         **(overrides or {}).get("_usage_context", {}), "actor_id": actor.pk, "tool_source": "internal",
     })
@@ -585,9 +587,7 @@ def _ticket_enrichment(name, overrides, **arguments):
         result = _call_tool(name, arguments)
     except PermissionError:
         finish_mcp_execution(execution_id, False, "Resource permission denied; enrichment was not executed.")
-        if name == "cmdb_asset_lookup":
-            return []
-        raise
+        return [] if list_result else {}
     except Exception:
         finish_mcp_execution(execution_id, False, "Local ticket enrichment failed.")
         raise
@@ -604,6 +604,7 @@ def generate_ai_assistant_output(
     overrides: Dict[str, Any] | None = None,
     *,
     model_call_guard=None,
+    user=None,
 ) -> Dict[str, Any]:
     if model_call_guard:
         model_call_guard()
@@ -667,14 +668,16 @@ def generate_ai_assistant_output(
         if not similar_cases and "actor_id" not in ((overrides or {}).get("mcp") or {}):
             similar_cases = _build_similar_cases(ticket, alert_json, trigger_rule, related_logs)
 
-    work_logs = (
-        TicketWorkLog.objects.filter(ticket=ticket)
-        .order_by("created_at")
-        .values_list("created_at", "log_entry")
-    )
-    timeline = [{"time": str(t), "event": e} for t, e in work_logs[:10]]
-    if isinstance(mcp_context, dict):
-        mcp_timeline = mcp_context.get("timeline")
+    timeline_context = mcp_context
+    timeline = []
+    if "actor_id" in ((overrides or {}).get("mcp") or {}):
+        if user_prompt:
+            timeline_context = _ticket_enrichment("ticket_context", overrides, ticket_number=ticket.ticket_number)
+    else:
+        work_logs = TicketWorkLog.objects.filter(ticket=ticket).order_by("created_at").values_list("created_at", "log_entry")
+        timeline = [{"time": str(t), "event": e} for t, e in work_logs[:10]]
+    if isinstance(timeline_context, dict):
+        mcp_timeline = timeline_context.get("timeline")
         if isinstance(mcp_timeline, list) and mcp_timeline:
             normalized: List[Dict[str, Any]] = []
             for item in mcp_timeline[:20]:
@@ -704,7 +707,7 @@ def generate_ai_assistant_output(
             "and do not claim results from unavailable tools."
         )
     enabled_skills = (overrides or {}).get("skills") if isinstance((overrides or {}).get("skills"), list) else []
-    skill_middleware = SkillsMiddleware(allowed_skills=normalize_skill_names(enabled_skills)) if enabled_skills else None
+    skill_middleware = SkillsMiddleware(allowed_skills=normalize_skill_names(enabled_skills), user=user) if enabled_skills else None
     skill_options = {"skill_middleware": skill_middleware} if skill_middleware else {}
     if model_call_guard:
         skill_options["model_call_guard"] = model_call_guard
@@ -722,7 +725,7 @@ def generate_ai_assistant_output(
         assistant=parsed,
         ticket=ticket,
         timeline=timeline,
-        skills=(overrides or {}).get("skills"),
+        skills=get_enabled_skill_configs(current_actor(user, write=True), enabled_skills) if user and enabled_skills else [],
     )
     normalized_assistant, field_sources = _normalize_ai_assistant(parsed, ticket=ticket, raw_text=text)
 

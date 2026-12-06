@@ -1,5 +1,20 @@
-from django.contrib.auth.models import Group, Permission, User
+from django.contrib.auth.models import Permission
 from rest_framework import serializers
+from rest_framework.exceptions import APIException
+
+
+class AccessUpdateConflict(APIException):
+    status_code = 409
+    default_detail = 'Access assignments changed. Reload and review the current assignments before saving.'
+
+
+def expected_ids_field():
+    return serializers.ListField(child=serializers.IntegerField(min_value=1), required=False, write_only=True)
+
+
+def check_expected_ids(relation, expected):
+    if expected is not None and set(relation.values_list('pk', flat=True)) != set(expected):
+        raise AccessUpdateConflict()
 
 
 class PermissionSerializer(serializers.ModelSerializer):
@@ -12,6 +27,7 @@ class PermissionSerializer(serializers.ModelSerializer):
 
 
 class GroupPermissionUpdateSerializer(serializers.Serializer):
+    expected_permission_ids = expected_ids_field()
     permission_ids = serializers.ListField(
         child=serializers.IntegerField(min_value=1),
         allow_empty=True,
@@ -21,6 +37,7 @@ class GroupPermissionUpdateSerializer(serializers.Serializer):
 
 
 class UserPermissionUpdateSerializer(serializers.Serializer):
+    expected_permission_ids = expected_ids_field()
     permission_ids = serializers.ListField(
         child=serializers.IntegerField(min_value=1),
         allow_empty=True,
@@ -30,6 +47,7 @@ class UserPermissionUpdateSerializer(serializers.Serializer):
 
 
 class UserGroupUpdateSerializer(serializers.Serializer):
+    expected_group_ids = expected_ids_field()
     group_ids = serializers.ListField(
         child=serializers.IntegerField(min_value=1),
         allow_empty=True,

@@ -13,6 +13,7 @@ from rest_framework.exceptions import APIException, PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from accounts.services import is_user_readonly
 from alerts.models import Alert as AlertModel
 from detections.models import LocalDetectionRule
 from detections.sigma import ATTACK_TACTIC_MAP
@@ -29,12 +30,13 @@ from .serializers import (
 
 from ai_assistant.assistant import AIAssistantError, generate_ai_assistant_output
 from ai_assistant.chat_errors import safe_chat_error
-from ai_assistant.conversation_history import current_actor, event_permissions, require_history_permissions
+from ai_assistant.conversation_history import current_actor, require_history_permissions
 from ai_assistant.model_selection import selected_model_config
 from ai_assistant.external_tool_policy import saved_mcp_config
 from ai_assistant.usage_recording import model_usage_context
 from ai_assistant.models import TicketAIChatMessage
 from ai_assistant.skill_config import get_enabled_skill_configs
+from ai_assistant.ticket_chat_history import public_ticket_trace, visible_ticket_history
 from ai_assistant.serializers import AIAssistantRequestSerializer
 from ai_assistant.ticket_investigation_views import create_ticket_investigation_session
 
@@ -90,6 +92,18 @@ class EventTicketViewSet(viewsets.ModelViewSet):
 
     permission_classes = [IsAuthenticated]
     lookup_field = "ticket_number"
+
+    @staticmethod
+    def _can_add_worklog(user):
+        return user.has_perm("tickets.add_ticketworklog") and not is_user_readonly(user)
+
+    def check_permissions(self, request):
+        super().check_permissions(request)
+        if self.action in {"timeline", "worklogs", "add_worklog"}:
+            if not request.user.has_perm("tickets.view_eventticket"):
+                raise PermissionDenied("Viewing ticket work logs requires ticket view permission.")
+            if self.action == "add_worklog" and not self._can_add_worklog(request.user):
+                raise PermissionDenied("You do not have permission to add ticket work logs.")
 
     @staticmethod
     def _parse_dt(value, end_of_day=False):
@@ -524,6 +538,7 @@ class EventTicketViewSet(viewsets.ModelViewSet):
                     },
                 ],
                 "work_logs": serializer.data,
+                "can_add_worklog": self._can_add_worklog(request.user),
             }
         )
 
@@ -626,7 +641,7 @@ class EventTicketViewSet(viewsets.ModelViewSet):
             overrides = {
                 **model_overrides,
                 "mcp": saved_mcp_config(request.user, enabled=data.get("mcp_enabled") is not False),
-                "skills": data.get("skills") or get_enabled_skill_configs(),
+                "skills": get_enabled_skill_configs(request.user, data.get("skills") or None),
             }
             overrides["_usage_context"] = model_usage_context(
                 request.user, source="ticket_analysis", overrides=overrides, agent_name="assistant",
@@ -638,7 +653,7 @@ class EventTicketViewSet(viewsets.ModelViewSet):
                 related_logs=data.get("related_logs", []),
                 user_prompt=data.get("prompt") or None,
                 overrides=overrides,
-                **({"model_call_guard": model_guard} if model_guard else {}),
+                user=request.user, model_call_guard=model_guard,
             )
             if model_guard:
                 model_guard()
@@ -741,19 +756,9 @@ class EventTicketViewSet(viewsets.ModelViewSet):
                 before_dt = timezone.make_aware(before_dt, timezone.get_current_timezone())
 
         rows = TicketAIChatMessage.objects.filter(ticket=ticket).select_related("created_by")
+        partial_history = False
         if not reviewing:
-            rows = rows.filter(created_by=actor)
-            # A later answer may repeat earlier tool output, including evidence
-            # outside this page. Check this owner's whole ticket history first.
-            if not all(actor.has_perm(permission) for permission in ("cmdb.view_asset", "ai_assistant.view_knowledgebaseitem")):
-                for trace in rows.order_by().values_list("trace", flat=True).iterator(chunk_size=200):
-                    if not isinstance(trace, list):
-                        continue
-                    required = set()
-                    for event in trace:
-                        if isinstance(event, dict) and isinstance(event.get("tool"), str):
-                            required.update(event_permissions({"tool": event["tool"]}))
-                    require_history_permissions(actor, required)
+            rows, _, partial_history = visible_ticket_history(actor, rows.filter(created_by=actor))
         elif owner_id is not None:
             rows = rows.filter(created_by_id=owner_id)
         if before_dt:
@@ -771,14 +776,13 @@ class EventTicketViewSet(viewsets.ModelViewSet):
                 "id": str(row.id),
                 "role": row.role,
                 "content": self._fix_mojibake(row.content),
-                "trace": self._fix_mojibake_in_obj(row.trace) if isinstance(row.trace, list) else [],
+                "trace": self._fix_mojibake_in_obj(public_ticket_trace(row.trace)),
                 "created_at": row.created_at.isoformat(),
                 "created_by": getattr(row.created_by, "username", None),
                 "owner_id": row.created_by_id,
             }
             for row in rows_display
         ]
-        from accounts.services import is_user_readonly
         if reviewing:
             from accounts.audit import AuditService, request_ip, request_user_agent
             from accounts.models import AuditLog
@@ -790,7 +794,7 @@ class EventTicketViewSet(viewsets.ModelViewSet):
                 metadata={"resource": "ticket_ai_chat", "actor_id": actor.pk, "action": "review", "owner_id": owner_id},
             )
         can_write = not reviewing and not is_user_readonly(actor)
-        response = Response({"messages": payload, "next_before": next_before,
+        response = Response({"messages": payload, "next_before": next_before, "partial_history": partial_history,
                              "can_view_all": actor.has_perm("ai_assistant.review_all_pagechatconversation"),
                              "readonly": not can_write, "can_continue": can_write, "can_clear": can_write})
         response["Cache-Control"] = "private, no-store"
@@ -872,7 +876,7 @@ class EventTicketViewSet(viewsets.ModelViewSet):
             overrides = {
                 **model_overrides,
                 "mcp": saved_mcp_config(request.user, enabled=data.get("mcp_enabled") is not False),
-                "skills": data.get("skills") or get_enabled_skill_configs(),
+                "skills": get_enabled_skill_configs(request.user, data.get("skills") or None),
             }
             overrides["_usage_context"] = model_usage_context(
                 request.user, source="ticket_mention", overrides=overrides, agent_name="assistant",
@@ -884,7 +888,7 @@ class EventTicketViewSet(viewsets.ModelViewSet):
                 related_logs=data.get("related_logs", []),
                 user_prompt=data.get("prompt") or None,
                 overrides=overrides,
-                **({"model_call_guard": model_guard} if model_guard else {}),
+                user=request.user, model_call_guard=model_guard,
             )
             if model_guard:
                 model_guard()

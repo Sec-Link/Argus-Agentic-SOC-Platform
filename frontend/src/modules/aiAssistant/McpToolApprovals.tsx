@@ -32,7 +32,6 @@ export default function McpToolApprovals({ server, readonly = false, canDisableA
   const controller = useRef<AbortController | null>(null);
 
   const loadTools = useCallback(async () => {
-    if (readonly) { setLoading(false); return; }
     controller.current?.abort();
     const request = new AbortController();
     controller.current = request;
@@ -44,7 +43,7 @@ export default function McpToolApprovals({ server, readonly = false, canDisableA
       const result = await fetchAiAssistantMcpTools(server.name, request.signal);
       if (request.signal.aborted) return;
       setTools(result.tools);
-      setApprovals(canDisableApproval ? { ...result.tool_approvals } : {});
+      setApprovals({ ...result.tool_approvals });
       setVersion(result.updated_at);
     } catch (error) {
       if (!request.signal.aborted) {
@@ -54,7 +53,7 @@ export default function McpToolApprovals({ server, readonly = false, canDisableA
     } finally {
       if (!request.signal.aborted) setLoading(false);
     }
-  }, [server.name, readonly, canDisableApproval]);
+  }, [server.name]);
 
   useEffect(() => {
     void loadTools();
@@ -66,7 +65,7 @@ export default function McpToolApprovals({ server, readonly = false, canDisableA
     setSaving(true);
     setSaveError('');
     try {
-      await updateAiAssistantMcpServer(server.name, { tool_approvals: approvals, approval_policy_version: version });
+      await updateAiAssistantMcpServer(server.name, { tool_approvals: canDisableApproval ? approvals : {}, approval_policy_version: version });
       onSaved();
     } catch (error) {
       setSaveError(errorMessage(error, 'Failed to save tool approvals. Reload tools before trying again.'));
@@ -78,9 +77,9 @@ export default function McpToolApprovals({ server, readonly = false, canDisableA
     okButtonProps={{ disabled: readonly || loading || !!loadError || !version }} cancelButtonProps={{ disabled: saving }}
     closable={!saving} maskClosable={!saving} keyboard={!saving} destroyOnClose>
     <Typography.Paragraph type="secondary">
-      {canDisableApproval ? 'Set approval for each tool on this MCP server. Turning approval off allows AI to call it automatically for authorized users. New tools require approval by default. Changing the endpoint or token resets these choices.' : 'Only superusers can turn approval off. Saving changes requires approval for every tool on this server.'}
+      {readonly ? 'Approval requirements for the saved tools on this server.' : canDisableApproval ? 'Set approval for each tool on this MCP server. Turning approval off allows AI to call it automatically for authorized users. New tools require approval by default. Changing the endpoint or token resets these choices.' : 'Only superusers can turn approval off. Saving changes requires approval for every tool on this server.'}
     </Typography.Paragraph>
-    <Space style={{ marginBottom: 16 }}><Button onClick={() => void loadTools()} loading={loading} disabled={readonly || saving}>Reload tools</Button></Space>
+    <Space style={{ marginBottom: 16 }}><Button onClick={() => void loadTools()} loading={loading} disabled={saving}>Reload tools</Button></Space>
     {loadError && <Alert type="error" showIcon message={loadError} style={{ marginBottom: 16 }} />}
     {saveError && <Alert type="error" showIcon message={saveError} style={{ marginBottom: 16 }} />}
     <Table<AssistantMcpTool> rowKey="name" dataSource={tools} loading={loading} size="small" scroll={{ x: 560 }}

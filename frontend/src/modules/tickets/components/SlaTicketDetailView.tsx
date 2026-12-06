@@ -9,7 +9,7 @@ import TicketInvestigationGraph from './TicketInvestigationGraph';
 import TicketPlannerOutline from './TicketPlannerOutline';
 import { TicketSessionMessage, TicketSessionNavigation, TicketSessionSender } from './TicketSessionChat';
 import { TicketInvestigationEvents, TicketInvestigationTools } from './TicketInvestigationTools';
-import { useRegisterAssistantContext } from '../../aiAssistant/AssistantPageContext';
+import { useAssistantPermissionPreview, useRegisterAssistantContext } from '../../aiAssistant/AssistantPageContext';
 import { chatModelRequest, initialModelChoice, MODEL_PREFERENCE_KEY } from '../../aiAssistant/chatModel';
 import { warningsFromTrace } from '../../aiAssistant/chatState';
 import { fetchAlerts } from 'services/alerts';
@@ -228,8 +228,12 @@ function WarRoomView({
     if (!onAddWorkLog) return;
     const text = (draft || '').trim();
     if (!text) return;
-    setDraft('');
-    await onAddWorkLog(text);
+    try {
+      await onAddWorkLog(text);
+      setDraft('');
+    } catch (err: any) {
+      message.error(err?.response?.data?.detail || 'Failed to add work log');
+    }
   };
 
   const onPaste = async (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
@@ -420,6 +424,7 @@ function WarRoomView({
 }
 
 export default function SlaTicketDetailView(props: Props) {
+  const permissionPreview = useAssistantPermissionPreview();
   const { ticket, attachments, workLogs, statusValue, notesValue, onStatusChange, onNotesChange, onSubmitStatus, onRefresh, onRefreshWorkLogs, onBackToList, loading } = props;
   const [showEmpty, setShowEmpty] = useState(false);
   const [activeTab, setActiveTab] = useState<string>('incident');
@@ -443,6 +448,7 @@ export default function SlaTicketDetailView(props: Props) {
   const [aiModelsLoading, setAiModelsLoading] = useState(true);
   const [aiModelsError, setAiModelsError] = useState('');
   const aiModelsRequest = useRef<AbortController | null>(null);
+  const ticketGeneration = useRef(0);
   const [chatOpen, setChatOpen] = useState(false);
   const [chatSize, setChatSize] = useState({ width: 320, height: 440, right: 12, top: 88 });
   const [chatWidthTouched, setChatWidthTouched] = useState(false);
@@ -495,6 +501,7 @@ export default function SlaTicketDetailView(props: Props) {
   const notesCount = workLogs?.length ?? 0;
 
   const loadAiModels = useCallback(async () => {
+    if (permissionPreview) return;
     aiModelsRequest.current?.abort();
     const controller = new AbortController();
     aiModelsRequest.current = controller;
@@ -515,7 +522,7 @@ export default function SlaTicketDetailView(props: Props) {
     } finally {
       if (!controller.signal.aborted) setAiModelsLoading(false);
     }
-  }, []);
+  }, [permissionPreview]);
 
   useEffect(() => {
     void loadAiModels();
@@ -525,6 +532,10 @@ export default function SlaTicketDetailView(props: Props) {
   const aiModelAvailable = aiModels.some((model) => model.id === aiModelId);
   const aiModelReady = aiModelAvailable && !aiModelsLoading && !aiModelsError;
   const requireAiModel = () => {
+    if (permissionPreview) {
+      message.warning('Exit permission preview to use ticket AI.');
+      return false;
+    }
     if (aiModelReady) return true;
     message.warning(aiModelsError || 'Choose an enabled model in AI Assistant > Models before using AI.');
     return false;
@@ -549,7 +560,7 @@ export default function SlaTicketDetailView(props: Props) {
       />
       {aiModelsError ? <Typography.Text type="danger">{aiModelsError} <Typography.Link onClick={() => void loadAiModels()}>Refresh</Typography.Link></Typography.Text> : null}
       {!aiModelsLoading && !aiModelsError && !aiModelAvailable ? (
-        <Typography.Text type="warning">Choose an enabled model or configure one in <Typography.Link href="/settings/ai-assistant">AI Assistant &gt; Models</Typography.Link>.</Typography.Text>
+        <Typography.Text type="warning">{aiModels.length ? 'Choose an available model.' : 'No models are available to your account. Ask a model administrator to enable a model and grant access to your role.'}</Typography.Text>
       ) : null}
     </div>
   );
@@ -629,6 +640,10 @@ export default function SlaTicketDetailView(props: Props) {
     setChatHistoryLoading(false);
     setChatMoreLoading(false);
     setChatLoading(false);
+    return () => {
+      ticketGeneration.current++;
+      chatHistorySequence.current++;
+    };
   }, [ticket.ticket_number]);
 
   useEffect(() => {
@@ -775,7 +790,7 @@ export default function SlaTicketDetailView(props: Props) {
   };
 
   const runAiAssistant = async () => {
-    if (!requireAiModel()) return;
+    if (!props.onAddWorkLog || !requireAiModel()) return;
     setAiLoading(true);
     setAiError(null);
     try {
@@ -811,6 +826,7 @@ export default function SlaTicketDetailView(props: Props) {
   };
 
   const openChat = () => {
+    if (permissionPreview) return;
     const anchor = aiAssistantCardRef.current?.getBoundingClientRect();
     if (anchor) {
       const right = Math.max(12, window.innerWidth - anchor.right);
@@ -870,6 +886,7 @@ export default function SlaTicketDetailView(props: Props) {
   };
 
   const askAiByMention = async (prompt: string) => {
+    const generation = ticketGeneration.current;
     setAiLoading(true);
     setAiError(null);
     try {
@@ -884,6 +901,7 @@ export default function SlaTicketDetailView(props: Props) {
         related_logs: [],
       };
       const res = await generateSlaTicketAiMention(ticket.ticket_number, payload);
+      if (generation !== ticketGeneration.current) return;
       const observablesPayload = res?.observables;
       if (observablesPayload && typeof observablesPayload === 'object') {
         try {
@@ -915,6 +933,7 @@ export default function SlaTicketDetailView(props: Props) {
         }
       }
       const warnings = warningsFromTrace(res?.warnings);
+      if (generation !== ticketGeneration.current) return;
       await props.onAddWorkLog([`AI Reply (@ai):\n${reply}`, ...warnings.map((warning) => `AI Warning: ${warning}`)].join('\n\n'));
       setAiResult(null);
       setAiWarnings(warnings);
@@ -2048,9 +2067,9 @@ export default function SlaTicketDetailView(props: Props) {
           }}
           items={[
             { key: 'incident', label: 'Incident Info' },
-            { key: 'ai_assistant', label: 'AI Assistant' },
-            { key: 'exploration_graph', label: 'Exploration Graph' },
-            { key: 'findings', label: 'Findings' },
+            { key: 'ai_assistant', label: 'AI Assistant', disabled: permissionPreview },
+            { key: 'exploration_graph', label: 'Exploration Graph', disabled: permissionPreview },
+            { key: 'findings', label: 'Findings', disabled: permissionPreview },
             { key: 'war_room', label: 'War Room' },
             { key: 'work_plan', label: 'Work Plan (1)' },
             { key: 'evidence', label: `Evidence (${evidenceCount})` },
@@ -2444,7 +2463,8 @@ export default function SlaTicketDetailView(props: Props) {
                 ) : null}
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8 }}>
                   <Button>Attach</Button>
-                  <Button type="primary" onClick={sendComment} loading={commentSending} disabled={!commentDraft.trim() || commentSending}>
+                  <Button type="primary" onClick={sendComment} loading={commentSending}
+                    disabled={!commentDraft.trim() || commentSending || (!props.onAddWorkLog && !commentDraft.trimStart().toLowerCase().startsWith('@playbook'))}>
                     Send
                   </Button>
                 </div>
@@ -2518,6 +2538,7 @@ export default function SlaTicketDetailView(props: Props) {
               <Button size="small" disabled={chatLoading || chatHistoryLoading || chatMoreLoading} onClick={() => void loadChatHistory()}>Reload history</Button>
             </Space>
             {chatScope === 'all' && <Alert type="info" showIcon message="Read-only review. Switch to My chat history to continue. Older messages without recorded ownership are labelled unknown." style={{ marginBottom: 8 }} />}
+            {chatCapabilities?.partial_history && <Alert type="info" showIcon message="Some older messages depend on a Skill whose original access could not be verified. Follow-up questions use only the available history." style={{ marginBottom: 8 }} />}
             {chatHistoryError && <Alert type="error" showIcon message={chatHistoryError} style={{ marginBottom: 8 }} />}
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
               <Button className="sla-chat-load-earlier-btn" size="small" onClick={loadMoreChatHistory} loading={chatMoreLoading} disabled={!chatNextBefore || chatHistoryLoading || chatLoading}>
@@ -2536,6 +2557,7 @@ export default function SlaTicketDetailView(props: Props) {
                     if (sequence !== chatHistorySequence.current) return;
                     setChatMessages([]);
                     setChatNextBefore(null);
+                    setChatCapabilities(current => current && { ...current, partial_history: false });
                   } catch {
                     if (sequence === chatHistorySequence.current) message.error('Failed to clear chat history');
                   } finally {

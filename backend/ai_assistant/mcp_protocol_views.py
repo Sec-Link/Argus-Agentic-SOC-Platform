@@ -7,6 +7,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 
 from accounts.services import is_user_readonly
+from ai_assistant.builtin_access import usable_builtin_names
 from ai_assistant.internal_tool_permissions import _check_internal
 from ai_assistant.mcp_views import _extract_hostnames, _extract_iocs, _extract_observables, _flatten_observables, _json_dumps_safe
 from cmdb.models import Asset
@@ -302,7 +303,12 @@ def _parse_jsonrpc_request(body: bytes) -> Tuple[Any, str, Dict[str, Any]]:
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def mcp_tools_manifest(request):
-    return JsonResponse({"tools": _tool_defs()})
+    return JsonResponse({"tools": _visible_tools(request.user)}, headers={"Cache-Control": "private, no-store"})
+
+
+def _visible_tools(user):
+    allowed = usable_builtin_names(user)
+    return [tool for tool in _tool_defs() if tool["name"] in allowed]
 
 
 @api_view(["POST"])
@@ -331,7 +337,7 @@ def mcp_rpc(request):
             return HttpResponse(status=202)
 
         if method == "tools/list":
-            return _rpc_ok(rpc_id, {"tools": _tool_defs()})
+            return _rpc_ok(rpc_id, {"tools": _visible_tools(request.user)})
 
         if method == "tools/call":
             name = str(params.get("name") or "")

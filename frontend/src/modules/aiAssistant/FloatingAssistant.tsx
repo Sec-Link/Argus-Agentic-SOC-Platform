@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, App, Button, Checkbox, Input, Mentions, Select, Spin, Tag, Typography, theme } from 'antd';
+import { Alert, Button, Checkbox, Input, Mentions, Modal, Select, Spin, Tag, Typography, theme } from 'antd';
 import type { MentionsRef } from 'antd/es/mentions';
 import { ArrowLeft, Bot, History, Maximize2, Minimize2, Pencil, Plus, RefreshCw, Send, Square, Trash2, X } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
@@ -23,7 +23,7 @@ export default function FloatingAssistant({ pathname, readonly = false, docked, 
   onDockChange: (docked: boolean) => void;
 }) {
   const { token } = theme.useToken();
-  const { modal } = App.useApp();
+  const [modal, modalHolder] = Modal.useModal();
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<HistoryMessage[]>([]);
   const [conversation, setConversation] = useState<ConversationSummary | null>(null);
@@ -140,7 +140,7 @@ export default function FloatingAssistant({ pathname, readonly = false, docked, 
       const detail = await getConversation(id);
       if (sequence !== historySequence.current) return;
       const unconfirmed = unconfirmedSaveRef.current;
-      if (!clearDraft && unconfirmed && !hasConfirmedSavedTurn(detail, unconfirmed.requestId, unconfirmed.failed)) {
+      if (!clearDraft && !detail.partial_history && unconfirmed && !hasConfirmedSavedTurn(detail, unconfirmed.requestId, unconfirmed.failed)) {
         setConversation(detail);
         setHistoryError(unconfirmed.failed
           ? 'Some output could not be saved and remains visible here. Open the conversation from History to review the saved information before continuing.'
@@ -180,7 +180,7 @@ export default function FloatingAssistant({ pathname, readonly = false, docked, 
     try {
       const updated = await renameConversation(id, renameTitle.trim());
       setHistoryRows((rows) => rows.map((row) => row.id === id ? updated : row));
-      setConversation((current) => current?.id === id ? updated : current);
+      setConversation((current) => current?.id === id ? { ...current, ...updated } : current);
       setRenaming(null);
     } catch (err) { setHistoryError(conversationError(err)); }
     finally { setHistoryBusy(false); }
@@ -366,7 +366,7 @@ export default function FloatingAssistant({ pathname, readonly = false, docked, 
         if (currentConversation && turnStarted) {
           try {
             const detail = await getConversation(currentConversation.id);
-            if (requestRejected || hasConfirmedSavedTurn(detail, receivedRequestId, saveFailed)) {
+            if (detail.partial_history || requestRejected || hasConfirmedSavedTurn(detail, receivedRequestId, saveFailed)) {
               restore(detail);
             } else {
               setConversation(detail);
@@ -391,6 +391,7 @@ export default function FloatingAssistant({ pathname, readonly = false, docked, 
 
   return (
     <div data-ai-context-exclude className={docked ? styles.dockedRoot : undefined}>
+      {modalHolder}
       {open && (
         <section
           id="argus-ai-chat"
@@ -553,9 +554,10 @@ export default function FloatingAssistant({ pathname, readonly = false, docked, 
             ))}
           </div>
           <footer className={styles.footer} style={{ borderColor: token.colorBorderSecondary }}>
+            {conversation?.partial_history && <Alert type="info" showIcon message="Part of this history is restricted. Start a new chat to continue." />}
             {reviewing && <Alert type="info" showIcon message="Read-only history review. Only the owner can continue, rename, delete or approve calls in this conversation." />}
             {readonly && <Alert type="info" showIcon message="Chat is unavailable for read-only accounts." />}
-            {conversation?.active && !loading && <Alert type="info" showIcon message="This conversation has an active execution. Refresh to check its result before continuing." />}
+            {conversation?.active && !conversation.partial_history && !loading && <Alert type="info" showIcon message="This conversation has an active execution. Refresh to check its result before continuing." />}
             {historyError && <Alert type="error" showIcon message={historyError} closable onClose={() => setHistoryError('')} />}
             {error && <Alert type="error" showIcon message={error} closable onClose={() => setError('')} />}
             {agentsError && <Typography.Text type="warning">{agentsError}</Typography.Text>}
@@ -572,7 +574,7 @@ export default function FloatingAssistant({ pathname, readonly = false, docked, 
             </div>
             {loading && <Typography.Text type="secondary" style={{ fontSize: 12 }}>Model changes apply to your next message.</Typography.Text>}
             {modelsError && <Typography.Text type="warning">{modelsError}</Typography.Text>}
-            {!readonly && !modelsLoading && !modelsError && models.length === 0 && <Typography.Text type="warning">Add and enable a model in <Typography.Link href="/settings/ai-assistant">AI Assistant &gt; Models</Typography.Link> before sending.</Typography.Text>}
+            {!readonly && !modelsLoading && !modelsError && models.length === 0 && <Typography.Text type="warning">No models are available to your account. Ask a model administrator to enable a model and grant access to your role.</Typography.Text>}
             {!modelsLoading && !modelsError && models.length > 0 && selectedModel && modelUnavailable && <Typography.Text type="warning">The selected model is disabled or unavailable. Choose another model before sending.</Typography.Text>}
             <Mentions
               ref={inputRef}

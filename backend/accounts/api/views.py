@@ -1,19 +1,18 @@
-from django.contrib.auth.models import User, Group
-from rest_framework import viewsets, permissions, status
+from django.contrib.auth.models import Group, User
+from django.db import transaction
+from rest_framework import permissions, status, viewsets
 from rest_framework.authtoken.models import Token
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
-from accounts.audit import AuditService
+from accounts.audit import AuditService, access_state
 from accounts.models import AuditLog
-from .serializers import UserAdminSerializer, UserPasswordResetSerializer, GroupSerializer
+from accounts.permissions import AccessManagementPermission
+from .serializers import GroupSerializer, UserAdminSerializer, UserPasswordResetSerializer
+
 
 PRIVILEGE_FLAGS = ("is_staff", "is_superuser")
-
-
-def _is_admin(user) -> bool:
-    return bool(user.is_staff or user.is_superuser)
 
 
 def enforce_user_change_policy(actor, target, changes=None, deleting=False):
@@ -39,66 +38,73 @@ def enforce_user_change_policy(actor, target, changes=None, deleting=False):
             raise PermissionDenied("Only a superuser can change staff or superuser status.")
 
 
-class UserAdminViewSet(viewsets.ModelViewSet):
+class AccessAdminViewSet(viewsets.ModelViewSet):
+    permission_classes = [AccessManagementPermission]
+
+    def get_queryset(self):
+        rows = super().get_queryset()
+        if self.action in {'update', 'partial_update', 'destroy', 'reset_password'}:
+            return rows.select_for_update()
+        return rows
+
+    @transaction.atomic
+    def update(self, request, *args, **kwargs):
+        return super().update(request, *args, **kwargs)
+
+    @transaction.atomic
+    def destroy(self, request, *args, **kwargs):
+        return super().destroy(request, *args, **kwargs)
+
+    @transaction.atomic
+    def perform_create(self, serializer):
+        target = serializer.save()
+        AuditService.log_access_change(self.request, target, 'create', None, serializer.validated_data)
+
+    def perform_update(self, serializer):
+        before = access_state(serializer.instance)
+        target = serializer.save()
+        AuditService.log_access_change(self.request, target, 'update', before, serializer.validated_data)
+
+    def perform_destroy(self, instance):
+        AuditService.log_access_change(self.request, instance, 'delete', access_state(instance))
+        instance.delete()
+
+
+class UserAdminViewSet(AccessAdminViewSet):
     serializer_class = UserAdminSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    queryset = User.objects.prefetch_related('groups', 'user_permissions', 'user_auth_profile')
+
     # URLs use the non-sequential public UUID, never the auth_user primary key.
     lookup_field = "user_auth_profile__public_id"
     lookup_url_kwarg = "public_id"
     lookup_value_regex = "[0-9a-fA-F-]{36}"
 
+    def get_permissions(self):
+        if self.request.method in permissions.SAFE_METHODS and self.request.user.is_active:
+            return [permissions.IsAuthenticated()]
+        return super().get_permissions()
+
     def get_queryset(self):
+        rows = super().get_queryset()
         user = self.request.user
-        # Staff/superusers see all users; standard users see only themselves
-        qs = User.objects.select_related("user_auth_profile").prefetch_related("groups", "user_permissions")
-        if user.is_staff or user.is_superuser:
-            return qs.all()
-        return qs.filter(pk=user.pk)
-
-    def get_object(self):
-        obj = super().get_object()
-        user = self.request.user
-        # Object-level: non-staff may only access their own profile
-        if not _is_admin(user) and obj.pk != user.pk:
-            raise PermissionDenied()
-        return obj
-
-    def _require_admin(self, request):
-        if not _is_admin(request.user):
-            raise PermissionDenied()
-
-    def create(self, request, *args, **kwargs):
-        self._require_admin(request)
-        return super().create(request, *args, **kwargs)
+        return rows if user.is_staff or user.is_superuser else rows.filter(pk=user.pk)
 
     def perform_create(self, serializer):
         enforce_user_change_policy(self.request.user, None, serializer.validated_data)
-        serializer.save()
-
-    def update(self, request, *args, **kwargs):
-        self._require_admin(request)
-        return super().update(request, *args, **kwargs)
-
-    def partial_update(self, request, *args, **kwargs):
-        self._require_admin(request)
-        return super().partial_update(request, *args, **kwargs)
+        super().perform_create(serializer)
 
     def perform_update(self, serializer):
         enforce_user_change_policy(self.request.user, serializer.instance, serializer.validated_data)
-        serializer.save()
-
-    def destroy(self, request, *args, **kwargs):
-        self._require_admin(request)
-        return super().destroy(request, *args, **kwargs)
+        super().perform_update(serializer)
 
     def perform_destroy(self, instance):
         enforce_user_change_policy(self.request.user, instance, deleting=True)
-        instance.delete()
+        super().perform_destroy(instance)
 
     @action(detail=True, methods=["post"], url_path="reset-password")
+    @transaction.atomic
     def reset_password(self, request, public_id=None):
         """Admin sets a new password for another user; the user's API tokens are revoked."""
-        self._require_admin(request)
         target = self.get_object()
         actor = request.user
         if target.pk == actor.pk:
@@ -131,7 +137,6 @@ class UserAdminViewSet(viewsets.ModelViewSet):
         return Response({"message": "Password reset successfully."}, status=status.HTTP_200_OK)
 
 
-class GroupAdminViewSet(viewsets.ModelViewSet):
-    queryset = Group.objects.all().prefetch_related('permissions')
+class GroupAdminViewSet(AccessAdminViewSet):
+    queryset = Group.objects.prefetch_related('permissions')
     serializer_class = GroupSerializer
-    permission_classes = [permissions.IsAdminUser]
