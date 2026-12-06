@@ -2,6 +2,7 @@
 
 SKILL_PREFIX = "skill:"
 UNKNOWN_SKILL = SKILL_PREFIX + "unresolved"
+INVALID_SKILL = SKILL_PREFIX + "invalid"
 
 
 def skill_permission(config_id, name):
@@ -20,8 +21,8 @@ def trace_skill_permissions(trace):
     markers = set()
     for event in trace:
         if is_skill_read(event):
-            marker = event.get("skill_access")
-            markers.add(marker if isinstance(marker, str) and marker.startswith(SKILL_PREFIX) else UNKNOWN_SKILL)
+            marker = event.get("skill_access", UNKNOWN_SKILL)
+            markers.add(marker if isinstance(marker, str) and marker.startswith(SKILL_PREFIX) else INVALID_SKILL)
     return markers
 
 
@@ -29,9 +30,15 @@ def granted_skill_permissions(user, required):
     from .models import SkillConfig
     from .tool_access import allowed_tools
 
-    if not required:
-        return set()
+    # The legacy sentinel has no configuration to query. Superusers can
+    # already review this saved evidence, including in another owner's chat.
+    granted = set()
+    if UNKNOWN_SKILL in required and user and user.is_active and user.is_superuser:
+        granted.add(UNKNOWN_SKILL)
+    names = {marker.split(":", 2)[2] for marker in required if marker.count(":") >= 2}
+    if not names:
+        return granted
     # A renamed configuration and a new configuration reusing a name cannot stand in for the original.
-    names = [marker.rsplit(":", 1)[-1] for marker in required]
     rows = allowed_tools(SkillConfig.objects.filter(name__in=names), user).values_list("pk", "name")
-    return {skill_permission(pk, name) for pk, name in rows}
+    granted.update(skill_permission(pk, name) for pk, name in rows)
+    return granted

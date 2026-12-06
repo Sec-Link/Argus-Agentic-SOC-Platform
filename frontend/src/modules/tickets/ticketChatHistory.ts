@@ -5,6 +5,7 @@ export interface TicketChatCapabilities {
   readonly: boolean;
   can_continue: boolean;
   can_clear: boolean;
+  partial_history?: boolean;
 }
 
 export function canContinueTicketChat(scope: TicketChatScope, access: TicketChatCapabilities | null): boolean {

@@ -30,13 +30,13 @@ from .serializers import (
 
 from ai_assistant.assistant import AIAssistantError, generate_ai_assistant_output
 from ai_assistant.chat_errors import safe_chat_error
-from ai_assistant.conversation_history import current_actor, event_permissions, require_history_permissions
+from ai_assistant.conversation_history import current_actor, require_history_permissions
 from ai_assistant.model_selection import selected_model_config
 from ai_assistant.external_tool_policy import saved_mcp_config
 from ai_assistant.usage_recording import model_usage_context
 from ai_assistant.models import TicketAIChatMessage
 from ai_assistant.skill_config import get_enabled_skill_configs
-from ai_assistant.skill_evidence import trace_skill_permissions
+from ai_assistant.ticket_chat_history import public_ticket_trace, visible_ticket_history
 from ai_assistant.serializers import AIAssistantRequestSerializer
 from ai_assistant.ticket_investigation_views import create_ticket_investigation_session
 
@@ -85,28 +85,6 @@ def _build_mitre_tags_map(ticket_numbers: list[str]) -> dict[str, list[str]]:
         if attack_tags:
             result[tn] = sorted(attack_tags)
     return result
-
-
-def _ticket_trace_permissions(trace):
-    if not isinstance(trace, list):
-        return set()
-    events = [event for event in trace if isinstance(event, dict) and isinstance(event.get("tool"), str)]
-    required = trace_skill_permissions(events)
-    failed = {
-        (event["tool"], event["execution_id"]) for event in events
-        if event.get("type") == "tool_result" and event.get("success") is False
-        and isinstance(event.get("execution_id"), str)
-    }
-    for event in events:
-        if event.get("type") == "tool_result" and event.get("success") is False:
-            continue
-        # Retain the protection on old attempts for which no outcome was recorded.
-        execution_id = event.get("execution_id")
-        if (event.get("type") == "tool_call" and isinstance(execution_id, str)
-                and (event["tool"], execution_id) in failed):
-            continue
-        required.update(event_permissions({"tool": event["tool"]}))
-    return required
 
 
 class EventTicketViewSet(viewsets.ModelViewSet):
@@ -778,14 +756,9 @@ class EventTicketViewSet(viewsets.ModelViewSet):
                 before_dt = timezone.make_aware(before_dt, timezone.get_current_timezone())
 
         rows = TicketAIChatMessage.objects.filter(ticket=ticket).select_related("created_by")
+        partial_history = False
         if not reviewing:
-            rows = rows.filter(created_by=actor)
-            # A later answer may repeat earlier tool output, including evidence
-            # outside this page. Check this owner's whole ticket history first.
-            required = set()
-            for trace in rows.exclude(trace=[]).order_by().values_list("trace", flat=True).iterator(chunk_size=200):
-                required.update(_ticket_trace_permissions(trace))
-            require_history_permissions(actor, required)
+            rows, _, partial_history = visible_ticket_history(actor, rows.filter(created_by=actor))
         elif owner_id is not None:
             rows = rows.filter(created_by_id=owner_id)
         if before_dt:
@@ -803,7 +776,7 @@ class EventTicketViewSet(viewsets.ModelViewSet):
                 "id": str(row.id),
                 "role": row.role,
                 "content": self._fix_mojibake(row.content),
-                "trace": self._fix_mojibake_in_obj(row.trace) if isinstance(row.trace, list) else [],
+                "trace": self._fix_mojibake_in_obj(public_ticket_trace(row.trace)),
                 "created_at": row.created_at.isoformat(),
                 "created_by": getattr(row.created_by, "username", None),
                 "owner_id": row.created_by_id,
@@ -821,7 +794,7 @@ class EventTicketViewSet(viewsets.ModelViewSet):
                 metadata={"resource": "ticket_ai_chat", "actor_id": actor.pk, "action": "review", "owner_id": owner_id},
             )
         can_write = not reviewing and not is_user_readonly(actor)
-        response = Response({"messages": payload, "next_before": next_before,
+        response = Response({"messages": payload, "next_before": next_before, "partial_history": partial_history,
                              "can_view_all": actor.has_perm("ai_assistant.review_all_pagechatconversation"),
                              "readonly": not can_write, "can_continue": can_write, "can_clear": can_write})
         response["Cache-Control"] = "private, no-store"

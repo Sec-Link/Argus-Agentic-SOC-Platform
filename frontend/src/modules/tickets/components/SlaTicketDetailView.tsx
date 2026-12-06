@@ -2538,6 +2538,7 @@ export default function SlaTicketDetailView(props: Props) {
               <Button size="small" disabled={chatLoading || chatHistoryLoading || chatMoreLoading} onClick={() => void loadChatHistory()}>Reload history</Button>
             </Space>
             {chatScope === 'all' && <Alert type="info" showIcon message="Read-only review. Switch to My chat history to continue. Older messages without recorded ownership are labelled unknown." style={{ marginBottom: 8 }} />}
+            {chatCapabilities?.partial_history && <Alert type="info" showIcon message="Some older messages depend on a Skill whose original access could not be verified. Follow-up questions use only the available history." style={{ marginBottom: 8 }} />}
             {chatHistoryError && <Alert type="error" showIcon message={chatHistoryError} style={{ marginBottom: 8 }} />}
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
               <Button className="sla-chat-load-earlier-btn" size="small" onClick={loadMoreChatHistory} loading={chatMoreLoading} disabled={!chatNextBefore || chatHistoryLoading || chatLoading}>
@@ -2556,6 +2557,7 @@ export default function SlaTicketDetailView(props: Props) {
                     if (sequence !== chatHistorySequence.current) return;
                     setChatMessages([]);
                     setChatNextBefore(null);
+                    setChatCapabilities(current => current && { ...current, partial_history: false });
                   } catch {
                     if (sequence === chatHistorySequence.current) message.error('Failed to clear chat history');
                   } finally {

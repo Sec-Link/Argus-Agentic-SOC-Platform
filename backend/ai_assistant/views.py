@@ -33,7 +33,7 @@ from ai_assistant.skill_config import (
     normalize_skill_names, require_skill_permission,
 )
 from ai_assistant.skill_library import read_skill_content, write_skill_content
-from ai_assistant.skill_evidence import trace_skill_permissions
+from ai_assistant.ticket_chat_history import saved_ticket_trace, verified_ticket_replay, visible_ticket_history
 
 _MOJIBAKE_CHARS = re.compile(r"[ÃÂâåäæçèéêëìíîïðñòóôöõøùúûüýÿ]")
 
@@ -213,12 +213,14 @@ def ai_chat(request):
         request.user, data, permissions=("tickets.view_eventticket",) if ticket_number else (),
     )
 
-    previous_skills = set()
+    previous_permissions = set()
+    history_messages = data.get("messages") or []
+    clean_context = False
 
     def checked_actor():
         live_actor = current_actor(actor, write=True)
         if ticket_number:
-            require_history_permissions(live_actor, {"tickets.view_eventticket", *previous_skills})
+            require_history_permissions(live_actor, {"tickets.view_eventticket", *previous_permissions})
         if profile_guard:
             profile_guard()
         return live_actor
@@ -236,11 +238,14 @@ def ai_chat(request):
         ticket = EventTicket.objects.filter(ticket_number=ticket_number, is_deleted=False).first()
         if not ticket:
             return Response({"error": "ticket not found"}, status=status.HTTP_404_NOT_FOUND)
-        if data.get("messages"):
-            traces = TicketAIChatMessage.objects.filter(ticket=ticket, created_by=actor).exclude(trace=[])
-            for trace in traces.values_list("trace", flat=True).iterator(chunk_size=200):
-                previous_skills.update(trace_skill_permissions(trace))
-            require_history_permissions(actor, previous_skills)
+        if history_messages:
+            owner_rows = TicketAIChatMessage.objects.filter(ticket=ticket, created_by=actor)
+            visible, required, clean_context = visible_ticket_history(actor, owner_rows)
+            history_messages = verified_ticket_replay(visible, history_messages, _fix_mojibake)
+            previous_permissions.update(required)
+        else:
+            # A new prompt does not reuse any previous ticket-chat evidence.
+            clean_context = True
 
     overrides = {
         **model_overrides, "max_iterations": limits.max_iterations,
@@ -249,7 +254,7 @@ def ai_chat(request):
     overrides["_usage_context"] = model_usage_context(
         actor, source="ticket_chat" if ticket else "chat", overrides=overrides, agent_name="assistant",
     )
-    overrides["_usage_context"]["skill_permissions"].update(previous_skills)
+    overrides["_usage_context"]["skill_permissions"].update(previous_permissions)
 
     recommended_skills = normalize_skill_names(data.get("skills"))
     if not recommended_skills:
@@ -271,7 +276,7 @@ def ai_chat(request):
                 created_by=request.user,
                 role="user",
                 content=_fix_mojibake(str(data.get("message") or "")),
-                trace=[],
+                trace=saved_ticket_trace([], clean_context=clean_context, inherited=previous_permissions),
             )
         except Exception:
             pass
@@ -286,7 +291,7 @@ def ai_chat(request):
     try:
         result = run_chat_agent(
             user_input=chat_input,
-            history_messages=data.get("messages") or [],
+            history_messages=history_messages,
             overrides=overrides,
             recommended_skills=recommended_skills,
             user=actor, model_call_guard=model_guard, tool_guard=tool_guard,
@@ -304,7 +309,7 @@ def ai_chat(request):
                     created_by=actor,
                     role="assistant",
                     content=_fix_mojibake(str(result.get("response") or "No response")) if isinstance(result, dict) else "No response",
-                    trace=_fix_mojibake_in_obj(trace),
+                    trace=saved_ticket_trace(_fix_mojibake_in_obj(trace), clean_context=clean_context, inherited=previous_permissions),
                 )
             except Exception:
                 pass
@@ -325,7 +330,7 @@ def ai_chat(request):
                     created_by=actor,
                     role="assistant",
                     content=_fix_mojibake(error_message),
-                    trace=[],
+                    trace=saved_ticket_trace([], clean_context=clean_context, inherited=previous_permissions),
                 )
             except Exception:
                 pass

@@ -18,7 +18,7 @@ from .conversation_history import (
     current_actor, has_history_permissions, recover_expired, require_history_permissions,
 )
 from .models import PageChatConversation, PageChatTurn
-from .skill_evidence import SKILL_PREFIX, granted_skill_permissions
+from .skill_evidence import SKILL_PREFIX, UNKNOWN_SKILL, granted_skill_permissions, trace_skill_permissions
 
 
 REVIEW_ALL_PERMISSION = "ai_assistant.review_all_pagechatconversation"
@@ -94,6 +94,23 @@ class ConversationTurnSerializer(serializers.ModelSerializer):
             "id", "request_id", "message", "page_context", "agent_names", "context_options", "events",
             "response", "status", "created_at", "finished_at", "model_snapshot",
         )
+
+
+def _turns_before_unresolved_skill(turns, required_permissions):
+    """Later replies can quote the restricted read, even when their own traces are empty."""
+    for index, turn in enumerate(turns):
+        if (turn.sequence != index + 1 or not isinstance(turn.events, list)
+                or any(not isinstance(event, dict) for event in turn.events)):
+            break
+        markers = trace_skill_permissions(turn.events)
+        if not markers.issubset(required_permissions):
+            break
+        if UNKNOWN_SKILL in markers:
+            return turns[:index]
+        if turn.status == "running":
+            break
+    # The conversation marker alone cannot locate a safe boundary.
+    return []
 
 
 class ConversationPagination(PageNumberPagination):
@@ -184,8 +201,13 @@ class ConversationViewSet(viewsets.GenericViewSet):
     @transaction.atomic
     def retrieve(self, request, pk=None):
         conversation = self._locked_conversation(pk)
+        partial_history = False
         if conversation.owner_id == self._history_actor.pk:
-            require_history_permissions(self._history_actor, conversation.required_permissions)
+            required = conversation.required_permissions
+            partial_history = UNKNOWN_SKILL in required and not has_history_permissions(self._history_actor, [UNKNOWN_SKILL])
+            if partial_history:
+                required = [permission for permission in required if permission != UNKNOWN_SKILL]
+            require_history_permissions(self._history_actor, required)
             recover_expired(conversation)
         else:
             # The review permission explicitly grants access to saved evidence. It
@@ -195,6 +217,9 @@ class ConversationViewSet(viewsets.GenericViewSet):
         turns = list(conversation.turns.order_by("sequence")[:MAX_TURNS + 1])
         if len(turns) > MAX_TURNS:
             raise ConversationLimit()
+        if partial_history:
+            turns = _turns_before_unresolved_skill(turns, conversation.required_permissions)
+            data.update(partial_history=True, title="Restricted conversation", can_continue=False)
         data["turns"] = ConversationTurnSerializer(turns, many=True).data
         return Response(data)
 

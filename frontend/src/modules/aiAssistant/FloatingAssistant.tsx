@@ -140,7 +140,7 @@ export default function FloatingAssistant({ pathname, readonly = false, docked, 
       const detail = await getConversation(id);
       if (sequence !== historySequence.current) return;
       const unconfirmed = unconfirmedSaveRef.current;
-      if (!clearDraft && unconfirmed && !hasConfirmedSavedTurn(detail, unconfirmed.requestId, unconfirmed.failed)) {
+      if (!clearDraft && !detail.partial_history && unconfirmed && !hasConfirmedSavedTurn(detail, unconfirmed.requestId, unconfirmed.failed)) {
         setConversation(detail);
         setHistoryError(unconfirmed.failed
           ? 'Some output could not be saved and remains visible here. Open the conversation from History to review the saved information before continuing.'
@@ -180,7 +180,7 @@ export default function FloatingAssistant({ pathname, readonly = false, docked, 
     try {
       const updated = await renameConversation(id, renameTitle.trim());
       setHistoryRows((rows) => rows.map((row) => row.id === id ? updated : row));
-      setConversation((current) => current?.id === id ? updated : current);
+      setConversation((current) => current?.id === id ? { ...current, ...updated } : current);
       setRenaming(null);
     } catch (err) { setHistoryError(conversationError(err)); }
     finally { setHistoryBusy(false); }
@@ -366,7 +366,7 @@ export default function FloatingAssistant({ pathname, readonly = false, docked, 
         if (currentConversation && turnStarted) {
           try {
             const detail = await getConversation(currentConversation.id);
-            if (requestRejected || hasConfirmedSavedTurn(detail, receivedRequestId, saveFailed)) {
+            if (detail.partial_history || requestRejected || hasConfirmedSavedTurn(detail, receivedRequestId, saveFailed)) {
               restore(detail);
             } else {
               setConversation(detail);
@@ -554,9 +554,10 @@ export default function FloatingAssistant({ pathname, readonly = false, docked, 
             ))}
           </div>
           <footer className={styles.footer} style={{ borderColor: token.colorBorderSecondary }}>
+            {conversation?.partial_history && <Alert type="info" showIcon message="Part of this history is restricted. Start a new chat to continue." />}
             {reviewing && <Alert type="info" showIcon message="Read-only history review. Only the owner can continue, rename, delete or approve calls in this conversation." />}
             {readonly && <Alert type="info" showIcon message="Chat is unavailable for read-only accounts." />}
-            {conversation?.active && !loading && <Alert type="info" showIcon message="This conversation has an active execution. Refresh to check its result before continuing." />}
+            {conversation?.active && !conversation.partial_history && !loading && <Alert type="info" showIcon message="This conversation has an active execution. Refresh to check its result before continuing." />}
             {historyError && <Alert type="error" showIcon message={historyError} closable onClose={() => setHistoryError('')} />}
             {error && <Alert type="error" showIcon message={error} closable onClose={() => setError('')} />}
             {agentsError && <Typography.Text type="warning">{agentsError}</Typography.Text>}
