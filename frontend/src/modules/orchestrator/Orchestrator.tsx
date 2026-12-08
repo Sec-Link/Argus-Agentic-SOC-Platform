@@ -136,10 +136,17 @@ export default function Orchestrator(){
   useEffect(()=>{ fetchIntegrations() }, [])
   useEffect(()=>{ fetchRuns({ includeDeleted: true }) }, [])
   useEffect(()=>{
-    const intervalId = window.setInterval(() => {
-      fetch()
-      fetchRuns({ includeDeleted: true })
-    }, 5000)
+    // Refresh every 15s, skip while the tab is hidden, and never overlap with a request still in flight.
+    let busy = false
+    const intervalId = window.setInterval(async () => {
+      if (document.hidden || busy) return
+      busy = true
+      try {
+        await Promise.all([fetch(), fetchRuns({ includeDeleted: true })])
+      } finally {
+        busy = false
+      }
+    }, 15000)
     return () => window.clearInterval(intervalId)
   }, [])
   useEffect(()=>{
@@ -305,7 +312,8 @@ export default function Orchestrator(){
 
   const fetchRuns = async (opts?: { includeDeleted?: boolean })=>{
     try{
-      const suffix = opts?.includeDeleted ? '?include_deleted=1' : ''
+      // Bounded: the page polls this, and an unbounded list (all runs with logs) is what made it slow.
+      const suffix = opts?.includeDeleted ? '?include_deleted=1&limit=300' : '?limit=300'
       const r = await client.get(`/orchestrator/task_runs/${suffix}`)
       setRuns(r.data || [])
     }catch(e){ setRuns([]) }
@@ -422,8 +430,8 @@ export default function Orchestrator(){
   }
 
   return (
-    <div style={{ padding: 12 }}>
-      <Card title="Orchestrator" data-tour="or-card">
+    <div>
+      <Card data-tour="or-card">
         <Button data-tour="or-new" type="primary" onClick={()=>{ setEditingTask(null); form.resetFields(); setShowModal(true) }} style={{ marginBottom: 12 }}>New Task</Button>
         <List dataSource={visibleItems} renderItem={(it:any)=>(
           <List.Item data-tour={visibleItems[0]?.id === it.id ? 'or-task' : undefined} actions={[

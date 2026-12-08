@@ -43,8 +43,9 @@ export const useGuide = (steps: GuideStep[]): React.ReactNode => {
       open
         ? steps
             .filter((s) => find(s.selector))
-            .map((s) => ({
-              title: s.title,
+            // Number the steps that are actually shown: hidden steps would otherwise leave gaps (1, then 6).
+            .map((s, i) => ({
+              title: `${i + 1}. ${s.title.replace(/^\d+\.\s*/, '')}`,
               description: s.description,
               placement: s.placement,
               target: () => find(s.selector) as HTMLElement,

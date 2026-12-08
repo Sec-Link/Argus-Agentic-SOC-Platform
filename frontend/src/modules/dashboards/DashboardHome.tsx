@@ -87,6 +87,16 @@ const Dashboard: React.FC = () => {
     reset: resetLayout,
     isDefault: layoutIsDefault,
   } = usePanelOrder('siem_dashboard_panel_order_v2', DEFAULT_PANEL_ORDER, (id) => (id.startsWith('kpi_') ? 'kpi' : 'panel'));
+  const panelSegments = React.useMemo(() => {
+    const segments: Array<{ kpi: boolean; ids: string[] }> = [];
+    for (const id of panelOrder) {
+      const kpi = id.startsWith('kpi_');
+      const last = segments[segments.length - 1];
+      if (last && last.kpi === kpi) last.ids.push(id);
+      else segments.push({ kpi, ids: [id] });
+    }
+    return segments;
+  }, [panelOrder]);
   const [data, setData] = useState<DashboardData | null>(null);
   const [platform, setPlatform] = useState<MonitoringPlatform>(urlPlatform);
   const platformRef = React.useRef<MonitoringPlatform>(urlPlatform);
@@ -1197,19 +1207,21 @@ const Dashboard: React.FC = () => {
             children: (
       <div className="dashboard-section-stack">
       {displayData?.degraded && <Alert type="warning" showIcon message="Some dashboard metrics are temporarily unavailable." />}
-      {/* Flatten KPI wrappers so the grid itself owns the spacing and sizing contract. */}
-      <div className="dashboard-kpi-grid dashboard-kpi-grid-compact">
-        {panelOrder.filter((id) => id.startsWith('kpi_')).map((id) => {
-          const [title, value, aria] = kpiDefs[id];
-          return renderOverviewMetricCard(title, value, id, aria);
-        })}
-      </div>
-
-      <Row gutter={[16, 16]} style={{ alignItems: 'stretch' }}>
-        {panelOrder.filter((id) => !id.startsWith('kpi_')).map((id) => (
-          <React.Fragment key={id}>{panels[id]}</React.Fragment>
-        ))}
-      </Row>
+      {/* One flat order: runs of KPI cards render as a grid, runs of other panels as a row, so a wide panel can be dragged above or between the cards. */}
+      {panelSegments.map((segment) => segment.kpi ? (
+        <div key={segment.ids[0]} className="dashboard-kpi-grid dashboard-kpi-grid-compact">
+          {segment.ids.map((id) => {
+            const [title, value, aria] = kpiDefs[id];
+            return renderOverviewMetricCard(title, value, id, aria);
+          })}
+        </div>
+      ) : (
+        <Row key={segment.ids[0]} gutter={[16, 16]} style={{ alignItems: 'stretch' }}>
+          {segment.ids.map((id) => (
+            <React.Fragment key={id}>{panels[id]}</React.Fragment>
+          ))}
+        </Row>
+      ))}
       </div>
             ),
           },

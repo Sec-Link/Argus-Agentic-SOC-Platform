@@ -1,3 +1,4 @@
+import CodeBlock from 'components/ui/CodeBlock'
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Button,
@@ -228,7 +229,7 @@ export default function Interfaces() {
       render: (_, record) => (
         <div>
           <Text strong>{record.name}</Text>
-          <div style={{ color: '#888', fontSize: 12 }}>{record.description || '-'}</div>
+          <div style={{ color: 'var(--ui-muted, #888)', fontSize: 12 }}>{record.description || '-'}</div>
         </div>
       ),
     },
@@ -256,7 +257,7 @@ export default function Interfaces() {
       render: (_, record) => (
         <div>
           <div style={{ fontSize: 12 }}>Created: {formatDate(record.created_at)}</div>
-          <div style={{ fontSize: 12, color: '#888' }}>Last event: {formatDate(record.last_event_at)}</div>
+          <div style={{ fontSize: 12, color: 'var(--ui-muted, #888)' }}>Last event: {formatDate(record.last_event_at)}</div>
         </div>
       ),
     },
@@ -293,7 +294,6 @@ export default function Interfaces() {
   return (
     <Card
       data-tour="if-card"
-      title="Interface Management"
       extra={
         <Space data-tour="if-filters">
           <Input.Search
@@ -339,17 +339,17 @@ export default function Interfaces() {
               {
                 key: 'curl',
                 label: 'cURL',
-                children: <pre style={{ margin: 0 }}>{selectedForExamples.code_examples?.curl || '-'}</pre>,
+                children: <CodeBlock language="curl" code={selectedForExamples.code_examples?.curl || '-'} />,
               },
               {
                 key: 'python',
                 label: 'Python',
-                children: <pre style={{ margin: 0 }}>{selectedForExamples.code_examples?.python || '-'}</pre>,
+                children: <CodeBlock language="python" code={selectedForExamples.code_examples?.python || '-'} />,
               },
               {
                 key: 'javascript',
                 label: 'JavaScript',
-                children: <pre style={{ margin: 0 }}>{selectedForExamples.code_examples?.javascript || '-'}</pre>,
+                children: <CodeBlock language="javascript" code={selectedForExamples.code_examples?.javascript || '-'} />,
               },
             ]}
           />

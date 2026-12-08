@@ -206,6 +206,14 @@ class TaskRunViewSet(mixins.DestroyModelMixin, viewsets.ReadOnlyModelViewSet):
         elif include_deleted not in {'1', 'true', 'yes'}:
             qs = qs.filter(task__isnull=False)
             qs = qs.exclude(task__name__startswith='[deleted] ')
+        # Optional cap for list calls (newest first); the UI polls this endpoint, so it must stay bounded.
+        if self.action == 'list':
+            try:
+                limit = int(self.request.query_params.get('limit') or 0)
+            except ValueError:
+                limit = 0
+            if limit > 0:
+                qs = qs.select_related('task')[:min(limit, 1000)]
         return qs
 
     @action(detail=False, methods=['delete'], url_path='clear')

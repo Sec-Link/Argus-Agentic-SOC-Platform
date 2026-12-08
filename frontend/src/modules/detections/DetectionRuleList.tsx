@@ -260,7 +260,6 @@ export default function DetectionRuleList(props: Props) {
 
   const { columns: resizableRuleColumns, components: resizableComponents } = useResizableColumns(ruleColumns as any[]);
 
-  const selectStyle: React.CSSProperties = { minWidth: 150 };
 
   const uploadMenu = {
     items: [
@@ -274,17 +273,7 @@ export default function DetectionRuleList(props: Props) {
   return (
     <Card styles={{ body: { paddingInline: 16 } }}>
       {/* Row 1 — Filter bar */}
-      <div
-        data-tour="dt-filters"
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          gap: 8,
-          alignItems: "center",
-          justifyContent: "space-between",
-          marginBottom: 10,
-        }}
-      >
+      <div data-tour="dt-filters" className="dtl-filters">
         <Input
           allowClear
           prefix={<SearchOutlined style={{ opacity: 0.6 }} />}
@@ -292,45 +281,39 @@ export default function DetectionRuleList(props: Props) {
           value={props.search}
           onChange={(e) => props.setSearch(e.target.value)}
           onPressEnter={props.onReload}
-          style={{ width: 360, maxWidth: "100%" }}
+          className="dtl-search"
         />
-        <Space wrap>
-          <Select value={props.productFilter} onChange={props.setProductFilter} style={selectStyle} options={props.productOptions} />
-          <Select value={props.severityFilter} onChange={props.setSeverityFilter} style={selectStyle} options={props.severityOptions} />
-          <Select value={props.statusFilter} onChange={props.setStatusFilter} style={selectStyle} options={props.statusOptions} />
-          <Button icon={<ReloadOutlined />} onClick={resetAll}>Reset</Button>
-        </Space>
+        <Select value={props.productFilter} onChange={props.setProductFilter} className="dtl-select" options={props.productOptions} />
+        <Select value={props.severityFilter} onChange={props.setSeverityFilter} className="dtl-select" options={props.severityOptions} />
+        <Select value={props.statusFilter} onChange={props.setStatusFilter} className="dtl-select" options={props.statusOptions} />
+        <Button icon={<ReloadOutlined />} onClick={resetAll}>Reset</Button>
       </div>
 
       {/* Row 2 — Action & meta bar */}
-      <div
-        data-tour="dt-actions"
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          gap: 8,
-          alignItems: "center",
-          justifyContent: "space-between",
-          marginBottom: 12,
-        }}
-      >
-        <Tag color="blue" style={{ fontWeight: 600 }}>
-          Showing {props.filteredRules.length} / {props.rules.length} rules
-        </Tag>
-        <Space wrap>
-          <Space.Compact>
+      <div data-tour="dt-actions" className="dtl-actions">
+        <div className="dtl-actions-left">
+          <Tag color="blue" style={{ fontWeight: 600, margin: 0 }}>
+            Showing {props.filteredRules.length} / {props.rules.length} rules
+          </Tag>
+          <Space.Compact className="dtl-import">
             <Input
               prefix={<GithubOutlined style={{ opacity: 0.6 }} />}
-              placeholder="https://raw.githubusercontent.com/.../rule.yml"
+              placeholder="Import from a GitHub raw URL"
               value={props.githubUrl}
               onChange={(e) => props.setGithubUrl(e.target.value)}
-              style={{ width: 300 }}
             />
             <Button onClick={props.onImportGithub}>Import</Button>
           </Space.Compact>
+        </div>
+        <div className="dtl-actions-right">
           <Dropdown menu={uploadMenu}>
             <Button icon={<UploadOutlined />} loading={props.uploading}>Upload</Button>
           </Dropdown>
+          <Button icon={<DownloadOutlined />} onClick={props.onExportRules}>Export</Button>
+          <Tooltip title="Pull enabled state of published rules from Kibana so the library, rule list and dashboard agree">
+            <Button data-tour="dt-sync" icon={<SyncOutlined />} loading={props.syncingKibana} onClick={props.onSyncKibana}>Sync with Kibana</Button>
+          </Tooltip>
+          <span className="dtl-divider" aria-hidden="true" />
           <Popconfirm
             title={`Delete ${props.selectedRuleIds.length} selected rules?`}
             okText="Delete"
@@ -342,12 +325,8 @@ export default function DetectionRuleList(props: Props) {
               Delete{props.selectedRuleIds.length ? ` (${props.selectedRuleIds.length})` : ""}
             </Button>
           </Popconfirm>
-          <Tooltip title="Pull enabled state of published rules from Kibana so the library, rule list and dashboard agree">
-            <Button data-tour="dt-sync" icon={<SyncOutlined />} loading={props.syncingKibana} onClick={props.onSyncKibana}>Sync with Kibana</Button>
-          </Tooltip>
-          <Button icon={<DownloadOutlined />} onClick={props.onExportRules}>Export</Button>
           <Button data-tour="dt-new" type="primary" icon={<PlusOutlined />} onClick={props.onCreateRule}>New Rule</Button>
-        </Space>
+        </div>
       </div>
 
       <div data-tour="dt-table" style={{ width: "100%", overflowX: "auto" }}>

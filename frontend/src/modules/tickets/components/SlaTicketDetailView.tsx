@@ -2034,7 +2034,7 @@ export default function SlaTicketDetailView(props: Props) {
   ];
 
   return (
-    <div className={layoutStyles.detail} style={{ padding: 16 }}>
+    <div className={`${layoutStyles.detail} tickets-shell tickets-detail`} style={{ padding: 16 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
         <Space size={12} wrap data-tour="td-header">
           <Typography.Title level={4} style={{ margin: 0 }}>
@@ -2048,8 +2048,6 @@ export default function SlaTicketDetailView(props: Props) {
             {isPending ? 'In Progress' : 'Pending'}
           </Button>
           <Button onClick={onRefresh} loading={loading}>Refresh</Button>
-          <Button>Search</Button>
-          <Button>Settings</Button>
           <Button onClick={onBackToList}>Back to List</Button>
         </Space>
       </div>
@@ -2071,7 +2069,7 @@ export default function SlaTicketDetailView(props: Props) {
             { key: 'exploration_graph', label: 'Exploration Graph', disabled: permissionPreview },
             { key: 'findings', label: 'Findings', disabled: permissionPreview },
             { key: 'war_room', label: 'War Room' },
-            { key: 'work_plan', label: 'Work Plan (1)' },
+            { key: 'work_plan', label: `Work Plan (${workplanItems.length})` },
             { key: 'evidence', label: `Evidence (${evidenceCount})` },
             { key: 'related', label: 'Related Incidents' },
           ]}
@@ -2109,8 +2107,33 @@ export default function SlaTicketDetailView(props: Props) {
         ) : activeTab !== 'incident' ? (
           <div style={{ paddingTop: 8 }}>
             {activeTab === 'work_plan' && (
-              <Card size="small" title="Work Plan (1)">
-                <Empty description="No work plan items yet" />
+              <Card size="small" title={`Work Plan (${workplanItems.length})`} loading={workplanLoading}>
+                {workplanItems.length ? (
+                  <List
+                    size="small"
+                    dataSource={workplanItems}
+                    renderItem={(item) => (
+                      <List.Item>
+                        <div style={{ width: '100%' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                            <Typography.Text strong>{item.workflow_name}</Typography.Text>
+                            <Tag color={item.status === 'completed' ? 'green' : item.status === 'failed' ? 'red' : 'blue'}>{item.status}</Tag>
+                          </div>
+                          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                            {item.trigger_source} · {formatTimestamp(item.created_at)}
+                          </Typography.Text>
+                          {item.error_message ? (
+                            <div style={{ marginTop: 4 }}>
+                              <Typography.Text type="danger" style={{ fontSize: 12 }}>{item.error_message}</Typography.Text>
+                            </div>
+                          ) : null}
+                        </div>
+                      </List.Item>
+                    )}
+                  />
+                ) : (
+                  <Empty description="No work plan items yet" />
+                )}
               </Card>
             )}
             {activeTab === 'evidence' && (
@@ -2164,7 +2187,7 @@ export default function SlaTicketDetailView(props: Props) {
                 <Descriptions size="small" column={1} bordered>
                   {caseDetailsItems.map((r) => (
                     <Descriptions.Item key={r.label} label={r.label}>
-                      {maybe(r.value) ?? <span style={{ color: 'rgba(0,0,0,0.35)' }}>-</span>}
+                      {maybe(r.value) ?? <span className="sla-muted-text">-</span>}
                     </Descriptions.Item>
                   ))}
                 </Descriptions>
@@ -2180,10 +2203,10 @@ export default function SlaTicketDetailView(props: Props) {
               <Card size="small" title="Resolution Summary">
                 <Descriptions size="small" column={1} bordered>
                   <Descriptions.Item label="Ticket Category">
-                    {ticket.event_category || <span style={{ color: 'rgba(0,0,0,0.35)' }}>-</span>}
+                    {ticket.event_category || <span className="sla-muted-text">-</span>}
                   </Descriptions.Item>
                   <Descriptions.Item label="Ticket Verdict">
-                    {ticket.event_result || <span style={{ color: 'rgba(0,0,0,0.35)' }}>-</span>}
+                    {ticket.event_result || <span className="sla-muted-text">-</span>}
                   </Descriptions.Item>
                 </Descriptions>
               </Card>
@@ -2229,50 +2252,36 @@ export default function SlaTicketDetailView(props: Props) {
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <Card>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div style={{ fontSize: 18, fontWeight: 600 }}>{incidentTitle}</div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{ color: '#666' }}>Score</span>
-                  <Tag color="gold">{String(aiHeader?.score ?? riskScore)}</Tag>
+            <Card className="td-incident-card">
+              <div className="td-incident-title">{incidentTitle}</div>
+              <div className="td-stats" role="group" aria-label="Risk overview">
+                <div className="td-stat">
+                  <span className="td-stat-label">Risk level</span>
+                  <span className="td-stat-value">
+                    {renderSeverityTag(
+                      aiHeader?.risk_level || ticket.priority,
+                      aiHeader?.risk_level || ticket.priority || 'RISK',
+                    )}
+                  </span>
+                </div>
+                <div className="td-stat">
+                  <span className="td-stat-label">AI confidence</span>
+                  <span className="td-stat-value">{aiHeader?.ai_confidence || '-'}</span>
+                </div>
+                <div className="td-stat">
+                  <span className="td-stat-label">Score</span>
+                  <span className="td-stat-value">{String(aiHeader?.score ?? riskScore)}</span>
                 </div>
               </div>
-              <div style={{ marginTop: 10, padding: 12, borderRadius: 8, background: '#fff7e6', border: '1px solid #ffd591' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                      <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M12 2c1.6 3.6 5 6.4 5 10.2 0 3.3-2.7 5.8-6 5.8s-6-2.5-6-5.8C5 8.3 8.5 5.3 12 2z" fill="#fa541c" />
-                        <path d="M10 10c.9 1.4 2.8 2.6 2.8 4.3 0 1.4-1.2 2.5-2.7 2.5S7.4 15.7 7.4 14.3C7.4 12.7 9 11.5 10 10z" fill="#ffd591" />
-                      </svg>
-                      {renderSeverityTag(
-                        aiHeader?.risk_level || ticket.priority,
-                        aiHeader?.risk_level || ticket.priority || 'RISK',
-                      )}
-                    </span>
-                    <span style={{ color: 'rgba(0,0,0,0.65)' }}>AI Confidence:</span>
-                    <Tag color="gold">{aiHeader?.ai_confidence || '-'}</Tag>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <span style={{ color: 'var(--access-secondary-text)' }}>Score</span>
-                    <Tag color="gold">{String(aiHeader?.score ?? riskScore)}</Tag>
-                  </div>
-                </div>
-                {aiHeader?.summary_title ? (
-                  <div style={{ marginTop: 6, color: 'var(--text-primary)', whiteSpace: 'pre-wrap', fontSize: 15 }}>
-                    {aiHeader.summary_title}
-                  </div>
-                ) : null}
-              </div>
-              <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginTop: 8, color: 'var(--text-primary)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span>Status:</span>
-                  {renderStatusTag(ticket.status)}
-                </div>
-                <div>Owner: {ownerName}</div>
-                <div>Platform: {aiHeader?.platform || ticket.event_platform || '-'}</div>
-                <div>Source: {aiHeader?.source || ticket.event_sources || '-'}</div>
-              </div>
+              {aiHeader?.summary_title ? (
+                <div className="td-risk-summary">{aiHeader.summary_title}</div>
+              ) : null}
+              <dl className="td-meta">
+                <div><dt>Status</dt><dd>{renderStatusTag(ticket.status)}</dd></div>
+                <div><dt>Owner</dt><dd>{ownerName}</dd></div>
+                <div><dt>Platform</dt><dd>{aiHeader?.platform || ticket.event_platform || '-'}</dd></div>
+                <div><dt>Source</dt><dd>{aiHeader?.source || ticket.event_sources || '-'}</dd></div>
+              </dl>
             </Card>
 
               <Card size="small" title="AI Summary" data-tour="td-summary">
@@ -2312,7 +2321,7 @@ export default function SlaTicketDetailView(props: Props) {
                           return (
                             <List.Item>
                               <div style={{ display: 'flex', gap: 12, width: '100%' }}>
-                                <Tag color="gold">{item.time}</Tag>
+                                <Tag color="gold" className="td-time-chip">{item.time}</Tag>
                                 <div style={{ flex: 1 }}>
                                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                                     <div style={{ whiteSpace: 'pre-wrap' }}>{short}</div>

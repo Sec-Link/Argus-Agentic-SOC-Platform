@@ -62,7 +62,7 @@ const SystemSettings: React.FC = () => {
   };
 
   return (
-    <Card title="System Settings" loading={loading}>
+    <Card loading={loading}>
       <Space direction="vertical" size={16} style={{ width: '100%' }}>
         <div data-tour="ss-intro">
           <Typography.Title level={5}>Allowed API Targets</Typography.Title>

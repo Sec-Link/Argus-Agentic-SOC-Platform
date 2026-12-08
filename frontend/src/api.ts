@@ -343,7 +343,7 @@ export async function fetchAlerts(
   page = 1,
   page_size = 20,
   index?: string,
-  opts?: { q?: string; severity?: string; ordering?: string }
+  opts?: { q?: string; severity?: string; ordering?: string; start_time?: string; end_time?: string; all_time?: boolean }
 ) {
   const qp = new URLSearchParams();
   qp.set('page', String(page));
@@ -352,6 +352,9 @@ export async function fetchAlerts(
   if (opts?.q && String(opts.q).trim()) qp.set('q', String(opts.q).trim());
   if (opts?.severity && String(opts.severity).trim()) qp.set('severity', String(opts.severity).trim());
   if (opts?.ordering && String(opts.ordering).trim()) qp.set('ordering', String(opts.ordering).trim());
+  if (opts?.all_time) qp.set('all_time', 'true');
+  if (opts?.start_time) qp.set('start_time', opts.start_time);
+  if (opts?.end_time) qp.set('end_time', opts.end_time);
   const res = await client.get(`/alerts/list/?${qp.toString()}`);
   return res.data;
 }

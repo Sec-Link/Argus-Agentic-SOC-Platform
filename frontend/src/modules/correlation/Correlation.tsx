@@ -281,10 +281,7 @@ const Correlation: React.FC<Props> = ({ onNavigate }) => {
   ]
 
   return (
-    <div style={{ padding: 16 }}>
-      <Title level={3}>Correlation</Title>
-      <Text type="secondary">Configure correlation ordering rules and review correlated activity.</Text>
-      <Divider />
+    <div>
       {guide}
 
       <Tabs
@@ -294,45 +291,72 @@ const Correlation: React.FC<Props> = ({ onNavigate }) => {
             key: 'policy',
             label: 'Correlation Policy',
             children: (
-              <Card data-tour="co-policy" title="Policy" loading={loadingPolicy}>
-                <Form form={form} layout="vertical">
-                  <Form.Item label="Enabled" name="enabled" valuePropName="checked">
-                    <Switch />
-                  </Form.Item>
-                  <Form.Item label="Window (minutes)" name="window_minutes" rules={[{ required: true, message: "Window minutes required" }]}>
-                    <InputNumber min={1} max={1440} style={{ width: 200 }} />
-                  </Form.Item>
-                  <Form.Item name="alerts_id" label="ES Integration">
-                    <Select
-                      allowClear
-                      placeholder="Select integration"
-                      options={integrations.filter((i) => (i.type || "").toString().toLowerCase() === "elasticsearch").map((i) => ({
-                        value: i.id,
-                        label: i.name || i.id,
-                      }))}
-                    />
-                  </Form.Item>
-                  <Form.Item name="es_index" label="ES Index">
-                    <Input placeholder="alerts" />
-                  </Form.Item>
-                  <Space data-tour="co-es-fields" style={{ marginBottom: 12 }}>
-                    <Button onClick={loadEsFields} loading={loadingFields}>Load ES Fields</Button>
-                    <Text type="secondary">{esFields.length ? `${esFields.length} fields loaded` : "No fields loaded"}</Text>
-                  </Space>
-                  <Form.Item label="Order By Fields" name="order_by" rules={[{ required: true, message: "Select fields" }]}>
-                    <Select
-                      mode="multiple"
-                      showSearch
-                      placeholder={esFields.length ? "Select fields" : "Load ES fields first"}
-                      options={esFields.map((f) => ({ label: f, value: f }))}
-                      disabled={!esFields.length}
-                      style={{ width: 360 }}
-                    />
-                  </Form.Item>
-                  <Space data-tour="co-save">
-                    <Button type="primary" onClick={onSave} loading={saving}>Save</Button>
-                    <Button onClick={() => form.resetFields()}>Reset</Button>
-                  </Space>
+              <Card data-tour="co-policy" title="Policy" loading={loadingPolicy} className="co-card">
+                <Form form={form} layout="vertical" className="co-form">
+                  <section className="co-section">
+                    <div className="co-section-head">
+                      <div className="co-section-title">General</div>
+                      <div className="co-section-desc">Turn correlation on and set how far apart alerts can be to be grouped.</div>
+                    </div>
+                    <div className="co-grid">
+                      <Form.Item label="Enabled" name="enabled" valuePropName="checked">
+                        <Switch />
+                      </Form.Item>
+                      <Form.Item label="Window (minutes)" name="window_minutes" rules={[{ required: true, message: "Window minutes required" }]}>
+                        <InputNumber min={1} max={1440} style={{ width: '100%' }} />
+                      </Form.Item>
+                    </div>
+                  </section>
+
+                  <section className="co-section">
+                    <div className="co-section-head">
+                      <div className="co-section-title">Data source</div>
+                      <div className="co-section-desc">Where correlated alerts are read from.</div>
+                    </div>
+                    <div className="co-grid">
+                      <Form.Item name="alerts_id" label="ES Integration">
+                        <Select
+                          allowClear
+                          placeholder="Select integration"
+                          options={integrations.filter((i) => (i.type || "").toString().toLowerCase() === "elasticsearch").map((i) => ({
+                            value: i.id,
+                            label: i.name || i.id,
+                          }))}
+                        />
+                      </Form.Item>
+                      <Form.Item name="es_index" label="ES Index">
+                        <Input placeholder="alerts" />
+                      </Form.Item>
+                    </div>
+                  </section>
+
+                  <section className="co-section">
+                    <div className="co-section-head">
+                      <div className="co-section-title">Ordering</div>
+                      <div className="co-section-desc">Fields used to order alerts inside a correlation window. Load the index fields first, then pick one or more.</div>
+                    </div>
+                    <Space data-tour="co-es-fields" className="co-fields-load">
+                      <Button onClick={loadEsFields} loading={loadingFields}>Load ES Fields</Button>
+                      <Text type="secondary">{esFields.length ? `${esFields.length} fields loaded` : "No fields loaded"}</Text>
+                    </Space>
+                    <Form.Item label="Order By Fields" name="order_by" rules={[{ required: true, message: "Select fields" }]}>
+                      <Select
+                        mode="multiple"
+                        showSearch
+                        placeholder={esFields.length ? "Select fields" : "Load ES fields first"}
+                        options={esFields.map((f) => ({ label: f, value: f }))}
+                        disabled={!esFields.length}
+                        style={{ width: '100%' }}
+                      />
+                    </Form.Item>
+                  </section>
+
+                  <footer className="co-foot">
+                    <Space data-tour="co-save">
+                      <Button onClick={() => form.resetFields()}>Reset</Button>
+                      <Button type="primary" onClick={onSave} loading={saving}>Save</Button>
+                    </Space>
+                  </footer>
                 </Form>
               </Card>
             ),

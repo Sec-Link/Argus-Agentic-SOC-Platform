@@ -302,7 +302,7 @@ const WorkflowExecutions: React.FC<WorkflowExecutionsProps> = ({ workflowId, onB
   ];
 
   return (
-    <div style={{ padding: 24 }}>
+    <div>
       {/* Header */}
       <Card style={{ marginBottom: 16 }}>
         <Row justify="space-between" align="middle">
@@ -355,7 +355,7 @@ const WorkflowExecutions: React.FC<WorkflowExecutionsProps> = ({ workflowId, onB
       <Row gutter={16}>
         {/* Executions List */}
         <Col span={selectedExecution ? 14 : 24}>
-          <Card title="Executions" extra={<span>{executions.length} items</span>}>
+          <Card extra={<span>{executions.length} items</span>}>
             <Table
               data-tour="wx-table"
               columns={columns}
@@ -437,7 +437,7 @@ const WorkflowExecutions: React.FC<WorkflowExecutionsProps> = ({ workflowId, onB
               </Descriptions>
 
               {selectedExecution.error_message && (
-                <Card size="small" style={{ marginTop: 16, background: '#fff2f0' }}>
+                <Card size="small" style={{ marginTop: 16, background: 'rgba(255, 77, 79, 0.1)' }}>
                   <Text type="danger">
                     <strong>Error:</strong> {selectedExecution.error_message}
                   </Text>
@@ -486,7 +486,7 @@ const WorkflowExecutions: React.FC<WorkflowExecutionsProps> = ({ workflowId, onB
                                 <div>
                                   <Text type="secondary">Logs:</Text>
                                   <pre style={{
-                                    background: '#f5f5f5',
+                                    background: 'rgba(127, 127, 127, 0.14)',
                                     padding: 8,
                                     borderRadius: 4,
                                     fontSize: 11,
@@ -501,7 +501,7 @@ const WorkflowExecutions: React.FC<WorkflowExecutionsProps> = ({ workflowId, onB
                                 <div>
                                   <Text type="secondary">Output:</Text>
                                   <pre style={{
-                                    background: '#f5f5f5',
+                                    background: 'rgba(127, 127, 127, 0.14)',
                                     padding: 8,
                                     borderRadius: 4,
                                     fontSize: 11,

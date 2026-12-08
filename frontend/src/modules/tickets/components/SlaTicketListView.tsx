@@ -4,6 +4,7 @@ import { useSearchParams } from 'next/navigation';
 import { App, Button, Card, DatePicker, Form, Grid, Input, Modal, Segmented, Select, Space, Table, Tag, Typography } from 'antd';
 import type { ColumnsType, TableProps } from 'antd/es/table';
 import { Pie } from '@ant-design/plots';
+import { BarChartOutlined } from '@ant-design/icons';
 import { batchDeleteSlaTickets, batchUpdateSlaTickets, createSlaTicket, dispatchTicketPlaybooks, updateSlaTicket, updateSlaTicketStatus } from 'services/tickets';
 import { listUsers } from 'services/accounts';
 import { useResizableColumns } from 'components/table/resizableColumns';
@@ -753,10 +754,9 @@ export default function SlaTicketListView(props: Props) {
   };
 
   return (
-    <div className={layoutStyles.list}>
+    <div className={`${layoutStyles.list} tickets-shell`}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <div data-tour="tk-header" style={{ display: 'flex', alignItems: 'baseline', gap: 12 }}>
-          <Typography.Title level={3} style={{ margin: 0 }}>Incidents</Typography.Title>
           <Typography.Text type="secondary">
             Showing {totalCount}{baseCount !== totalCount ? ` of ${baseCount}` : ''} incidents
           </Typography.Text>
@@ -767,69 +767,22 @@ export default function SlaTicketListView(props: Props) {
         </Space>
       </div>
 
-      <div className="incident-workspace-controls">
-        <div className="incident-filter-bar" data-tour="tk-filters">
-          <Select
-            mode="multiple"
-            allowClear
-            maxTagCount="responsive"
-            placeholder="Severity: Any"
-            value={filters.severity}
-            options={severityOptions}
-            onChange={(values) => setFilterValues('severity', values)}
-            style={{ width: 170 }}
-          />
-          <Select
-            mode="multiple"
-            allowClear
-            maxTagCount="responsive"
-            placeholder="Status: Any"
-            value={filters.status}
-            options={statusOptions}
-            onChange={(values) => setFilterValues('status', values)}
-            style={{ width: 170 }}
-          />
-          <Select
-            mode="multiple"
-            allowClear
-            maxTagCount="responsive"
-            placeholder="Owner: Any"
-            value={filters.owner}
-            options={ownerOptions}
-            onChange={(values) => setFilterValues('owner', values)}
-            style={{ width: 190 }}
-          />
-          <Select
-            mode="multiple"
-            allowClear
-            maxTagCount="responsive"
-            placeholder="SLA: Any"
-            value={filters.sla}
-            options={slaOptions}
-            onChange={(values) => setFilterValues('sla', values as SlaBucket[])}
-            style={{ width: 150 }}
-          />
-          <Button disabled={!hasActiveFilters} onClick={clearFilters}>
-            Clear filters
-          </Button>
-          <a onClick={() => setShowChartPanel((v) => !v)}>{showChartPanel ? 'Hide Chart Panel' : 'Show Chart Panel'}</a>
-        </div>
-
-        <Space wrap size={8} className="incident-control-right">
+      <div className="tk-toolbar">
+        <div className="tk-toolbar-row">
           <Input.Search
             allowClear
-            placeholder="Search in Incidents (e.g. status:pending owner:alice)"
+            placeholder="Search incidents, e.g. status:pending owner:alice"
             data-tour="tk-search"
-            style={{ width: 340 }}
+            className="tk-search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
           <Select
             value={quickRange || undefined}
-            placeholder="Time Range"
+            placeholder="Time range"
             data-tour="tk-range"
             onChange={(value) => applyQuickRange(value as TimeRangeKey)}
-            style={{ width: 160 }}
+            className="tk-range"
             options={[
               { value: '15m', label: 'Last 15 Mins' },
               { value: '1h', label: 'Last 1 Hour' },
@@ -844,31 +797,90 @@ export default function SlaTicketListView(props: Props) {
               showTime
               allowClear
               onChange={(values) => applyCustomRange(values as null | [dayjs.Dayjs | null, dayjs.Dayjs | null])}
-              style={{ width: 360 }}
+              style={{ width: 340 }}
             />
           ) : null}
-          <span className="sla-refresh-label">Refresh every</span>
-          <Segmented
-            size="small"
-            value={autoRefresh}
-            onChange={(v) => setAutoRefresh(v as any)}
-            options={[
-              { label: 'Off', value: 'off' },
-              { label: '1m', value: '1m' },
-              { label: '5m', value: '5m' },
-              { label: '10m', value: '10m' },
-            ]}
+          <div className="tk-toolbar-right">
+            <div className="tk-refresh">
+              <span className="sla-refresh-label">Auto-refresh</span>
+              <Segmented
+                size="small"
+                value={autoRefresh}
+                onChange={(v) => setAutoRefresh(v as any)}
+                options={[
+                  { label: 'Off', value: 'off' },
+                  { label: '1m', value: '1m' },
+                  { label: '5m', value: '5m' },
+                  { label: '10m', value: '10m' },
+                ]}
+              />
+            </div>
+            <Segmented
+              size="small"
+              value={viewMode}
+              onChange={(v) => setViewMode(v as any)}
+              options={[
+                { label: 'Table', value: 'table' },
+                { label: 'Summary', value: 'summary' },
+              ]}
+            />
+            <Button
+              className="tk-chart-toggle"
+              type={showChartPanel ? 'primary' : 'default'}
+              icon={<BarChartOutlined />}
+              aria-pressed={showChartPanel}
+              aria-label={showChartPanel ? 'Hide charts' : 'Show charts'}
+              title={showChartPanel ? 'Hide charts' : 'Show charts'}
+              onClick={() => setShowChartPanel((v) => !v)}
+            />
+          </div>
+        </div>
+
+        <div className="tk-filters" data-tour="tk-filters">
+          <Select
+            mode="multiple"
+            allowClear
+            maxTagCount="responsive"
+            placeholder="Severity"
+            value={filters.severity}
+            options={severityOptions}
+            onChange={(values) => setFilterValues('severity', values)}
+            className="tk-filter"
           />
-          <Segmented
-            size="small"
-            value={viewMode}
-            onChange={(v) => setViewMode(v as any)}
-            options={[
-              { label: 'Table View', value: 'table' },
-              { label: 'Summary View', value: 'summary' },
-            ]}
+          <Select
+            mode="multiple"
+            allowClear
+            maxTagCount="responsive"
+            placeholder="Status"
+            value={filters.status}
+            options={statusOptions}
+            onChange={(values) => setFilterValues('status', values)}
+            className="tk-filter"
           />
-        </Space>
+          <Select
+            mode="multiple"
+            allowClear
+            maxTagCount="responsive"
+            placeholder="Owner"
+            value={filters.owner}
+            options={ownerOptions}
+            onChange={(values) => setFilterValues('owner', values)}
+            className="tk-filter"
+          />
+          <Select
+            mode="multiple"
+            allowClear
+            maxTagCount="responsive"
+            placeholder="SLA"
+            value={filters.sla}
+            options={slaOptions}
+            onChange={(values) => setFilterValues('sla', values as SlaBucket[])}
+            className="tk-filter"
+          />
+          {hasActiveFilters ? (
+            <Button type="link" className="tk-clear" onClick={clearFilters}>Clear filters</Button>
+          ) : null}
+        </div>
       </div>
 
       {showChartPanel && (
@@ -1018,48 +1030,12 @@ export default function SlaTicketListView(props: Props) {
       )}
 
       <div style={{ marginTop: 12 }}>
-        <Space wrap style={{ padding: '8px 0' }} data-tour="tk-batch">
-          <Button
-            onClick={openAssign}
-            disabled={disableBatchActions}
-            style={{ borderColor: '#93c5fd', color: disableBatchActions ? undefined : '#1d4ed8', fontWeight: 600 }}
-          >
-            Assign
-          </Button>
-          <Button
-            onClick={openEdit}
-            disabled={disableBatchActions}
-            style={{ borderColor: '#cbd5e1', color: disableBatchActions ? undefined : '#334155', fontWeight: 600 }}
-          >
-            Edit
-          </Button>
-          <Button
-            onClick={exportSelected}
-            disabled={disableBatchActions}
-            style={{ borderColor: '#93c5fd', color: disableBatchActions ? undefined : '#1d4ed8', fontWeight: 600 }}
-          >
-            Export
-          </Button>
-          <Button
-            onClick={confirmClose}
-            disabled={disableBatchActions}
-            style={{ borderColor: '#f59e0b', color: disableBatchActions ? undefined : '#92400e', fontWeight: 700 }}
-          >
-            Close
-          </Button>
-          <Button
-            danger
-            onClick={confirmDelete}
-            disabled={disableBatchActions}
-            style={{
-              background: disableBatchActions ? undefined : '#fff1f2',
-              borderColor: disableBatchActions ? undefined : '#fb7185',
-              color: disableBatchActions ? undefined : '#be123c',
-              fontWeight: 800,
-            }}
-          >
-            Delete
-          </Button>
+        <Space wrap className="tk-batch-bar" data-tour="tk-batch">
+          <Button className="tk-batch-btn tk-batch-assign" onClick={openAssign} disabled={disableBatchActions}>Assign</Button>
+          <Button className="tk-batch-btn tk-batch-edit" onClick={openEdit} disabled={disableBatchActions}>Edit</Button>
+          <Button className="tk-batch-btn tk-batch-export" onClick={exportSelected} disabled={disableBatchActions}>Export</Button>
+          <Button className="tk-batch-btn tk-batch-close" onClick={confirmClose} disabled={disableBatchActions}>Close</Button>
+          <Button className="tk-batch-btn tk-batch-delete" danger onClick={confirmDelete} disabled={disableBatchActions}>Delete</Button>
           <Typography.Text type="secondary">
             {hasSelection ? `${selectedIds.length} selected` : 'Select incidents to enable batch actions'}
           </Typography.Text>

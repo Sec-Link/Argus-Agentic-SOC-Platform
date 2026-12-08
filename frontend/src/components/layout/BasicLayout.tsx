@@ -8,6 +8,7 @@ import { isRouteModuleEnabled } from '../../modules/accounts/moduleState';
 import { permissionByKey, resolveRouteKey, type RouteKey } from '../../route';
 import HeaderBar from './Header';
 import Sidebar from './Sidebar';
+import PageHeader, { hasPageHeader } from './PageHeader';
 import AssistantWorkspace from '../../modules/aiAssistant/AssistantWorkspace';
 import { AssistantPageContextProvider } from '../../modules/aiAssistant/AssistantPageContext';
 
@@ -306,9 +307,11 @@ export default function BasicLayout({
   );
 
   const currentPerm = permissionByKey[selectedKey];
-  const content = !isRouteModuleEnabled(selectedKey, enabledModules)
+  const moduleEnabled = isRouteModuleEnabled(selectedKey, enabledModules);
+  const accessAllowed = moduleEnabled && canAccess(currentPerm, selectedKey);
+  const content = !moduleEnabled
     ? renderModuleDisabled()
-    : canAccess(currentPerm, selectedKey)
+    : accessAllowed
       ? children
       : renderDenied();
   const antdThemeConfig = useMemo(
@@ -496,7 +499,8 @@ export default function BasicLayout({
             />
           </Header>
           <Content style={{ minWidth: 0, padding: 24, overflowX: 'hidden', background: 'var(--bg-main)', color: 'var(--text-primary)' }}>
-            <div id="argus-page-content" key={pathname} className="siem-page-transition" style={{ minWidth: 0, maxWidth: '100%' }}>
+            <div id="argus-page-content" key={pathname} className="siem-page-transition argus-page" style={{ minWidth: 0, maxWidth: '100%' }}>
+              {accessAllowed && hasPageHeader(selectedKey, pathname) ? <PageHeader routeKey={selectedKey} /> : null}
               {content}
             </div>
           </Content>

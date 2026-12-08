@@ -136,7 +136,7 @@ const RegistrationApprovals: React.FC = () => {
   };
 
   return (
-    <Card title="Registration Approvals">
+    <Card>
       <Space direction="vertical" style={{ width: '100%' }} size={12}>
         <Space wrap>
           <Space data-tour="ra-auto">

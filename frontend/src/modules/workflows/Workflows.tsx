@@ -540,7 +540,7 @@ const Workflows: React.FC<WorkflowsProps> = ({ onNavigate, onVisualEditWorkflow 
           <a onClick={() => onVisualEditWorkflow?.(record.id)} style={{ fontWeight: 500 }}>
             {name}
           </a>
-          <span style={{ fontSize: 12, color: '#888' }}>
+          <span style={{ fontSize: 12, color: 'var(--ui-muted, #888)' }}>
             draft v{record.version}
             {record.published_version ? ` | published v${record.published_version}` : ''}
           </span>
@@ -588,7 +588,7 @@ const Workflows: React.FC<WorkflowsProps> = ({ onNavigate, onVisualEditWorkflow 
               )}
             </Space>
             {runInfo.hint && (
-              <span style={{ fontSize: 11, color: '#888' }}>{runInfo.hint}</span>
+              <span style={{ fontSize: 11, color: 'var(--ui-muted, #888)' }}>{runInfo.hint}</span>
             )}
           </Space>
         );
@@ -621,7 +621,7 @@ const Workflows: React.FC<WorkflowsProps> = ({ onNavigate, onVisualEditWorkflow 
       key: 'last_execution',
       render: (_: any, record: Workflow) => {
         if (!record.last_execution) {
-          return <span style={{ color: '#999' }}>Never</span>;
+          return <span style={{ color: 'var(--ui-muted, #999)' }}>Never</span>;
         }
         const exec = record.last_execution;
         return (
@@ -630,7 +630,7 @@ const Workflows: React.FC<WorkflowsProps> = ({ onNavigate, onVisualEditWorkflow 
               status={statusColors[exec.status] as any || 'default'}
               text={exec.status}
             />
-            <span style={{ fontSize: 11, color: '#888' }}>
+            <span style={{ fontSize: 11, color: 'var(--ui-muted, #888)' }}>
               {new Date(exec.started_at).toLocaleString()}
             </span>
           </Space>
@@ -785,7 +785,7 @@ const Workflows: React.FC<WorkflowsProps> = ({ onNavigate, onVisualEditWorkflow 
   const tableWidth = tableSizing.widths.reduce((total, width) => total + width, 0);
 
   return (
-    <div style={{ padding: 24 }}>
+    <div>
       {modalContextHolder}
 
       {/* Stats Cards */}
@@ -913,7 +913,7 @@ const Workflows: React.FC<WorkflowsProps> = ({ onNavigate, onVisualEditWorkflow 
       </Card>
 
       {/* Workflows Table */}
-      <Card title="Workflows" extra={<span>{workflows.length} items</span>}>
+      <Card extra={<span>{workflows.length} items</span>}>
         <div ref={tableContainerRef} data-tour="wf-table">
           <Table
             className="workflow-resizable-table"

@@ -403,7 +403,7 @@ export default function FloatingAssistant({ pathname, readonly = false, docked, 
           onKeyDown={(event) => { if (event.key === 'Escape') { event.stopPropagation(); close(); } }}
         >
           <header className={styles.header} style={{ borderColor: token.colorBorderSecondary }}>
-            <div className={styles.title}><Bot size={20} /><strong id="argus-ai-chat-title">Argus AI</strong><Tag color="blue">Page assistant</Tag></div>
+            <div className={styles.title}><span className={styles.titleIcon}><Bot size={18} /></span><strong id="argus-ai-chat-title">Argus AI</strong><Tag color="blue" className={styles.titleTag}>Page assistant</Tag></div>
             <div className={styles.headerActions}>
               <Button type="text" aria-label={showHistory ? 'Back to conversation' : 'Conversation history'}
                 title={showHistory ? 'Back to conversation' : 'Conversation history'} disabled={busy}
@@ -489,13 +489,13 @@ export default function FloatingAssistant({ pathname, readonly = false, docked, 
           <div className={styles.history} ref={historyRef} role="log" aria-live="polite" aria-label="AI conversation" aria-busy={loading}>
             {!messages.length && (
               <div className={styles.empty}>
-                <Bot size={34} color={token.colorPrimary} />
+                <span className={styles.emptyIcon}><Bot size={30} color={token.colorPrimary} /></span>
                 <Typography.Title level={5}>How can I help with this page?</Typography.Title>
                 <Typography.Text type="secondary">The coordinator can delegate to enabled agents and use your configured skills, MCP and HTTP tools. Mention @name to choose specialists. Answers and execution steps appear as they arrive. External tools follow their configured approval settings.</Typography.Text>
               </div>
             )}
             {messages.map((item, index) => (
-              <div key={index} className={styles.message} style={{ background: item.role === 'user' ? token.colorPrimaryBg : token.colorFillAlter }}>
+              <div key={index} className={`${styles.message} ${item.role === 'user' ? styles.user : styles.assistant}`} style={{ background: item.role === 'user' ? token.colorPrimaryBg : token.colorFillAlter }}>
                 <Typography.Text strong>{item.role === 'user' ? reviewing ? conversation?.owner.username : 'You' : 'Argus AI'}</Typography.Text>
                 {item.role === 'assistant' && item.modelSnapshot && <Tag title={item.modelSnapshot.model} style={{ marginInlineStart: 8, maxWidth: '100%', whiteSpace: 'normal' }}>{item.modelSnapshot.name} · {item.modelSnapshot.model}</Tag>}
                 {item.pageContext && <details className={styles.steps}>
