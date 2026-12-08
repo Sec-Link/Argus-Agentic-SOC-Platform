@@ -1,0 +1,9 @@
+.frame {
+  display: block;
+  width: 100%;
+  height: clamp(200px, 45dvh, 460px);
+  box-sizing: border-box;
+  border: 1px solid var(--assistant-border);
+  border-radius: 6px;
+  background: var(--assistant-surface);
+}
