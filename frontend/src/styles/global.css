@@ -1236,7 +1236,7 @@ html, body {
     repeating-linear-gradient(-60deg, rgba(120, 170, 255, 0.07) 0 1px, transparent 1px 26px),
     repeating-linear-gradient(0deg, rgba(8, 16, 32, 0.88) 0 2px, rgba(8, 16, 32, 0.88) 2px, transparent 3px, transparent 6px);
   opacity: 0.72;
-  animation: htbGridDrift 22s linear infinite;
+  animation: htbGridDrift 22s ease-in-out infinite alternate;
 }
 
 .login-cyber-bg-grid {
@@ -1254,7 +1254,7 @@ html, body {
   border-radius: 999px;
   filter: blur(34px);
   opacity: 0.26;
-  animation: htbGlowPulse 6s ease-in-out infinite;
+  will-change: transform;
 }
 
 .login-cyber-glow-a {
@@ -1263,6 +1263,7 @@ html, body {
   left: 8%;
   top: 10%;
   background: rgba(122, 171, 255, 0.9);
+  animation: argusGlowWanderA 47s ease-in-out infinite;
 }
 
 .login-cyber-glow-b {
@@ -1271,7 +1272,16 @@ html, body {
   right: 6%;
   bottom: 6%;
   background: rgba(82, 147, 255, 0.82);
-  animation-delay: 1s;
+  animation: argusGlowWanderB 61s ease-in-out infinite;
+}
+
+/* Canvas layer (LoginWave.tsx): dot field with a wave travelling top-left -> bottom-right. */
+.login-cyber-wave {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
 .login-cyber-card {
@@ -1479,6 +1489,31 @@ html, body {
 @keyframes htbNoisePulse {
   0%, 100% { opacity: 0.18; transform: scale(1); }
   50% { opacity: 0.27; transform: scale(1.03); }
+}
+
+/* Slow, irregular drift for the two soft glows: different path and period each,
+   so they never fall into a repeating rhythm. Transform-only. */
+@keyframes argusGlowWanderA {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  17%  { transform: translate3d(38vw, 12vh, 0) scale(1.15); }
+  34%  { transform: translate3d(22vw, 52vh, 0) scale(0.9); }
+  53%  { transform: translate3d(62vw, 38vh, 0) scale(1.2); }
+  71%  { transform: translate3d(14vw, 24vh, 0) scale(1); }
+  88%  { transform: translate3d(46vw, 66vh, 0) scale(1.1); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes argusGlowWanderB {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  21%  { transform: translate3d(-34vw, -18vh, 0) scale(0.92); }
+  38%  { transform: translate3d(-58vw, -46vh, 0) scale(1.18); }
+  57%  { transform: translate3d(-20vw, -62vh, 0) scale(1); }
+  76%  { transform: translate3d(-48vw, -12vh, 0) scale(1.12); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-cyber-glow { animation: none !important; }
 }
 
 @keyframes htbGlowPulse {
@@ -2692,4 +2727,71 @@ html, body {
   .argus-tour .ant-tour-content { animation: none; }
   .argus-tour .argus-tour-progress i,
   .argus-tour .ant-tour-buttons .ant-btn { transition: none; }
+}
+
+/* ───────── Login: same type and control language as the dashboard (colors unchanged) ───────── */
+.login-cyber-card {
+  font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+.login-cyber-card .login-title-text {
+  font-weight: 500;
+  letter-spacing: 0.005em;
+}
+.login-cyber-card .ant-form-item-label > label {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+.login-cyber-card .ant-input,
+.login-cyber-card .ant-input-affix-wrapper {
+  font-size: 14px;
+}
+.login-cyber-card .ant-input-affix-wrapper {
+  height: 42px;
+  padding: 0 14px;
+  border-radius: 12px;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.login-cyber-card .ant-input-affix-wrapper .ant-input {
+  height: auto;
+  background: transparent !important;
+}
+.login-cyber-card .ant-input-affix-wrapper:hover,
+.login-cyber-card .ant-input-affix-wrapper-focused {
+  border-color: #4c9dff !important;
+  box-shadow: 0 0 0 3px rgba(76, 157, 255, 0.16);
+}
+.login-cyber-card .ant-segmented {
+  padding: 4px;
+  border-radius: 12px;
+}
+.login-cyber-card .ant-segmented-item,
+.login-cyber-card .ant-segmented-thumb {
+  border-radius: 9px;
+}
+.login-cyber-card .ant-segmented-item-label {
+  min-height: 34px;
+  line-height: 34px;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.login-cyber-card .ant-btn-primary {
+  height: 42px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 10px 22px -10px rgba(58, 117, 242, 0.7);
+  transition: box-shadow 160ms ease, transform 160ms ease, filter 160ms ease;
+}
+.login-cyber-card .ant-btn-primary:not(:disabled):hover {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 14px 26px -10px rgba(58, 117, 242, 0.8);
+}
+.login-cyber-card .ant-btn-primary:not(:disabled):active {
+  transform: translateY(0);
 }

@@ -45,7 +45,7 @@ logger = logging.getLogger(__name__)
 # past 90 days) rather than truncating by count. ALERT_LIST_MAX is only a safety
 # ceiling to guard against unbounded result sets. The frontend paginates the
 # returned set client-side.
-ALERT_LIST_WINDOW_DAYS = int(os.environ.get('ALERT_LIST_WINDOW_DAYS', '90'))
+ALERT_LIST_WINDOW_DAYS = int(os.environ.get('ALERT_LIST_WINDOW_DAYS', '365'))
 ALERT_LIST_MAX = int(os.environ.get('ALERT_LIST_MAX', '20000'))
 
 
