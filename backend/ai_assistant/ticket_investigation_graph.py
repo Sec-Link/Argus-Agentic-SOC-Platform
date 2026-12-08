@@ -20,6 +20,7 @@ from langgraph.graph import END, START, StateGraph
 from jsonschema import validate, ValidationError
 
 from .chat_errors import safe_chat_error
+from .model_client import ModelCallError
 from .models import TicketInvestigationGoal, TicketInvestigationMessage, TicketInvestigationRun
 from .ticket_investigation_agent import run_investigation_turn
 from .ticket_investigation_runtime import event, record_trace
@@ -220,6 +221,8 @@ def _planner(state: InvestigationState) -> dict[str, Any]:
             trace=result.get("trace") or [],
         )
         record_trace(session=planner.session, run=planner, message=assistant_message, trace=result.get("trace"))
+        if any(item.get("type") == "max_iterations" for item in result.get("trace") or []):
+            raise ModelCallError("Planner reached the configured model round limit", code="iteration_limit")
         planner.refresh_from_db()
         if pending_results(planner.session) or not planner.result.get("action"):
             raise RuntimeError("Planner did not consume pending results and save a next-step decision; durable records are retained for resume.")

@@ -12,6 +12,7 @@ import json
 
 from .chat_agent import run_chat_agent
 from .external_tool_policy import saved_mcp_config
+from .execution_settings import get_execution_limits
 from .ticket_investigation_contracts import readers, snapshot, pending_results
 
 
@@ -28,7 +29,10 @@ ROLE_INSTRUCTIONS = {
         "ordered investigation plan. Every step must name the evidence it needs and the condition that "
         "would close it. Create a Worker task for each investigation direction that needs execution. "
         "Give every Worker a clear title and objective with its evidence target, scope, and completion "
-        "condition. Worker tasks are durable and will be scheduled after this planning turn."
+        "condition. Worker tasks are durable and will be scheduled after this planning turn. "
+        "Delegate evidence searches and log queries to Workers instead of spending this planning turn "
+        "collecting evidence. Create the needed Worker tasks and save decide_investigation_next_step "
+        "before returning."
         " Reviewer, Finding Explainer and Reporter are automatic graph stages: do not create Workers "
         "for their review/report responsibilities. Choose the number of evidence directions from the case. "
         "Use stable question_key/source_key/method_key values when creating tasks."
@@ -117,12 +121,15 @@ def run_investigation_turn(*, run, actor, message: str, overrides: dict, model_g
         "Do not repeat the same question/source/method without new evidence or changed capability.",
     ])
     turn_overrides = dict(overrides or {})
+    if "max_iterations" not in turn_overrides:
+        turn_overrides["max_iterations"] = get_execution_limits().max_iterations
     if not records_only:
         # Refresh per role turn so new connections and access changes apply to
         # continuations as well as the initial Main Agent request.
         turn_overrides["mcp"] = saved_mcp_config(actor)
     return run_chat_agent(
         message,
+        user=actor,
         history_messages=history,
         overrides=turn_overrides,
         system_prompt_extra=system_prompt_extra,
