@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Button, Select, Tag } from 'antd';
 import dayjs from 'dayjs';
 import type { TicketInvestigationRun, TicketInvestigationSession } from 'services/tickets';
+import { investigationWorkerNumbers } from './investigationWorkerNumbers';
 import styles from './TicketLayout.module.css';
 
 type Props = {
@@ -22,7 +23,8 @@ const roundLabel = (round: number) => round ? `Round ${round}` : 'Unassigned';
 
 export default function TicketPlannerOutline({ session, planner, onSelectRun }: Props) {
   const [chosenRound, setChosenRound] = useState<number | null>(null);
-  const workers = (session.runs || []).filter((run) => run.role === 'worker' && (!run.parent_id || run.parent_id === planner.id));
+  const workers = (session.runs || []).filter((run) => run.role === 'worker' && !run.synthesis?.withdrawn_reason && (!run.parent_id || run.parent_id === planner.id));
+  const workerNumbers = investigationWorkerNumbers(session.runs || []);
   const rounds = [...new Set(workers.map(roundOf))].sort((a, b) => a - b);
   const selectedRound = chosenRound !== null && rounds.includes(chosenRound) ? chosenRound : rounds[rounds.length - 1] || 0;
   const roundIndex = rounds.indexOf(selectedRound);
@@ -50,12 +52,12 @@ export default function TicketPlannerOutline({ session, planner, onSelectRun }: 
           <tbody>{workers.filter((worker) => roundOf(worker) === selectedRound).map((worker) => {
             const plan = worker.synthesis?.plan;
             const assignment = worker.synthesis?.assignment;
-            const number = workers.findIndex((run) => run.id === worker.id) + 1;
+            const number = workerNumbers.get(worker.id);
             return <tr key={worker.id}>
               <td><strong>{plan?.priority || 'Not recorded'}</strong></td>
               <td>{plan?.capability || <span className={styles.ticketPlannerMuted}>Capability not specified</span>}{assignment?.method_key ? <small>Method: {assignment.method_key}</small> : null}</td>
               <td>
-                <button type="button" className={styles.ticketPlannerAction} onClick={() => onSelectRun(worker.id)}>#{number}. {worker.title}</button>
+                <button type="button" className={styles.ticketPlannerAction} onClick={() => onSelectRun(worker.id)}>{number ? `${number} · ` : ''}{worker.title}</button>
                 <Tag>{statusText[worker.status]}</Tag>
                 <details><summary>Rationale and parameters</summary>
                   {plan?.reason ? <p>{plan.reason}</p> : null}

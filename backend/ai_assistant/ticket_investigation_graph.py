@@ -69,6 +69,32 @@ def _record_failure(run: TicketInvestigationRun, actor, exc: Exception) -> None:
     event(session=run.session, run=run, event_type="role_failed", title=f"{run.title} failed", content=diagnostic["message"])
 
 
+def _validate_worker_round(workers: list[TicketInvestigationRun], requested_round: int) -> None:
+    """Only queue a round before it starts, or advance after the last round settles."""
+    active_statuses = {"open", "running", "paused", "failed"}
+    active = [row for row in workers if row.status in active_statuses]
+    planned = [
+        (row, (row.synthesis or {}).get("plan", {}).get("round_number"))
+        for row in workers
+        if not (row.status == "cancelled" and not row.result)
+    ]
+    numbered = [(row, number) for row, number in planned if isinstance(number, int) and number > 0]
+    latest_round = max((number for _, number in numbered), default=0)
+    if active:
+        active_rounds = {
+            (row.synthesis or {}).get("plan", {}).get("round_number")
+            for row in active
+        }
+        if len(active_rounds) != 1 or next(iter(active_rounds)) != latest_round:
+            raise ToolException("Existing queued or running Workers span rounds; finish or cancel the earlier round before creating more work.")
+        if requested_round != latest_round:
+            raise ToolException(f"Round {latest_round} is still active. Do not create Round {requested_round} until all its Workers settle and Planner consumes their results.")
+        if any(row.status != "open" for row, number in numbered if number == latest_round):
+            raise ToolException(f"Round {latest_round} has started. Finish its queued Workers before creating more tasks.")
+    elif requested_round != latest_round + 1:
+        raise ToolException(f"The next Worker round must be Round {latest_round + 1}.")
+
+
 def _planner_tools(planner: TicketInvestigationRun, actor) -> list[StructuredTool]:
     """Return durable goal and intent mutations available only to the Planner."""
 
@@ -79,11 +105,12 @@ def _planner_tools(planner: TicketInvestigationRun, actor) -> list[StructuredToo
             raise ToolException("Worker title must contain 1-180 characters.")
         if not 1 <= len(clean_objective) <= 4000:
             raise ToolException("Worker objective must contain 1-4000 characters.")
-        if plan is not None:
-            try:
-                validate(plan, PLAN_ROW)
-            except ValidationError:
-                raise ToolException("Supply a valid investigation plan row.") from None
+        if plan is None:
+            raise ToolException("Supply an investigation plan row with the current round_number.")
+        try:
+            validate(plan, PLAN_ROW)
+        except ValidationError:
+            raise ToolException("Supply a valid investigation plan row.") from None
 
         with transaction.atomic():
             current = TicketInvestigationRun.objects.select_related("session").select_for_update().get(id=planner.id)
@@ -96,9 +123,13 @@ def _planner_tools(planner: TicketInvestigationRun, actor) -> list[StructuredToo
             }.items()}
             if any(not value or len(value) > 240 for value in assignment.values()):
                 raise ToolException("Question, source and method keys must be nonempty and at most 240 characters.")
-            for existing in current.session.runs.filter(role="worker"):
+            existing_workers = list(current.session.runs.filter(role="worker").order_by("created_at", "id"))
+            for existing in existing_workers:
+                if existing.synthesis.get("withdrawn_reason") == "premature_round":
+                    continue
                 if existing.synthesis.get("assignment") == assignment:
                     raise ToolException(f"This question/source/method already has Worker {existing.id}. Read its result; change the source or method only for a material reason.")
+            _validate_worker_round(existing_workers, plan["round_number"])
             worker = TicketInvestigationRun.objects.create(
                 session=current.session,
                 parent=current,
@@ -201,13 +232,14 @@ def _planner(state: InvestigationState) -> dict[str, Any]:
         planner.result = {}
         planner.save(update_fields=["status", "result", "updated_at"])
         event(session=planner.session, run=planner, event_type="planner_started", title="Planner pass started", content=message)
+        planner_tools = _planner_tools(planner, actor)
         result = run_investigation_turn(
             run=planner,
             actor=actor,
             message=message,
             overrides=state["overrides"],
             model_guard=state.get("model_guard"),
-            extra_tools=_planner_tools(planner, actor),
+            extra_tools=planner_tools,
         )
         planner.refresh_from_db()
         if not _is_active(planner):
@@ -224,8 +256,18 @@ def _planner(state: InvestigationState) -> dict[str, Any]:
         if any(item.get("type") == "max_iterations" for item in result.get("trace") or []):
             raise ModelCallError("Planner reached the configured model round limit", code="iteration_limit")
         planner.refresh_from_db()
+        if not _is_active(planner):
+            return {"phase": "halt"}
+        if not pending_results(planner.session) and not planner.result.get("action") and planner.session.runs.filter(role="worker", status="open").exists():
+            decision_tool = next(item for item in planner_tools if item.name == "decide_investigation_next_step")
+            decision_tool.invoke({
+                "action": "continue_investigation",
+                "reason": "Continue the already queued Worker tasks in the current round before planning another round.",
+                "required_material": "",
+            })
+            planner.refresh_from_db()
         if pending_results(planner.session) or not planner.result.get("action"):
-            raise RuntimeError("Planner did not consume pending results and save a next-step decision; durable records are retained for resume.")
+            raise ModelCallError("Planner did not complete the required result review and decision", code="planner_contract_incomplete")
         if planner.result["action"] == "continue_investigation" and not planner.session.runs.filter(role="worker", status="open").exists():
             raise RuntimeError("Planner chose to continue but queued no distinct work.")
         planner.status = "completed"
@@ -321,6 +363,8 @@ def _worker(state: InvestigationState) -> dict[str, Any]:
             )
             record_trace(session=worker.session, run=worker, message=settlement_message, trace=settlement.get("trace"))
             worker.refresh_from_db()
+            if not _is_active(worker):
+                return {"phase": "halt"}
             if not worker.result.get("outcome"):
                 raise RuntimeError("Worker returned dialogue without settling its structured result.")
             worker.status = {"answered": "completed", "blocked": "blocked", "exhausted": "exhausted"}[worker.result["outcome"]]

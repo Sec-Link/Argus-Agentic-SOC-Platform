@@ -7,6 +7,7 @@ import type { SlaTicketAttachment, SlaTicketDetail, SlaTicketHandleLog, SlaTicke
 import { aiAssistantChat, askTicketInvestigationSideQuestion, cancelTicketInvestigationSideQuestion, clearSlaTicketAiChatHistory, clearTicketInvestigationSideQuestions, controlTicketInvestigationRun, createTicketInvestigation, fetchSlaTicketAiChatHistory, fetchSlaTicketHandleLogs, fetchSlaTicketFieldChoices, fetchTicketCallablePlaybooks, fetchTicketInvestigation, fetchTicketInvestigationSideQuestions, fetchTicketInvestigations, fetchTicketPlaybookWorkplan, generateSlaTicketAiAssistant, generateSlaTicketAiMention, invokeTicketCallablePlaybook, resolveSlaTicket, sendTicketInvestigationMessage, sendTicketInvestigationWorkerFeedback, toggleSlaTicketPending, type TicketInvestigationRun, type TicketInvestigationSession, type TicketInvestigationSideConversation, updateSlaTicket } from 'services/tickets';
 import TicketInvestigationGraph from './TicketInvestigationGraph';
 import TicketPlannerOutline from './TicketPlannerOutline';
+import { investigationWorkerNumbers } from './investigationWorkerNumbers';
 import { TicketSessionMessage, TicketSessionNavigation, TicketSessionSender } from './TicketSessionChat';
 import { TicketInvestigationEvents, TicketInvestigationTools } from './TicketInvestigationTools';
 import { useAssistantPermissionPreview, useRegisterAssistantContext } from '../../aiAssistant/AssistantPageContext';
@@ -456,11 +457,13 @@ export default function SlaTicketDetailView(props: Props) {
   const [chatInput, setChatInput] = useState('');
   const [investigationSessions, setInvestigationSessions] = useState<TicketInvestigationSession[]>([]);
   const [activeInvestigation, setActiveInvestigation] = useState<TicketInvestigationSession | null>(null);
+  const activeInvestigationIdRef = useRef('');
   const [activeInvestigationRunId, setActiveInvestigationRunId] = useState('');
   const [investigationPane, setInvestigationPane] = useState<'run' | 'organization' | 'goals' | 'runtime'>('run');
   const [plannerView, setPlannerView] = useState<'plan' | 'history'>('plan');
   const [investigationLoading, setInvestigationLoading] = useState(false);
   const [investigationSending, setInvestigationSending] = useState(false);
+  const [investigationResumePending, setInvestigationResumePending] = useState(false);
   const [investigationError, setInvestigationError] = useState('');
   const [investigationDraft, setInvestigationDraft] = useState('');
   const [sideQuestionOpen, setSideQuestionOpen] = useState(false);
@@ -619,6 +622,7 @@ export default function SlaTicketDetailView(props: Props) {
     setChatMessages([]);
     setChatInput('');
     setInvestigationSessions([]);
+    activeInvestigationIdRef.current = '';
     setActiveInvestigation(null);
     setActiveInvestigationRunId('');
     setInvestigationPane('run');
@@ -1349,18 +1353,18 @@ export default function SlaTicketDetailView(props: Props) {
   useRegisterAssistantContext(assistantContext);
 
   const applyInvestigation = (next: TicketInvestigationSession, preferredRunId = '') => {
+    activeInvestigationIdRef.current = next.id;
     setActiveInvestigation(next);
     setInvestigationSessions((previous) => {
       const summary = { ...next, runs: undefined };
       const remaining = previous.filter((item) => item.id !== next.id);
       return [summary, ...remaining];
     });
-    const nextRun = preferredRunId && next.runs?.some((run) => run.id === preferredRunId)
+    setActiveInvestigationRunId((currentRunId) => preferredRunId && next.runs?.some((run) => run.id === preferredRunId)
       ? preferredRunId
-      : activeInvestigationRunId && next.runs?.some((run) => run.id === activeInvestigationRunId)
-        ? activeInvestigationRunId
-        : next.runs?.find((run) => run.role === 'main')?.id || next.runs?.[0]?.id || '';
-    setActiveInvestigationRunId(nextRun);
+      : currentRunId && next.runs?.some((run) => run.id === currentRunId)
+        ? currentRunId
+        : next.runs?.find((run) => run.role === 'main')?.id || next.runs?.[0]?.id || '');
   };
 
   const loadInvestigations = async (selectFirst = false) => {
@@ -1376,7 +1380,10 @@ export default function SlaTicketDetailView(props: Props) {
       }
     } catch (err: any) {
       const detail = err?.response?.data?.detail || err?.response?.data?.error;
-      setInvestigationError(detail ? String(detail) : 'Could not load investigation sessions.');
+      const status = err?.response?.status;
+      setInvestigationError(detail ? String(detail) : [502, 503, 504].includes(status)
+        ? `Investigation service temporarily unavailable (${status}). Use Reload sessions to retry.`
+        : 'Could not load investigation sessions. Use Reload sessions to retry.');
     } finally {
       setInvestigationLoading(false);
     }
@@ -1461,6 +1468,7 @@ export default function SlaTicketDetailView(props: Props) {
     try {
       const detail = await controlTicketInvestigationRun(ticket.ticket_number, activeInvestigation.id, run.id, action);
       applyInvestigation(detail, run.id);
+      if (action === 'resume') setInvestigationResumePending(true);
     } catch (err: any) {
       const detail = err?.response?.data?.detail || err?.response?.data?.error;
       setInvestigationError(detail ? String(detail) : 'Could not update the Worker state.');
@@ -1570,9 +1578,16 @@ export default function SlaTicketDetailView(props: Props) {
   };
 
   const selectedInvestigationRun = activeInvestigation?.runs?.find((run) => run.id === activeInvestigationRunId) || null;
+  const workerNumbers = useMemo(() => investigationWorkerNumbers(activeInvestigation?.runs || []), [activeInvestigation?.runs]);
   useEffect(() => { setPlannerView('plan'); }, [activeInvestigation?.id, activeInvestigationRunId]);
   const activeInvestigationRun = investigationPane === 'run' ? selectedInvestigationRun : null;
-  const investigationRunsByRole = (role: TicketInvestigationRun['role']) => activeInvestigation?.runs?.filter((run) => run.role === role) || [];
+  const sessionRuns = activeInvestigation?.runs || [];
+  const sessionControlRun = (['running', 'failed', 'paused', 'cancelled'] as const).map((status) =>
+    sessionRuns.find((run) => run.role === 'worker' && run.status === status)
+      || sessionRuns.find((run) => run.role === 'planner' && run.status === status),
+  ).find(Boolean);
+  const investigationRunsByRole = (role: TicketInvestigationRun['role']) => activeInvestigation?.runs?.filter((run) =>
+    run.role === role && !run.synthesis?.withdrawn_reason) || [];
   const mainInvestigationStarted = Boolean(investigationRunsByRole('main').some((run) => run.messages.some((message) => message.role === 'user')));
   const plannerAwaitingMain = activeInvestigationRun?.role === 'planner' && !mainInvestigationStarted;
   const runStatusBadge = (run: TicketInvestigationRun) => {
@@ -1637,6 +1652,8 @@ export default function SlaTicketDetailView(props: Props) {
         ? 'System Events · Runtime'
         : activeInvestigationRun?.role === 'main'
           ? `Main Agent · Session #${activeInvestigation?.sequence || ''}`
+          : activeInvestigationRun?.role === 'worker'
+            ? `Worker ${workerNumbers.get(activeInvestigationRun.id) || ''} · ${activeInvestigationRun.title.replace(/^Worker · /, '')}`
           : activeInvestigationRun?.title || 'Select or create a session';
   const sideQuestionParent = activeInvestigationRun && ['main', 'planner', 'worker'].includes(activeInvestigationRun.role) ? activeInvestigationRun : null;
   const sideQuestionRunning = Boolean(sideConversation?.messages.some((item) => item.role === 'user' && ['queued', 'running'].includes(item.status)));
@@ -1724,20 +1741,33 @@ export default function SlaTicketDetailView(props: Props) {
 
   const investigationGraphRunning = Boolean(activeInvestigation?.runs?.some((run) => run.status === 'running'));
   useEffect(() => {
-    if (!activeInvestigation || !investigationGraphRunning) return undefined;
+    if (!activeInvestigation || (!investigationGraphRunning && !investigationResumePending)) return undefined;
+    let attempts = 0;
+    let requestPending = false;
+    const sessionId = activeInvestigation.id;
     const timer = window.setInterval(async () => {
+      if (requestPending) return;
+      requestPending = true;
       try {
-        const detail = await fetchTicketInvestigation(ticket.ticket_number, activeInvestigation.id);
-        applyInvestigation(detail, activeInvestigationRunId);
+        const detail = await fetchTicketInvestigation(ticket.ticket_number, sessionId);
+        if (activeInvestigationIdRef.current !== sessionId) return;
+        applyInvestigation(detail);
+        attempts += 1;
+        if (investigationResumePending && (detail.runs?.some((run) => run.status === 'running') || attempts >= 10)) {
+          setInvestigationResumePending(false);
+        }
       } catch {
         // Preserve the current transcript while a background graph refresh is temporarily unavailable.
+      } finally {
+        requestPending = false;
       }
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [activeInvestigation?.id, activeInvestigationRunId, investigationGraphRunning, ticket.ticket_number]);
+  }, [activeInvestigation?.id, investigationGraphRunning, investigationResumePending, ticket.ticket_number]);
 
   const roleNavigationItems = (runs: TicketInvestigationRun[]) => runs.map((run) => ({
-    key: run.id, icon: runStatusBadge(run), label: run.role === 'worker' ? `#${run.title.replace(/^Worker · /, '')}` : run.title,
+    key: run.id, icon: runStatusBadge(run), label: run.role === 'worker'
+      ? `${workerNumbers.get(run.id) || ''} · ${run.title.replace(/^Worker · /, '')}` : run.title,
   }));
   const selectedRoleKey = investigationPane === 'run' ? activeInvestigationRunId || '' : '';
 
@@ -1821,18 +1851,19 @@ export default function SlaTicketDetailView(props: Props) {
               <div className={layoutStyles.ticketSessionHeaderActions}>
                 <div className={layoutStyles.ticketSessionModel}>{aiModelSelector}</div>
                 <span>{investigationSending ? 'Running · Please wait' : activeInvestigationRun?.status === 'paused' ? 'Read-only' : investigationPane === 'run' ? 'Interactive' : 'Read-only view'}</span>
+                {sessionControlRun ? <Button size="small" danger={sessionControlRun.status === 'running'}
+                  title={sessionControlRun.status === 'running' ? 'Stop after the current model request returns. Saved work is preserved.' : undefined}
+                  disabled={investigationSending || investigationLoading}
+                  onClick={() => void controlInvestigationRun(sessionControlRun, sessionControlRun.status === 'running' ? 'cancel' : 'resume')}>
+                  {sessionControlRun.status === 'running' ? 'Stop investigation' : sessionControlRun.status === 'failed' ? 'Retry investigation' : 'Resume investigation'}
+                </Button> : null}
                 <details className={layoutStyles.ticketSessionOptions}>
                   <summary>Session details</summary>
                   <div className={layoutStyles.ticketSessionOptionsBody}>
                   <Button size="small" onClick={() => void loadInvestigations()} loading={investigationLoading}>Reload sessions</Button>
-                  {activeInvestigationRun && ['planner', 'worker'].includes(activeInvestigationRun.role) && activeInvestigationRun.status !== 'cancelled' ? (
-                    <>
-                      {activeInvestigationRun.status === 'paused'
-                        ? <Button size="small" onClick={() => void controlInvestigationRun(activeInvestigationRun, 'resume')}>Resume {activeInvestigationRun.role === 'planner' ? 'Planner' : 'Worker'}</Button>
-                        : <Button size="small" onClick={() => void controlInvestigationRun(activeInvestigationRun, 'pause')}>Pause {activeInvestigationRun.role === 'planner' ? 'Planner' : 'Worker'}</Button>}
-                      <Button size="small" danger onClick={() => void controlInvestigationRun(activeInvestigationRun, 'cancel')}>Cancel {activeInvestigationRun.role === 'planner' ? 'Planner' : 'Worker'}</Button>
-                    </>
-                  ) : null}
+                  {activeInvestigationRun && ['planner', 'worker'].includes(activeInvestigationRun.role) && activeInvestigationRun.status === 'running'
+                    ? <Button size="small" disabled={investigationSending} onClick={() => void controlInvestigationRun(activeInvestigationRun, 'pause')}>Pause selected {activeInvestigationRun.role}</Button>
+                    : null}
                   </div>
                 </details>
               </div>

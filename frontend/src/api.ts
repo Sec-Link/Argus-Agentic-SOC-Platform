@@ -862,6 +862,7 @@ export type TicketInvestigationRun = {
   synthesis?: {
     reason?: string;
     result_hash?: string;
+    withdrawn_reason?: string;
     assignment?: { question_key?: string; source_key?: string; method_key?: string };
     plan?: { priority: 'P1' | 'P2' | 'P3'; capability: string; reason: string; start_condition: string; artifacts: string[]; expected_output: string; round_number: number };
   };
@@ -904,8 +905,23 @@ export type TicketInvestigationSideConversation = {
 
 const ticketInvestigationBase = (ticketNumber: string) => `/ai-assistant/tickets/${encodeURIComponent(ticketNumber)}/investigations`;
 
+async function getTicketInvestigation<T>(path: string): Promise<T> {
+  let retries = 0;
+  while (true) {
+    try {
+      return (await client.get<T>(path)).data;
+    } catch (error) {
+      const transient = axios.isAxiosError(error) && error.code !== 'ERR_CANCELED'
+        && (!error.response || [502, 503, 504].includes(error.response.status));
+      if (!transient || retries >= 2) throw error;
+      retries += 1;
+      await new Promise<void>((resolve) => setTimeout(resolve, retries * 300));
+    }
+  }
+}
+
 export async function fetchTicketInvestigations(ticketNumber: string): Promise<{ results: TicketInvestigationSession[] }> {
-  return (await client.get(`${ticketInvestigationBase(ticketNumber)}/`)).data;
+  return getTicketInvestigation(`${ticketInvestigationBase(ticketNumber)}/`);
 }
 
 export async function createTicketInvestigation(ticketNumber: string, payload: { model_profile_id?: string; title?: string } = {}): Promise<TicketInvestigationSession> {
@@ -913,7 +929,7 @@ export async function createTicketInvestigation(ticketNumber: string, payload: {
 }
 
 export async function fetchTicketInvestigation(ticketNumber: string, sessionId: string): Promise<TicketInvestigationSession> {
-  return (await client.get(`${ticketInvestigationBase(ticketNumber)}/${encodeURIComponent(sessionId)}/`)).data;
+  return getTicketInvestigation(`${ticketInvestigationBase(ticketNumber)}/${encodeURIComponent(sessionId)}/`);
 }
 
 export async function createTicketInvestigationWorker(ticketNumber: string, sessionId: string, payload: { objective: string; title?: string; parent_id?: string }): Promise<TicketInvestigationSession> {

@@ -49,7 +49,7 @@ const buildGraph = (session: TicketInvestigationSession) => {
     summary: `Ticket ${session.ticket_number} · persistent investigation session`,
     status: session.runs?.some((run) => run.status === 'running') ? 'running' : session.runs?.some((run) => run.status === 'failed') ? 'failed' : 'completed', raw: session,
   });
-  const runs = session.runs || [];
+  const runs = (session.runs || []).filter((run) => !run.synthesis?.withdrawn_reason);
   for (const run of runs) {
     const kind: GraphKind = run.role === 'main' ? 'goal' : run.role === 'planner' || run.role === 'worker' ? 'intent' : 'note';
     add({ id: `run:${run.id}`, type: kind, title: run.title, summary: run.objective || `${run.role} investigation lane`, status: run.status, raw: run });
