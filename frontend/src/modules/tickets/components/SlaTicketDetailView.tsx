@@ -1851,19 +1851,21 @@ export default function SlaTicketDetailView(props: Props) {
               <div className={layoutStyles.ticketSessionHeaderActions}>
                 <div className={layoutStyles.ticketSessionModel}>{aiModelSelector}</div>
                 <span>{investigationSending ? 'Running · Please wait' : activeInvestigationRun?.status === 'paused' ? 'Read-only' : investigationPane === 'run' ? 'Interactive' : 'Read-only view'}</span>
-                {sessionControlRun ? <Button size="small" danger={sessionControlRun.status === 'running'}
-                  title={sessionControlRun.status === 'running' ? 'Stop after the current model request returns. Saved work is preserved.' : undefined}
-                  disabled={investigationSending || investigationLoading}
-                  onClick={() => void controlInvestigationRun(sessionControlRun, sessionControlRun.status === 'running' ? 'cancel' : 'resume')}>
-                  {sessionControlRun.status === 'running' ? 'Stop investigation' : sessionControlRun.status === 'failed' ? 'Retry investigation' : 'Resume investigation'}
+                {sessionControlRun?.status === 'running' ? <>
+                  <Button size="small" disabled={investigationSending || investigationLoading}
+                    title="Pause after the current model request returns. Saved work is preserved."
+                    onClick={() => void controlInvestigationRun(sessionControlRun, 'pause')}>Pause investigation</Button>
+                  <Button size="small" danger disabled={investigationSending || investigationLoading}
+                    title="Stop after the current model request returns. Saved work is preserved."
+                    onClick={() => void controlInvestigationRun(sessionControlRun, 'cancel')}>Stop investigation</Button>
+                </> : sessionControlRun ? <Button size="small" disabled={investigationSending || investigationLoading}
+                  onClick={() => void controlInvestigationRun(sessionControlRun, 'resume')}>
+                  {sessionControlRun.status === 'failed' ? 'Retry investigation' : 'Resume investigation'}
                 </Button> : null}
                 <details className={layoutStyles.ticketSessionOptions}>
                   <summary>Session details</summary>
                   <div className={layoutStyles.ticketSessionOptionsBody}>
                   <Button size="small" onClick={() => void loadInvestigations()} loading={investigationLoading}>Reload sessions</Button>
-                  {activeInvestigationRun && ['planner', 'worker'].includes(activeInvestigationRun.role) && activeInvestigationRun.status === 'running'
-                    ? <Button size="small" disabled={investigationSending} onClick={() => void controlInvestigationRun(activeInvestigationRun, 'pause')}>Pause selected {activeInvestigationRun.role}</Button>
-                    : null}
                   </div>
                 </details>
               </div>
