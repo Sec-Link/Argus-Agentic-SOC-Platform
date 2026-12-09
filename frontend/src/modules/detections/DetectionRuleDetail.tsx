@@ -9,6 +9,7 @@ import {
   applyIndexPatternsToEsql,
   parseIndexPatterns,
 } from "./utils";
+import { titleCase } from 'utils/text';
 
 type ConnectorRow = { id: string; name: string; connector_type_id?: string };
 type KibanaMetadata = { published?: boolean; remote_id?: string; rule_id?: string; enabled?: boolean; name?: string; updated_at?: string };
@@ -214,8 +215,8 @@ export default function DetectionRuleDetail(props: Props) {
 
       <h2 className="dt-rule-title">{meta.title || props.detail.id}</h2>
       <Space style={{ marginBottom: 10 }}>
-        <Tag color="red">{meta.level || "medium"}</Tag>
-        <Tag color="orange">{meta.status || "draft"}</Tag>
+        <Tag color="red">{titleCase(meta.level || "medium")}</Tag>
+        <Tag color="orange">{titleCase(meta.status || "draft")}</Tag>
         <Typography.Text type="secondary">v{props.detail.version || 1}</Typography.Text>
       </Space>
       <Typography.Paragraph type="secondary">{meta.description || "No description"}</Typography.Paragraph>

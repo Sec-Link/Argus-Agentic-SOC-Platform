@@ -14,6 +14,7 @@ import { validateAgentMentions } from './agentMentions';
 import { canContinueConversation, conversationError, conversationModel, hasConfirmedSavedTurn, restoreConversation, type HistoryMessage } from './conversationHistory';
 import { MODEL_PREFERENCE_KEY, chatModelRequest, initialModelChoice } from './chatModel';
 import styles from './FloatingAssistant.module.css';
+import { formatDateTime } from 'utils/time';
 
 export default function FloatingAssistant({ pathname, readonly = false, docked, canDock, onDockChange }: {
   pathname: string;
@@ -450,7 +451,7 @@ export default function FloatingAssistant({ pathname, readonly = false, docked, 
                   <Button type="text" className={styles.conversationTitle} disabled={busy} onClick={() => void openConversation(row.id)}>{row.title || 'New conversation'}</Button>
                   <Typography.Text type="secondary">{row.owner.username}{row.readonly && ' · Read-only'}</Typography.Text>
                   <div className={styles.actions}>
-                    <Typography.Text type="secondary">{new Date(row.updated_at).toLocaleString()}</Typography.Text>
+                    <Typography.Text type="secondary">{formatDateTime(row.updated_at)}</Typography.Text>
                     <div className={styles.headerActions}>
                       {row.active && <Tag>Running</Tag>}
                       <Button size="small" type="text" aria-label={`Rename ${row.title}`} title="Rename" icon={<Pencil size={14} />} disabled={busy || readonly || row.active || !row.can_manage}

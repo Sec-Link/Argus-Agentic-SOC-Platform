@@ -1,3 +1,4 @@
+import { formatDateTime } from 'utils/time';
 import React, { useEffect, useState } from 'react';
 import { Alert, App, Button, Descriptions, Empty, Form, Input, InputNumber, Popconfirm, Select, Space, Spin, Switch, Table, Tabs, Tag } from 'antd';
 import { Code, Power, RefreshCw, Save, Trash2, Upload } from 'lucide-react';
@@ -8,6 +9,7 @@ import {
   runSplunkRulePublication, saveSplunkRulePublication,
   type DetectionRuleDetail, type SplunkRuleConfig, type SplunkRulePublication,
 } from 'services/detections';
+import { titleCase } from 'utils/text';
 
 const defaults: SplunkRuleConfig = {
   index: 'main', sourcetype: '', cron_schedule: '*/5 * * * *', lookback_minutes: 15,
@@ -112,7 +114,7 @@ export default function SplunkRulePanel({ rule, versions, onChanged }: {
         <Select aria-label="Splunk publisher" placeholder="Splunk publisher" value={integrationId || undefined}
           disabled={Boolean(busy)} onChange={setIntegrationId} style={{ width: 280, maxWidth: '100%' }}
           options={integrations.map(item => ({ value: item.id, label: item.name }))} />
-        <Tag>{publication?.status || 'Not configured'}</Tag>
+        <Tag>{titleCase(publication?.status || 'Not configured')}</Tag>
         {publication?.published_version && <Tag color={publication.enabled ? 'green' : 'gold'}>
           {publication.enabled ? 'Enabled' : 'Disabled'} / v{publication.published_version}
         </Tag>}
@@ -161,7 +163,7 @@ export default function SplunkRulePanel({ rule, versions, onChanged }: {
         { key: 'sigma', label: 'Sigma', children: <Input.TextArea aria-label="Sigma rule" readOnly rows={12} value={rule.yaml} style={{ fontFamily: 'monospace' }} /> },
         { key: 'versions', label: 'Versions', children: <Table rowKey="version" size="small" dataSource={versions} pagination={{ pageSize: 10 }} columns={[
           { title: 'Version', dataIndex: 'version' }, { title: 'Change', dataIndex: 'change_type' },
-          { title: 'Author', dataIndex: 'changed_by' }, { title: 'Time', dataIndex: 'created_at' },
+          { title: 'Author', dataIndex: 'changed_by' }, { title: 'Time', dataIndex: 'created_at', render: (v: string) => formatDateTime(v) },
         ]} /> },
       ]} />
     </>}

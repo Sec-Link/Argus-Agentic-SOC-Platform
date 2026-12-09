@@ -1,3 +1,4 @@
+import { formatDateTime } from 'utils/time';
 import React from "react";
 import { Button, Card, Space, Table, Tag } from "antd";
 import type { ColumnsType } from "antd/es/table";
@@ -22,7 +23,7 @@ export default function DetectionDeployments(props: Props) {
       render: (value) => (value === "success" ? <Tag color="green">success</Tag> : <Tag color="red">{value}</Tag>),
     },
     { title: "Message", dataIndex: "message", key: "message", render: (value) => value || "-" },
-    { title: "Time", dataIndex: "created_at", key: "created_at" },
+    { title: "Time", dataIndex: "created_at", key: "created_at", render: (value) => formatDateTime(value) },
   ];
 
   return (

@@ -43,6 +43,8 @@ import { startWorkflowPolling } from 'services/workflows/polling';
 import { ExecutionLogViewer } from './components';
 import { useGuide } from 'components/layout/useGuide';
 import type { GuideStep } from 'components/layout/useGuide';
+import { formatDateTime } from 'utils/time';
+import { titleCase } from 'utils/text';
 
 const { Text, Paragraph } = Typography;
 const { Panel } = Collapse;
@@ -259,7 +261,7 @@ const WorkflowExecutions: React.FC<WorkflowExecutionsProps> = ({ workflowId, onB
       dataIndex: 'started_at',
       key: 'started_at',
       width: 160,
-      render: (date: string) => date ? new Date(date).toLocaleString() : '-',
+      render: (date: string) => date ? formatDateTime(date) : '-',
     },
     {
       title: 'Duration',
@@ -423,7 +425,7 @@ const WorkflowExecutions: React.FC<WorkflowExecutionsProps> = ({ workflowId, onB
                 </Descriptions.Item>
                 <Descriptions.Item label="Started">
                   {selectedExecution.started_at
-                    ? new Date(selectedExecution.started_at).toLocaleString()
+                    ? formatDateTime(selectedExecution.started_at)
                     : '-'}
                 </Descriptions.Item>
                 <Descriptions.Item label="Duration">
@@ -462,7 +464,7 @@ const WorkflowExecutions: React.FC<WorkflowExecutionsProps> = ({ workflowId, onB
                               <Space>
                                 <Tag>{index + 1}</Tag>
                                 <span>{step.step_name}</span>
-                                <Tag color={config.color}>{step.status}</Tag>
+                                <Tag color={config.color}>{titleCase(step.status)}</Tag>
                                 {step.duration_seconds !== undefined && (
                                   <Text type="secondary" style={{ fontSize: 11 }}>
                                     {step.duration_seconds.toFixed(2)}s

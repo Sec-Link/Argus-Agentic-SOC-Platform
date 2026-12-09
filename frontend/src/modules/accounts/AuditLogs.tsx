@@ -5,6 +5,7 @@ import dayjs from 'dayjs';
 import { listAuditLogs } from 'services/accounts';
 import { useGuide } from 'components/layout/useGuide';
 import type { GuideStep } from 'components/layout/useGuide';
+import { formatDateTime } from 'utils/time';
 
 const GUIDE_STEPS: GuideStep[] = [
   {
@@ -142,7 +143,7 @@ const AuditLogs: React.FC = () => {
         dataIndex: 'created_at',
         sorter: true,
         sortOrder: sort === '-created_at' ? 'descend' : 'ascend',
-        render: (v: string) => (v ? new Date(v).toLocaleString() : '-'),
+        render: (v: string) => (v ? formatDateTime(v) : '-'),
       },
       {
         title: 'Event',

@@ -3,7 +3,7 @@ import dayjs from 'dayjs';
 import { useSearchParams } from 'next/navigation';
 import { App, Button, Card, DatePicker, Form, Grid, Input, Modal, Segmented, Select, Space, Table, Tag, Typography } from 'antd';
 import type { ColumnsType, TableProps } from 'antd/es/table';
-import { Pie } from '@ant-design/plots';
+import DonutBreakdown from '../../dashboards/DonutBreakdown';
 import { BarChartOutlined } from '@ant-design/icons';
 import { batchDeleteSlaTickets, batchUpdateSlaTickets, createSlaTicket, dispatchTicketPlaybooks, updateSlaTicket, updateSlaTicketStatus } from 'services/tickets';
 import { listUsers } from 'services/accounts';
@@ -755,20 +755,51 @@ export default function SlaTicketListView(props: Props) {
 
   return (
     <div className={`${layoutStyles.list} tickets-shell`}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-        <div data-tour="tk-header" style={{ display: 'flex', alignItems: 'baseline', gap: 12 }}>
-          <Typography.Text type="secondary">
-            Showing {totalCount}{baseCount !== totalCount ? ` of ${baseCount}` : ''} incidents
-          </Typography.Text>
+      <div className="tk-head">
+        <div data-tour="tk-header" className="tk-count">
+          Showing {totalCount}{baseCount !== totalCount ? ` of ${baseCount}` : ''} incidents
         </div>
-        <Space wrap>
-          <Button type="primary" data-tour="tk-new" onClick={() => setCreateOpen(true)}>New Incident</Button>
+        <div className="tk-head-actions">
+          <div className="tk-refresh">
+            <span className="sla-refresh-label">Auto-refresh</span>
+            <Segmented
+              size="small"
+              value={autoRefresh}
+              onChange={(v) => setAutoRefresh(v as any)}
+              options={[
+                { label: 'Off', value: 'off' },
+                { label: '1m', value: '1m' },
+                { label: '5m', value: '5m' },
+                { label: '10m', value: '10m' },
+              ]}
+            />
+          </div>
+          <Segmented
+            size="small"
+            value={viewMode}
+            onChange={(v) => setViewMode(v as any)}
+            options={[
+              { label: 'Table', value: 'table' },
+              { label: 'Summary', value: 'summary' },
+            ]}
+          />
+          <Button
+            className="tk-chart-toggle"
+            type={showChartPanel ? 'primary' : 'default'}
+            icon={<BarChartOutlined />}
+            aria-pressed={showChartPanel}
+            aria-label={showChartPanel ? 'Hide charts' : 'Show charts'}
+            title={showChartPanel ? 'Hide charts' : 'Show charts'}
+            onClick={() => setShowChartPanel((v) => !v)}
+          />
+          <span className="tk-divider" aria-hidden="true" />
           <Button onClick={() => onRefresh()} loading={loading}>Refresh</Button>
-        </Space>
+          <Button type="primary" data-tour="tk-new" onClick={() => setCreateOpen(true)}>New Incident</Button>
+        </div>
       </div>
 
       <div className="tk-toolbar">
-        <div className="tk-toolbar-row">
+        <div className="tk-toolbar-row" data-tour="tk-filters">
           <Input.Search
             allowClear
             placeholder="Search incidents, e.g. status:pending owner:alice"
@@ -800,43 +831,6 @@ export default function SlaTicketListView(props: Props) {
               style={{ width: 340 }}
             />
           ) : null}
-          <div className="tk-toolbar-right">
-            <div className="tk-refresh">
-              <span className="sla-refresh-label">Auto-refresh</span>
-              <Segmented
-                size="small"
-                value={autoRefresh}
-                onChange={(v) => setAutoRefresh(v as any)}
-                options={[
-                  { label: 'Off', value: 'off' },
-                  { label: '1m', value: '1m' },
-                  { label: '5m', value: '5m' },
-                  { label: '10m', value: '10m' },
-                ]}
-              />
-            </div>
-            <Segmented
-              size="small"
-              value={viewMode}
-              onChange={(v) => setViewMode(v as any)}
-              options={[
-                { label: 'Table', value: 'table' },
-                { label: 'Summary', value: 'summary' },
-              ]}
-            />
-            <Button
-              className="tk-chart-toggle"
-              type={showChartPanel ? 'primary' : 'default'}
-              icon={<BarChartOutlined />}
-              aria-pressed={showChartPanel}
-              aria-label={showChartPanel ? 'Hide charts' : 'Show charts'}
-              title={showChartPanel ? 'Hide charts' : 'Show charts'}
-              onClick={() => setShowChartPanel((v) => !v)}
-            />
-          </div>
-        </div>
-
-        <div className="tk-filters" data-tour="tk-filters">
           <Select
             mode="multiple"
             allowClear
@@ -887,142 +881,51 @@ export default function SlaTicketListView(props: Props) {
         <div style={{ marginTop: 10 }} data-tour="tk-charts">
           <Space direction="vertical" style={{ width: '100%' }} size={10}>
             <div className={layoutStyles.chartGrid}>
-              <Card size="small" title="Severity" styles={{ body: { padding: '8px 12px 10px' } }}>
-                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(112px, 42%)', gap: 12, alignItems: 'center' }}>
-                  <LegendList
-                    items={severityData}
-                    selected={filters.severity}
-                    colorFor={(t) => priorityHex[t] || '#8c8c8c'}
-                    onSelect={(t) => toggleFilterValue('severity', t)}
-                  />
-                  <div style={{ width: '100%', maxWidth: 158, justifySelf: 'end', marginTop: -8, marginBottom: -8 }}>
-                    <Pie
-                      data={severityData}
-                      angleField="value"
-                      colorField="type"
-                      radius={1}
-                      innerRadius={0.68}
-                      legend={false}
-                      autoFit
-                      height={donutHeight}
-                      tooltip={pieTooltip}
-                      statistic={{
-                        title: { content: 'Total' },
-                        content: {
-                          style: { fontSize: 16, fontWeight: 700, color: isDarkTheme ? '#dbe6ff' : '#1f2d3d' },
-                          formatter: () => String(sumRec(stats.byPriority)),
-                        },
-                      }}
-                      color={(d: any) => priorityHex[String(d?.type)] || '#8c8c8c'}
-                      interactions={[{ type: 'element-active' }, { type: 'element-single-selected' }]}
-                      onEvent={(_chart, evt) => handlePieEvent(evt, (t) => toggleFilterValue('severity', t))}
-                    />
-                  </div>
-                </div>
+              <Card size="small" title="Severity" styles={{ body: { padding: '6px 10px 10px' } }}>
+                <DonutBreakdown
+                  compact
+                  keepOrder
+                  centerLabel="Tickets"
+                  data={severityData}
+                  colorFor={(t) => priorityHex[t] || '#8c8c8c'}
+                  selected={filters.severity}
+                  onSelect={(t) => toggleFilterValue('severity', t)}
+                />
               </Card>
 
-              <Card size="small" title="Status" styles={{ body: { padding: '8px 12px 10px' } }}>
-                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(112px, 42%)', gap: 12, alignItems: 'center' }}>
-                  <LegendList
-                    items={statusData}
-                    selected={filters.status}
-                    colorFor={(t) => statusHex[t] || '#8c8c8c'}
-                    onSelect={(t) => toggleFilterValue('status', t)}
-                  />
-                  <div style={{ width: '100%', maxWidth: 158, justifySelf: 'end', marginTop: -8, marginBottom: -8 }}>
-                    <Pie
-                      data={statusData}
-                      angleField="value"
-                      colorField="type"
-                      radius={1}
-                      innerRadius={0.68}
-                      legend={false}
-                      autoFit
-                      height={donutHeight}
-                      tooltip={pieTooltip}
-                      statistic={{
-                        title: { content: 'Total' },
-                        content: {
-                          style: { fontSize: 16, fontWeight: 700, color: isDarkTheme ? '#dbe6ff' : '#1f2d3d' },
-                          formatter: () => String(sumRec(stats.byStatus)),
-                        },
-                      }}
-                      color={(d: any) => statusHex[String(d?.type)] || '#8c8c8c'}
-                      interactions={[{ type: 'element-active' }, { type: 'element-single-selected' }]}
-                      onEvent={(_chart, evt) => handlePieEvent(evt, (t) => toggleFilterValue('status', t))}
-                    />
-                  </div>
-                </div>
+              <Card size="small" title="Status" styles={{ body: { padding: '6px 10px 10px' } }}>
+                <DonutBreakdown
+                  compact
+                  keepOrder
+                  centerLabel="Tickets"
+                  data={statusData}
+                  colorFor={(t) => statusHex[t] || '#8c8c8c'}
+                  selected={filters.status}
+                  onSelect={(t) => toggleFilterValue('status', t)}
+                />
               </Card>
 
-              <Card size="small" title="SLA" styles={{ body: { padding: '8px 12px 10px' } }}>
-                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(112px, 42%)', gap: 12, alignItems: 'center' }}>
-                  <LegendList
-                    items={slaData}
-                    selected={filters.sla}
-                    colorFor={(t) => slaHex[t] || '#8c8c8c'}
-                    onSelect={(t) => toggleFilterValue('sla', t as SlaBucket)}
-                  />
-                  <div style={{ width: '100%', maxWidth: 158, justifySelf: 'end', marginTop: -8, marginBottom: -8 }}>
-                    <Pie
-                      data={slaData}
-                      angleField="value"
-                      colorField="type"
-                      radius={1}
-                      innerRadius={0.68}
-                      legend={false}
-                      autoFit
-                      height={donutHeight}
-                      tooltip={pieTooltip}
-                      statistic={{
-                        title: { content: 'Total' },
-                        content: {
-                          style: { fontSize: 16, fontWeight: 700, color: isDarkTheme ? '#dbe6ff' : '#1f2d3d' },
-                          formatter: () => String(sumRec(stats.bySla)),
-                        },
-                      }}
-                      color={(d: any) => slaHex[String(d?.type)] || '#8c8c8c'}
-                      interactions={[{ type: 'element-active' }, { type: 'element-single-selected' }]}
-                      onEvent={(_chart, evt) => handlePieEvent(evt, (t) => toggleFilterValue('sla', t as SlaBucket))}
-                    />
-                  </div>
-                </div>
+              <Card size="small" title="SLA" styles={{ body: { padding: '6px 10px 10px' } }}>
+                <DonutBreakdown
+                  compact
+                  keepOrder
+                  centerLabel="Tickets"
+                  data={slaData}
+                  colorFor={(t) => slaHex[t] || '#8c8c8c'}
+                  selected={filters.sla}
+                  onSelect={(t) => toggleFilterValue('sla', t as SlaBucket)}
+                />
               </Card>
 
-              <Card size="small" title="Owner" styles={{ body: { padding: '8px 12px 10px' } }}>
-                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(112px, 42%)', gap: 12, alignItems: 'center' }}>
-                  <div style={{ maxHeight: 140, overflow: 'auto' }}>
-                    <LegendList
-                      items={ownerData}
-                      selected={filters.owner}
-                      colorFor={() => '#1f6fd1'}
-                      onSelect={(t) => toggleFilterValue('owner', t)}
-                    />
-                  </div>
-                  <div style={{ width: '100%', maxWidth: 158, justifySelf: 'end', marginTop: -8, marginBottom: -8 }}>
-                    <Pie
-                      data={ownerData}
-                      angleField="value"
-                      colorField="type"
-                      radius={1}
-                      innerRadius={0.68}
-                      legend={false}
-                      autoFit
-                      height={donutHeight}
-                      tooltip={pieTooltip}
-                      statistic={{
-                        title: { content: 'Total' },
-                        content: {
-                          style: { fontSize: 16, fontWeight: 700, color: isDarkTheme ? '#dbe6ff' : '#1f2d3d' },
-                          formatter: () => String(sumRec(stats.byOwner)),
-                        },
-                      }}
-                      color={() => '#1f6fd1'}
-                      interactions={[{ type: 'element-active' }, { type: 'element-single-selected' }]}
-                      onEvent={(_chart, evt) => handlePieEvent(evt, (t) => toggleFilterValue('owner', t))}
-                    />
-                  </div>
-                </div>
+              <Card size="small" title="Owner" styles={{ body: { padding: '6px 10px 10px' } }}>
+                <DonutBreakdown
+                  compact
+                  
+                  centerLabel="Tickets"
+                  data={ownerData}
+                  selected={filters.owner}
+                  onSelect={(t) => toggleFilterValue('owner', t)}
+                />
               </Card>
             </div>
           </Space>

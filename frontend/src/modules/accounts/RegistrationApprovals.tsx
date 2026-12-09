@@ -10,6 +10,7 @@ import {
 } from 'services/accounts';
 import { useGuide } from 'components/layout/useGuide';
 import type { GuideStep } from 'components/layout/useGuide';
+import { formatDateTime } from 'utils/time';
 
 const GUIDE_STEPS: GuideStep[] = [
   {
@@ -191,7 +192,7 @@ const RegistrationApprovals: React.FC = () => {
             {
               title: 'Requested At',
               dataIndex: 'requested_at',
-              render: (v: string) => (v ? new Date(v).toLocaleString() : '-'),
+              render: (v: string) => (v ? formatDateTime(v) : '-'),
             },
             { title: 'Reviewed By', dataIndex: 'reviewed_by_username', render: (v: string) => v || '-' },
             { title: 'Reason', dataIndex: 'review_reason', render: (v: string) => v || '-' },

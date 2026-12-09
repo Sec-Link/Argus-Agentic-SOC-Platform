@@ -1,6 +1,7 @@
 ﻿import React, { useEffect, useMemo, useState } from 'react'
 import { Card, Form, InputNumber, Select, Switch, Button, Space, message, Table, Tag, Divider, Typography, Input, Tabs } from 'antd'
-import { Line } from '@ant-design/plots'
+import StackedBarChart from '../dashboards/StackedBarChart'
+import { formatDateTime } from 'utils/time'
 import { getCorrelationPolicy, saveCorrelationPolicy, getCorrelationEvents, getCorrelationRiskEntities } from 'services/correlation'
 import { listIntegrations, integrationsPreviewEsMapping } from 'services/integrations'
 import { useGuide, type GuideStep } from 'components/layout/useGuide'
@@ -253,23 +254,12 @@ const Correlation: React.FC<Props> = ({ onNavigate }) => {
     }
   }
 
-  const lineConfig = useMemo(() => ({
-    data: series,
-    xField: 'time',
-    yField: 'count',
-    smooth: true,
-    height: 260,
-    xAxis: { type: 'time' },
-    slider: { start: 0, end: 1 },
-    tooltip: { showMarkers: true },
-  }), [series])
-
   const columns = [
     { title: 'Ticket', dataIndex: 'ticket_id', key: 'ticket_id', render: (v: string) => (
       v ? <Button type="link" onClick={() => onNavigate && onNavigate(`/tickets/${encodeURIComponent(v)}`)}>{v}</Button> : '-'
     ) },
     { title: 'Alerts', dataIndex: 'alert_count', key: 'alert_count' },
-    { title: 'Last Alert', dataIndex: 'last_alert_time', key: 'last_alert_time', render: (v: string) => <Text>{v}</Text> },
+    { title: 'Last Alert', dataIndex: 'last_alert_time', key: 'last_alert_time', render: (v: string) => <Text style={{ whiteSpace: 'nowrap' }}>{formatDateTime(v)}</Text> },
     { title: 'Risk Objects', dataIndex: 'risk_objects', key: 'risk_objects', render: (arr: any[], row: any) => {
       const list = Array.isArray(arr) ? arr : []
       if (!list.length) return <Text>{row.top_threat_object || '-'}</Text>
@@ -277,7 +267,7 @@ const Correlation: React.FC<Props> = ({ onNavigate }) => {
       return <Space size={4} wrap>{list.map((e, i) => <Tag key={i} color={color(e.type)}>{e.value}</Tag>)}</Space>
     } },
     { title: 'Rule', dataIndex: 'top_rule', key: 'top_rule' },
-    { title: 'Alert IDs', dataIndex: 'alert_ids', key: 'alert_ids', render: (arr: string[]) => (arr || []).map(id => <Tag key={id}>{id}</Tag>) },
+    { title: 'Alert IDs', dataIndex: 'alert_ids', key: 'alert_ids', render: (arr: string[]) => (arr || []).map(id => <Tag key={id} className="co-id-tag">{id}</Tag>) },
   ]
 
   return (
@@ -375,7 +365,7 @@ const Correlation: React.FC<Props> = ({ onNavigate }) => {
                 </Space>
               }>
                 <div style={{ marginBottom: 16 }}>
-                  <Line {...lineConfig} />
+                  <StackedBarChart rows={(series || []).map((p: any) => ({ time: String(p.time), series: 'Alerts', value: Number(p.count) || 0 }))} height={260} valueLabel="Alerts" />
                 </div>
                 <Table
                   size="small"

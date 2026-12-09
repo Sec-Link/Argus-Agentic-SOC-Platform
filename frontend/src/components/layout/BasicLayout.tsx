@@ -6,13 +6,13 @@ import { usePathname, useRouter } from 'next/navigation';
 import { getEnabledModules, getRbacMe, isCurrentBrowserSession, logout } from 'services/accounts';
 import { isRouteModuleEnabled } from '../../modules/accounts/moduleState';
 import { permissionByKey, resolveRouteKey, type RouteKey } from '../../route';
-import HeaderBar from './Header';
 import Sidebar from './Sidebar';
+import GuideButton from './GuideButton';
 import PageHeader, { hasPageHeader } from './PageHeader';
 import AssistantWorkspace from '../../modules/aiAssistant/AssistantWorkspace';
 import { AssistantPageContextProvider } from '../../modules/aiAssistant/AssistantPageContext';
 
-const { Header, Content } = Layout;
+const { Content } = Layout;
 
 export default function BasicLayout({
   children,
@@ -482,25 +482,30 @@ export default function BasicLayout({
           setSiderWidthCustomized={setSiderWidthCustomized}
           canAccess={canAccess}
           onNavigate={(path) => router.push(path)}
+          account={{
+            username,
+            impersonation,
+            isReadonly: !!rbacMe?.is_readonly,
+            isDarkTheme: uiTheme === 'dark',
+            onToggleTheme: handleToggleTheme,
+            onOpenProfile: () => router.push('/profile'),
+            onClearImpersonation: clearImpersonation,
+            onLogout: handleLogout,
+          }}
         />
 
         <AssistantWorkspace pathname={pathname} readonly={rbacMe?.is_readonly !== false}>
         <Layout style={{ flex: 1, minWidth: 0, background: 'var(--bg-main)', transition: 'background-color 180ms ease' }}>
-          <Header style={{ background: 'var(--bg-header)', padding: 0, borderBottom: 'none', color: 'var(--text-primary)' }}>
-            <HeaderBar
-              username={username}
-              impersonation={impersonation}
-              isReadonly={!!rbacMe?.is_readonly}
-              isDarkTheme={uiTheme === 'dark'}
-              onToggleTheme={handleToggleTheme}
-              onOpenProfile={() => router.push('/profile')}
-              onClearImpersonation={clearImpersonation}
-              onLogout={handleLogout}
-            />
-          </Header>
-          <Content style={{ minWidth: 0, padding: 24, overflowX: 'hidden', background: 'var(--bg-main)', color: 'var(--text-primary)' }}>
+          <Content style={{ minWidth: 0, padding: '20px 24px 24px', overflowX: 'hidden', background: 'var(--bg-main)', color: 'var(--text-primary)' }}>
             <div id="argus-page-content" key={pathname} className="siem-page-transition argus-page" style={{ minWidth: 0, maxWidth: '100%' }}>
-              {accessAllowed && hasPageHeader(selectedKey, pathname) ? <PageHeader routeKey={selectedKey} /> : null}
+              {accessAllowed && hasPageHeader(selectedKey, pathname) ? (
+                <>
+                  <div className="argus-guide-slot"><GuideButton /></div>
+                  <PageHeader routeKey={selectedKey} />
+                </>
+              ) : (
+                <div className="argus-guide-row"><GuideButton /></div>
+              )}
               {content}
             </div>
           </Content>

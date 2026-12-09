@@ -2505,12 +2505,26 @@ html, body {
   box-shadow: none;
   transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease, background-color 160ms ease;
 }
-:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-btn.ant-btn-sm:not(.ant-btn-text):not(.ant-btn-link):not(.react-flow *):not(.float-field *) {
-  border-radius: 10px;
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-btn.ant-btn-sm:not(.ant-btn-text):not(.ant-btn-link):not(.ant-btn-icon-only):not(.react-flow *):not(.float-field *) {
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 12px;
+  font-size: 13.5px;
   font-weight: 500;
 }
 :is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-btn-icon-only:not(.ant-btn-circle):not(.react-flow *):not(.float-field *) {
+  border-radius: 12px;
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-btn-icon-only:not(.ant-btn-circle):not(.ant-btn-text):not(.ant-btn-link):not(.react-flow *):not(.float-field *) {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-table .ant-btn.ant-btn-sm:not(.ant-btn-text):not(.ant-btn-link):not(.ant-btn-icon-only):not(.react-flow *):not(.float-field *) {
+  height: 28px;
+  padding: 0 10px;
   border-radius: 10px;
+  font-size: 13px;
 }
 :is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-table .ant-btn:not(.ant-btn-text):not(.ant-btn-link):not(.ant-btn-icon-only):not(.ant-btn-sm):not(.react-flow *):not(.float-field *) {
   height: 32px;
@@ -2730,29 +2744,56 @@ html, body {
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
 }
-/* Sizes: `size="small"` stays compact instead of being stretched to the control height */
+/* One control height: small / large props no longer change it (table rows keep a compact 28px) */
 :is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-input.ant-input-sm:not(textarea),
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-input.ant-input-lg:not(textarea),
 :is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-input-affix-wrapper.ant-input-affix-wrapper-sm,
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-input-affix-wrapper.ant-input-affix-wrapper-lg,
 :is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-input-number.ant-input-number-sm,
-:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-picker.ant-picker-small {
-  min-height: 28px !important;
-  border-radius: 10px !important;
-  font-size: 13px !important;
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-input-number.ant-input-number-lg,
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-picker.ant-picker-small,
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-picker.ant-picker-large {
+  min-height: 34px !important;
+  border-radius: 12px !important;
+  font-size: 13.5px !important;
 }
-:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-select.ant-select-sm .ant-select-selector {
-  height: 28px !important;
-  min-height: 28px !important;
-  border-radius: 10px !important;
-  padding: 0 10px !important;
-  font-size: 13px !important;
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-select.ant-select-sm .ant-select-selector,
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-select.ant-select-lg .ant-select-selector {
+  min-height: 34px !important;
+  border-radius: 12px !important;
+  padding: 0 12px !important;
+  font-size: 13.5px !important;
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-select.ant-select-sm.ant-select-single .ant-select-selector,
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-select.ant-select-lg.ant-select-single .ant-select-selector {
+  height: 34px !important;
 }
 :is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-select.ant-select-sm.ant-select-single .ant-select-selection-item,
-:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-select.ant-select-sm.ant-select-single .ant-select-selection-placeholder {
-  line-height: 26px !important;
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-select.ant-select-sm.ant-select-single .ant-select-selection-placeholder,
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-select.ant-select-lg.ant-select-single .ant-select-selection-item,
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-select.ant-select-lg.ant-select-single .ant-select-selection-placeholder {
+  line-height: 32px !important;
 }
-:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-select.ant-select-sm.ant-select-multiple .ant-select-selector {
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-select.ant-select-sm.ant-select-multiple .ant-select-selector,
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-select.ant-select-lg.ant-select-multiple .ant-select-selector {
   height: auto !important;
   padding: 0 4px !important;
+}
+/* Compact groups built from inputs / buttons use their own *-compact-item classes */
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) :is(.ant-input-compact-item, .ant-btn-compact-item, .ant-picker-compact-item, .ant-select-compact-item):not(:is(.ant-input-compact-first-item, .ant-btn-compact-first-item, .ant-picker-compact-first-item, .ant-select-compact-first-item)),
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-select-compact-item:not(.ant-select-compact-first-item) .ant-select-selector {
+  border-top-left-radius: 0 !important;
+  border-bottom-left-radius: 0 !important;
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) :is(.ant-input-compact-item, .ant-btn-compact-item, .ant-picker-compact-item, .ant-select-compact-item):not(:is(.ant-input-compact-last-item, .ant-btn-compact-last-item, .ant-picker-compact-last-item, .ant-select-compact-last-item)),
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-select-compact-item:not(.ant-select-compact-last-item) .ant-select-selector {
+  border-top-right-radius: 0 !important;
+  border-bottom-right-radius: 0 !important;
+}
+/* Table rows: compact controls */
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-table :is(.ant-input, .ant-input-affix-wrapper, .ant-picker, .ant-input-number).ant-input-sm,
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-table .ant-select-sm .ant-select-selector {
+  min-height: 28px !important;
 }
 
 /* Overlays are portalled outside #argus-page-content, so they target the antd classes directly and stay theme-neutral. */
@@ -5303,3 +5344,214 @@ main.soc-report-page {
   outline: none !important;
   background: transparent !important;
 }
+
+/* Dashboard donut breakdown (category / severity): always chart left, compact legend right */
+.dn-wrap { display: flex; flex-wrap: nowrap; align-items: center; gap: 18px; height: 100%; min-height: 0; padding: 4px 4px; container-type: inline-size; }
+.dn-chart { position: relative; flex: 0 0 auto; width: clamp(104px, 36%, 168px); aspect-ratio: 1; }
+.dn-chart svg { width: 100%; height: 100%; display: block; }
+.dn-track { stroke: rgba(128, 144, 170, 0.14); }
+.dn-seg { transition: opacity .18s ease, stroke-width .18s ease; cursor: pointer; }
+.dn-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+.dn-center-value { font-size: clamp(16px, 5cqw, 24px); font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.dn-center-label { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; opacity: .6; margin-top: 2px; }
+.dn-legend { list-style: none; margin: 0; padding: 0; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 0; }
+.dn-row { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto 42px; grid-template-areas: "dot name count pct" ". bar bar bar"; column-gap: 8px; row-gap: 3px; align-items: center; padding: 4px 8px; border-radius: 8px; transition: background .15s ease; font-size: 12px; line-height: 1.3; }
+.dn-row.is-active { background: rgba(128, 144, 170, 0.14); }
+.dn-dot { grid-area: dot; width: 8px; height: 8px; border-radius: 50%; }
+.dn-name { grid-area: name; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dn-count { grid-area: count; font-weight: 600; font-variant-numeric: tabular-nums; }
+.dn-pct { grid-area: pct; text-align: right; opacity: .6; font-variant-numeric: tabular-nums; font-size: 11px; }
+.dn-bar { grid-area: bar; height: 2px; border-radius: 2px; background: rgba(128, 144, 170, 0.14); overflow: hidden; }
+.dn-bar i { display: block; height: 100%; border-radius: 2px; opacity: .85; }
+
+/* Sidebar account footer (replaces the old top-right header bar) */
+.sb-footer { position: sticky; bottom: 0; margin-top: auto; padding: 10px 10px 12px; background: var(--bg-sidebar); border-top: 1px solid rgba(128, 144, 170, 0.16); display: flex; flex-direction: column; gap: 8px; }
+.sb-footer-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.sb-footer-tags .ant-tag { margin: 0; }
+.sb-footer-row { display: flex; align-items: center; gap: 2px; }
+.sb-text-btn { height: 30px; padding: 0 10px; border: 0; border-radius: 9px; background: transparent; color: var(--text-primary); opacity: .75; font-size: 13px; font-weight: 600; cursor: pointer; transition: opacity .15s ease, background-color .15s ease; }
+.sb-text-btn:hover { opacity: 1; background: var(--menu-hover-bg); }
+.sb-footer.is-collapsed { align-items: center; padding: 10px 6px 12px; }
+.sb-footer.is-collapsed .sb-footer-row { flex-direction: column; align-items: center; gap: 4px; }
+.sb-icon-btn { width: 30px; height: 30px; border: 0; border-radius: 9px; background: transparent; color: var(--text-primary); opacity: .7; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: opacity .15s ease, background-color .15s ease, color .15s ease; }
+.sb-icon-btn:hover { opacity: 1; background: var(--menu-hover-bg); }
+.sb-icon-btn.is-danger:hover { color: #ef4444; background: rgba(239, 68, 68, 0.12); }
+.sb-user { flex: 1; min-width: 0; margin-left: 2px; display: flex; align-items: center; gap: 8px; padding: 3px 6px 3px 3px; border: 0; border-radius: 10px; background: transparent; color: var(--text-primary); cursor: pointer; transition: background-color .15s ease; }
+.sb-user:hover { background: var(--menu-hover-bg); }
+.sb-user-name { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-footer.is-collapsed .sb-user { flex: none; padding: 2px; }
+
+/* Sidebar footer pinned to the bottom */
+.ant-layout-sider-children:has(> .sb-footer) { display: flex; flex-direction: column; min-height: 100%; height: auto; }
+
+/* Dashboard stacked bar chart */
+.sbc { position: relative; width: 100%; }
+.sbc-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; padding-left: 40px; font-size: 12px; text-transform: capitalize; }
+.sbc-legend-item { display: inline-flex; align-items: center; gap: 6px; opacity: .85; }
+.sbc-legend-item i { width: 8px; height: 8px; border-radius: 3px; display: inline-block; }
+.sbc svg text.sbc-tick { fill: currentColor; opacity: .55; font-size: 11px; font-variant-numeric: tabular-nums; }
+.sbc .sbc-grid { stroke: rgba(128, 144, 170, 0.22); stroke-dasharray: 3 4; }
+.sbc .sbc-base { stroke: rgba(128, 144, 170, 0.4); }
+.sbc .sbc-hover { fill: rgba(128, 144, 170, 0.12); }
+.sbc-tip { position: absolute; transform: translateX(-50%); pointer-events: none; z-index: 5; min-width: 150px; padding: 10px 12px; border-radius: 12px; font-size: 12px; background: rgba(15, 23, 42, 0.94); color: #e8eefc; border: 1px solid rgba(148, 163, 184, 0.25); box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.5); }
+.sbc-tip-title { font-weight: 600; margin-bottom: 6px; }
+.sbc-tip-row { display: flex; align-items: center; gap: 8px; padding: 2px 0; text-transform: capitalize; }
+.sbc-tip-row i { width: 8px; height: 8px; border-radius: 3px; }
+.sbc-tip-row span { flex: 1; }
+.sbc-tip-total { border-top: 1px solid rgba(148, 163, 184, 0.25); margin-top: 4px; padding-top: 5px; }
+
+/* Ticket detail side cards: equal-width actions, stacked label form */
+.tickets-detail .td-decision-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tickets-detail .td-decision-grid .ant-btn { width: 100%; }
+.tickets-detail .td-label-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tickets-detail .td-label-form .ant-btn { grid-column: 1 / -1; }
+
+/* Tags (status, severity, labels): one size and capitalisation everywhere; colours stay semantic */
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-tag:not(.ls-chip):not(.react-flow *) {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  margin-inline-end: 6px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-tag:not(.ls-chip):not(.react-flow *) .anticon-close {
+  margin-inline-start: 6px;
+}
+
+/* Donut: compact variant (ticket summary cards) and clickable legend */
+.dn-wrap.is-compact { gap: 12px; padding: 0; }
+.dn-wrap.is-compact .dn-chart { width: 104px; }
+.dn-wrap.is-compact .dn-legend { min-width: 84px; }
+.dn-wrap.is-compact .dn-center-value { font-size: clamp(13px, 4.2cqw, 18px); }
+.dn-wrap.is-compact .dn-center-label { display: none; }
+.dn-wrap.is-compact .dn-row { padding: 2px 6px; grid-template-areas: "dot name count pct"; }
+.dn-wrap.is-compact .dn-bar { display: none; }
+.dn-wrap.is-compact .dn-pct { display: none; }
+.dn-wrap.is-compact .dn-row { grid-template-columns: 8px minmax(0, 1fr) auto; }
+.dn-row.is-clickable, .dn-chart .dn-seg { cursor: pointer; }
+.dn-wrap.is-compact .dn-legend { max-height: 132px; overflow: auto; }
+
+/* Ticket detail: calmer hierarchy. Titles in sentence case, one muted label style, key/value rows side by side */
+.tickets-detail .ant-card.ant-card-small > .ant-card-head {
+  min-height: 44px;
+  border-bottom-color: transparent;
+}
+.tickets-detail .ant-card.ant-card-small .ant-card-head-title {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--tk-text);
+}
+.tickets-detail .ant-card.ant-card-small > .ant-card-body {
+  padding: 4px 18px 16px;
+}
+.tickets-detail .ant-descriptions-bordered .ant-descriptions-item-label,
+.tickets-detail .td-stat-label,
+.tickets-detail .td-meta dt {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--tk-muted);
+}
+.tickets-detail .ant-descriptions-bordered .ant-descriptions-view {
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+}
+.tickets-detail .ant-descriptions-bordered .ant-descriptions-row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 12px;
+  padding: 9px 0;
+}
+.tickets-detail .ant-descriptions-bordered .ant-descriptions-item-label {
+  margin-bottom: 0;
+}
+.tickets-detail .ant-descriptions-bordered .ant-descriptions-item-content {
+  font-size: 13px;
+  word-break: break-word;
+}
+.tickets-detail .td-incident-title {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.tickets-detail .td-stat-value {
+  font-size: 14px;
+}
+.tickets-detail .td-stats {
+  background: transparent;
+}
+.tickets-detail .td-time-chip.ant-tag {
+  flex: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sb-guide-btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 32px; border: 1px solid rgba(128, 144, 170, 0.28); border-radius: 10px; background: rgba(128, 144, 170, 0.08); color: var(--text-primary); font-size: 13px; font-weight: 600; cursor: pointer; transition: background-color .15s ease, border-color .15s ease; }
+.sb-guide-btn svg { color: #5eead4; }
+.theme-light .sb-guide-btn svg { color: #1a6ef5; }
+.sb-guide-btn:hover { background: rgba(128, 144, 170, 0.16); border-color: rgba(128, 144, 170, 0.45); }
+
+/* Page guide button: top-right of the page, in the accent colour of the theme */
+.argus-page { position: relative; }
+.argus-guide-slot { position: absolute; top: 0; right: 0; z-index: 2; }
+.argus-guide-row { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+.argus-guide-row:empty { display: none; }
+.argus-page .argus-page-header { padding-right: 150px; }
+.argus-guide-btn {
+  display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px;
+  border: 1px solid var(--ui-card-border); border-radius: 12px; cursor: pointer;
+  font: inherit; font-size: 13px; font-weight: 600; color: var(--ui-accent);
+  background: linear-gradient(180deg, rgba(26, 110, 245, 0.10), rgba(26, 110, 245, 0.04));
+  transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease, background-color .16s ease;
+}
+.theme-dark .argus-guide-btn { background: linear-gradient(180deg, rgba(94, 234, 212, 0.14), rgba(94, 234, 212, 0.05)); border-color: rgba(94, 234, 212, 0.28); }
+.argus-guide-btn:hover { border-color: var(--ui-accent); box-shadow: 0 0 0 3px var(--ui-ring); }
+.argus-guide-btn:active { transform: translateY(1px); }
+@media (max-width: 720px) { .argus-page .argus-page-header { padding-right: 0; } .argus-guide-slot { position: static; margin-bottom: 8px; } }
+
+/* One toolbar language: a head row (count left, actions right) above a single row of filters */
+.argus-page .dtl-head, .tickets-shell .tk-head {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 12px; margin-bottom: 12px;
+}
+.argus-page .dtl-head-actions, .tickets-shell .tk-head-actions {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px;
+}
+.argus-page .dtl-count.ant-tag { margin: 0; }
+.tickets-shell .tk-count { font-size: 13px; color: var(--ui-muted); }
+.argus-page .dtl-divider, .tickets-shell .tk-divider { width: 1px; height: 22px; margin: 0 2px; background: var(--ui-card-border); }
+.argus-page .dtl-filters, .tickets-shell .tk-toolbar-row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px;
+}
+.argus-page .dtl-select, .tickets-shell .tk-filter, .tickets-shell .tk-range { flex: 0 0 150px; width: 150px; }
+.argus-page .dtl-search, .tickets-shell .tk-search { flex: 1 1 260px; min-width: 220px; max-width: 380px; }
+.argus-page .dtl-reset.ant-btn { height: 34px; padding: 0 8px; }
+.argus-page .dtl-import { width: 380px; max-width: 100%; }
+.tickets-shell .tk-toolbar { margin: 0 0 12px; display: block; }
+.tickets-shell .tk-toolbar-row { margin-bottom: 0; }
+
+/* Orchestrator task rows */
+.argus-page .or-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; font-size: 13px; }
+.argus-page .or-meta-item { display: inline-flex; align-items: center; gap: 6px; }
+.argus-page .or-meta-key { font-size: 12px; opacity: .6; }
+.argus-page .or-meta code { padding: 1px 6px; border-radius: 6px; background: rgba(128, 144, 170, 0.14); font-size: 12px; }
+
+/* Correlation alert-id chips stay verbatim */
+.argus-page .co-id-tag.ant-tag { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; font-weight: 500; text-transform: none; margin-bottom: 2px; }

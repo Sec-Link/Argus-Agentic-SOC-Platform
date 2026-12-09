@@ -63,6 +63,7 @@ import {
 import { startWorkflowPolling } from 'services/workflows/polling';
 import { useGuide } from 'components/layout/useGuide';
 import type { GuideStep } from 'components/layout/useGuide';
+import { formatDateTime } from 'utils/time';
 
 interface WorkflowsProps {
   onNavigate?: (path: string) => void;
@@ -631,7 +632,7 @@ const Workflows: React.FC<WorkflowsProps> = ({ onNavigate, onVisualEditWorkflow 
               text={exec.status}
             />
             <span style={{ fontSize: 11, color: 'var(--ui-muted, #888)' }}>
-              {new Date(exec.started_at).toLocaleString()}
+              {formatDateTime(exec.started_at)}
             </span>
           </Space>
         );
