@@ -44,12 +44,13 @@ const buildGraph = (session: TicketInvestigationSession) => {
       edges.push({ source, target, relation });
     }
   };
+  const runs = (session.runs || []).filter((run) => run.role !== 'reviewer' && !run.synthesis?.withdrawn_reason);
+  const visibleRunIds = new Set(runs.map((run) => run.id));
   add({
     id: rootId, type: 'task', title: session.title || `Investigation #${session.sequence}`,
     summary: `Ticket ${session.ticket_number} · persistent investigation session`,
-    status: session.runs?.some((run) => run.status === 'running') ? 'running' : session.runs?.some((run) => run.status === 'failed') ? 'failed' : 'completed', raw: session,
+    status: runs.some((run) => run.status === 'running') ? 'running' : runs.some((run) => run.status === 'failed') ? 'failed' : 'completed', raw: session,
   });
-  const runs = (session.runs || []).filter((run) => !run.synthesis?.withdrawn_reason);
   for (const run of runs) {
     const kind: GraphKind = run.role === 'main' ? 'goal' : run.role === 'planner' || run.role === 'worker' ? 'intent' : 'note';
     add({ id: `run:${run.id}`, type: kind, title: run.title, summary: run.objective || `${run.role} investigation lane`, status: run.status, raw: run });
@@ -72,6 +73,7 @@ const buildGraph = (session: TicketInvestigationSession) => {
   // Findings cite exact saved receipts; these links make the evidence chain
   // navigable without inferring support from adjacent dialogue or timestamps.
   for (const receipt of session.tool_receipts || []) {
+    if (!visibleRunIds.has(receipt.run_id)) continue;
     add({ id: `receipt:${receipt.id}`, type: 'fact', title: receipt.tool_name,
       summary: receipt.result_preview, status: receipt.status, raw: receipt });
     edge(`run:${receipt.run_id}`, `receipt:${receipt.id}`, 'yields');

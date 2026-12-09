@@ -29,7 +29,7 @@ export default function TicketPlannerOutline({ session, planner, onSelectRun }: 
   const selectedRound = chosenRound !== null && rounds.includes(chosenRound) ? chosenRound : rounds[rounds.length - 1] || 0;
   const roundIndex = rounds.indexOf(selectedRound);
   const decisionLabels: Record<string, string> = {
-    continue_investigation: 'Continue investigation', wait_for_input: 'Waiting for input', final_report: 'Submit for independent review and reporting',
+    continue_investigation: 'Continue investigation', wait_for_input: 'Waiting for input', final_report: 'Generate report',
   };
   const updatedAt = workers[workers.length - 1]?.created_at;
 

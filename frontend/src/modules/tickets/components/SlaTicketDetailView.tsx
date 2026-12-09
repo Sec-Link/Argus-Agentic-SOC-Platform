@@ -8,7 +8,7 @@ import { aiAssistantChat, askTicketInvestigationSideQuestion, cancelTicketInvest
 import TicketInvestigationGraph from './TicketInvestigationGraph';
 import TicketPlannerOutline from './TicketPlannerOutline';
 import { investigationWorkerNumbers } from './investigationWorkerNumbers';
-import { TicketSessionMessage, TicketSessionNavigation, TicketSessionSender } from './TicketSessionChat';
+import { TicketSessionMarkdown, TicketSessionMessage, TicketSessionNavigation, TicketSessionSender } from './TicketSessionChat';
 import { TicketInvestigationEvents, TicketInvestigationTools } from './TicketInvestigationTools';
 import { useAssistantPermissionPreview, useRegisterAssistantContext } from '../../aiAssistant/AssistantPageContext';
 import { chatModelRequest, initialModelChoice, MODEL_PREFERENCE_KEY } from '../../aiAssistant/chatModel';
@@ -1353,6 +1353,7 @@ export default function SlaTicketDetailView(props: Props) {
   useRegisterAssistantContext(assistantContext);
 
   const applyInvestigation = (next: TicketInvestigationSession, preferredRunId = '') => {
+    const selectableRuns = next.runs?.filter((run) => run.role !== 'reviewer') || [];
     activeInvestigationIdRef.current = next.id;
     setActiveInvestigation(next);
     setInvestigationSessions((previous) => {
@@ -1360,11 +1361,11 @@ export default function SlaTicketDetailView(props: Props) {
       const remaining = previous.filter((item) => item.id !== next.id);
       return [summary, ...remaining];
     });
-    setActiveInvestigationRunId((currentRunId) => preferredRunId && next.runs?.some((run) => run.id === preferredRunId)
+    setActiveInvestigationRunId((currentRunId) => preferredRunId && selectableRuns.some((run) => run.id === preferredRunId)
       ? preferredRunId
-      : currentRunId && next.runs?.some((run) => run.id === currentRunId)
+      : currentRunId && selectableRuns.some((run) => run.id === currentRunId)
         ? currentRunId
-        : next.runs?.find((run) => run.role === 'main')?.id || next.runs?.[0]?.id || '');
+        : selectableRuns.find((run) => run.role === 'main')?.id || selectableRuns[0]?.id || '');
   };
 
   const loadInvestigations = async (selectFirst = false) => {
@@ -1374,8 +1375,11 @@ export default function SlaTicketDetailView(props: Props) {
       const response = await fetchTicketInvestigations(ticket.ticket_number);
       const rows = Array.isArray(response?.results) ? response.results : [];
       setInvestigationSessions(rows);
-      if ((selectFirst || !activeInvestigation) && rows.length) {
-        const detail = await fetchTicketInvestigation(ticket.ticket_number, rows[0].id);
+      const selected = !selectFirst && rows.find((row) => row.id === activeInvestigation?.id);
+      const sessionId = (selected || rows[0])?.id;
+      if (sessionId) {
+        const detail = await fetchTicketInvestigation(ticket.ticket_number, sessionId);
+        if (!selectFirst && activeInvestigation && activeInvestigationIdRef.current !== activeInvestigation.id) return;
         applyInvestigation(detail);
       }
     } catch (err: any) {
@@ -1582,15 +1586,25 @@ export default function SlaTicketDetailView(props: Props) {
   useEffect(() => { setPlannerView('plan'); }, [activeInvestigation?.id, activeInvestigationRunId]);
   const activeInvestigationRun = investigationPane === 'run' ? selectedInvestigationRun : null;
   const sessionRuns = activeInvestigation?.runs || [];
-  const sessionControlRun = (['running', 'failed', 'paused', 'cancelled'] as const).map((status) =>
+  const reporterRun = sessionRuns.find((run) => run.role === 'reporter');
+  const investigationReport = reporterRun?.status === 'completed' ? reporterRun.result?.content : undefined;
+  // Older saved sessions can still be resumed through their original Planner.
+  const waitingPlanner = sessionRuns.find((run) => run.role === 'planner' && run.status === 'completed'
+    && run.result?.action === 'wait_for_input');
+  const actionableRun = (['running', 'failed', 'paused', 'cancelled', 'exhausted', 'blocked'] as const).map((status) =>
     sessionRuns.find((run) => run.role === 'worker' && run.status === status)
       || sessionRuns.find((run) => run.role === 'planner' && run.status === status),
   ).find(Boolean);
+  const sessionControlRun = actionableRun?.status === 'running' ? actionableRun : waitingPlanner || actionableRun;
+  const waitingForInput = Boolean(waitingPlanner && sessionControlRun === waitingPlanner && !investigationSending);
   const investigationRunsByRole = (role: TicketInvestigationRun['role']) => activeInvestigation?.runs?.filter((run) =>
     run.role === role && !run.synthesis?.withdrawn_reason) || [];
   const mainInvestigationStarted = Boolean(investigationRunsByRole('main').some((run) => run.messages.some((message) => message.role === 'user')));
   const plannerAwaitingMain = activeInvestigationRun?.role === 'planner' && !mainInvestigationStarted;
   const runStatusBadge = (run: TicketInvestigationRun) => {
+    if (run.id === waitingPlanner?.id) {
+      return <span className={layoutStyles.ticketSessionStatus} title="Waiting for input" aria-label="Waiting for input">◌</span>;
+    }
     const label = {
       open: 'Waiting', running: 'Running', paused: 'Paused', completed: 'Completed', failed: 'Failed', cancelled: 'Cancelled', blocked: 'Missing evidence / blocked', exhausted: 'Budget exhausted / unfinished',
     }[run.status];
@@ -1820,8 +1834,8 @@ export default function SlaTicketDetailView(props: Props) {
                     activeKey={selectedRoleKey} onActiveChange={selectInvestigationRun} />
                 </section>
                 <section className={layoutStyles.ticketSessionBlock}>
-                  <div className={layoutStyles.ticketSessionGroup}><ShieldCheck size={16} /><span>Review and Reporting</span></div>
-                  <TicketSessionNavigation items={roleNavigationItems((['reviewer', 'reporter', 'explainer'] as const).flatMap(investigationRunsByRole))}
+                  <div className={layoutStyles.ticketSessionGroup}><ShieldCheck size={16} /><span>Reporting</span></div>
+                  <TicketSessionNavigation items={roleNavigationItems((['explainer', 'reporter'] as const).flatMap(investigationRunsByRole))}
                     activeKey={selectedRoleKey} onActiveChange={selectInvestigationRun} />
                 </section>
                 <section className={layoutStyles.ticketSessionBlock}>
@@ -1850,7 +1864,9 @@ export default function SlaTicketDetailView(props: Props) {
               </div>
               <div className={layoutStyles.ticketSessionHeaderActions}>
                 <div className={layoutStyles.ticketSessionModel}>{aiModelSelector}</div>
-                <span>{investigationSending ? 'Running · Please wait' : activeInvestigationRun?.status === 'paused' ? 'Read-only' : investigationPane === 'run' ? 'Interactive' : 'Read-only view'}</span>
+                {waitingForInput
+                  ? <Tag color="gold">Waiting for input</Tag>
+                  : <span>{investigationSending ? 'Running · Please wait' : activeInvestigationRun?.status === 'paused' ? 'Read-only' : investigationPane === 'run' ? 'Interactive' : 'Read-only view'}</span>}
                 {sessionControlRun?.status === 'running' ? <>
                   <Button size="small" disabled={investigationSending || investigationLoading}
                     title="Pause after the current model request returns. Saved work is preserved."
@@ -1865,7 +1881,12 @@ export default function SlaTicketDetailView(props: Props) {
                 <details className={layoutStyles.ticketSessionOptions}>
                   <summary>Session details</summary>
                   <div className={layoutStyles.ticketSessionOptionsBody}>
-                  <Button size="small" onClick={() => void loadInvestigations()} loading={investigationLoading}>Reload sessions</Button>
+                    {waitingForInput && waitingPlanner?.result?.required_material ? (
+                      <Typography.Text style={{ width: 260, maxWidth: '60vw', overflowWrap: 'anywhere' }}>
+                        {waitingPlanner.result.required_material}
+                      </Typography.Text>
+                    ) : null}
+                    <Button size="small" onClick={() => void loadInvestigations()} loading={investigationLoading}>Reload sessions</Button>
                   </div>
                 </details>
               </div>
@@ -2096,13 +2117,15 @@ export default function SlaTicketDetailView(props: Props) {
               setAssistantInnerTab('sessions');
               if (!investigationSessions.length) void loadInvestigations(true);
             }
-            if ((key === 'exploration_graph' || key === 'findings') && !investigationSessions.length) void loadInvestigations(true);
+            if (['exploration_graph', 'findings', 'report'].includes(key) && !investigationSessions.length) void loadInvestigations(true);
+            if (key === 'report' && investigationSessions.length && !investigationGraphRunning) void loadInvestigations();
           }}
           items={[
             { key: 'incident', label: 'Incident Info' },
             { key: 'ai_assistant', label: 'AI Assistant', disabled: permissionPreview },
             { key: 'exploration_graph', label: 'Exploration Graph', disabled: permissionPreview },
             { key: 'findings', label: 'Findings', disabled: permissionPreview },
+            { key: 'report', label: 'Report', disabled: permissionPreview },
             { key: 'war_room', label: 'War Room' },
             { key: 'work_plan', label: 'Work Plan (1)' },
             { key: 'evidence', label: `Evidence (${evidenceCount})` },
@@ -2127,6 +2150,18 @@ export default function SlaTicketDetailView(props: Props) {
             </Card>
             <Card size="small" title="Evidence gaps" style={{ marginTop: 12 }}>
               <List dataSource={investigationRunsByRole('worker').filter((run) => run.result?.outcome && run.result.outcome !== 'answered')} locale={{ emptyText: 'No evidence gaps recorded' }} renderItem={(run) => <List.Item><List.Item.Meta title={run.title} description={<><div>{run.result?.remaining}</div><div>Next: {run.result?.next_operation}</div></>} /></List.Item>} />
+            </Card>
+          </div>
+        ) : activeTab === 'report' && !permissionPreview ? (
+          <div style={{ paddingTop: 8 }}>
+            <Card size="small" title="Investigation report" extra={activeInvestigation?.title}>
+              {investigationReport ? <TicketSessionMarkdown content={investigationReport} />
+                : investigationError ? <Alert type="error" showIcon message={investigationError}
+                    action={<Button size="small" onClick={() => void loadInvestigations()} loading={investigationLoading}>Reload sessions</Button>} />
+                : <Empty description={investigationLoading ? 'Loading investigation session…'
+                  : reporterRun?.status === 'running' ? 'Generating report…'
+                  : reporterRun?.status === 'failed' ? 'Report generation failed. See the Reporter session for details.'
+                  : 'No report has been generated for this session.'} />}
             </Card>
           </div>
         ) : activeTab === 'war_room' ? (

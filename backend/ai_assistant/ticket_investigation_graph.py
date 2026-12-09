@@ -24,9 +24,10 @@ from .model_client import ModelCallError
 from .models import TicketInvestigationGoal, TicketInvestigationMessage, TicketInvestigationRun
 from .ticket_investigation_agent import run_investigation_turn
 from .ticket_investigation_runtime import event, record_trace
+from .ticket_investigation_report import inspect_markdown, report_format
 from .ticket_investigation_contracts import (
     planner_contract_tools, worker_settlement_tools, pending_results, evidence_fingerprint,
-    findings, tool, TEXT, PLAN_ROW,
+    findings, PLAN_ROW,
 )
 
 
@@ -152,7 +153,8 @@ def _planner_tools(planner: TicketInvestigationRun, actor) -> list[StructuredToo
         description=(
             "Create one durable Worker task for a distinct investigation direction. "
             "The scheduler will run queued tasks one at a time and return each Worker result to Planner. "
-            "Use a title and an objective that names the evidence target, scope, and completion condition."
+            "Use a title and an objective that names the evidence target, scope, and completion condition. "
+            "For a previously attempted direction, explain in the plan what specifically changed and how it addresses the prior blocker."
         ),
         args_schema={
             "type": "object",
@@ -216,9 +218,9 @@ def _planner(state: InvestigationState) -> dict[str, Any]:
             message = (
                 f"Worker {worker.id if worker else ''} ({worker_title}) returned a saved result. "
                 f"Actual result: {json.dumps(worker.result if worker else {}, ensure_ascii=False)}. "
-                "Consume it with synthesize_worker_result (empty findings for evidence gaps), update the plan, and create any further Worker tasks needed "
-                "to answer unresolved investigation directions. If the evidence is sufficient, summarize "
-                "the current direction and do not create unnecessary work."
+                "Apply the source project's Result → Feedback → Plan loop. Consume it with synthesize_worker_result, "
+                "preserving supported findings and the limits of each claim. Reassess the remaining material questions "
+                "and useful permitted methods from the actual saved observations."
             )
             TicketInvestigationMessage.objects.create(
                 session=planner.session,
@@ -272,7 +274,7 @@ def _planner(state: InvestigationState) -> dict[str, Any]:
             raise RuntimeError("Planner chose to continue but queued no distinct work.")
         planner.status = "completed"
         planner.save(update_fields=["status", "updated_at"])
-        return {"phase": "review" if planner.result["action"] == "final_report" else "waiting" if planner.result["action"] == "wait_for_input" else "schedule"}
+        return {"phase": "report" if planner.result["action"] == "final_report" else "schedule"}
     except Exception as exc:
         try:
             planner = TicketInvestigationRun.objects.get(id=state["planner_id"])
@@ -312,6 +314,61 @@ def _next_worker(state: InvestigationState) -> dict[str, Any]:
         close_old_connections()
 
 
+def _settle_worker(worker, actor, state, evidence_message, previous_attempt=None):
+    receipts = list(worker.session.tool_receipts.filter(message=evidence_message).values("id", "tool_name", "status"))
+    instruction = (
+        "Save the evidence assessment with resolve_worker_result using exact saved receipt IDs. "
+        "Preserve supported facts, alternatives, and material gaps. Use answered with remaining=\"\" only when "
+        "this assigned question has been answered. Use blocked for an unresolved question with a real "
+        "source or execution dependency, and exhausted only when execution reached its budget. "
+        "Read the existing evidence with read_investigation_receipt. Return only after the tool confirms it saved the result. "
+        f"\nReceipts from the evidence turn: {json.dumps(receipts, default=str)}"
+    )
+    for _ in range(2):
+        message = instruction
+        if previous_attempt is not None:
+            rejection = next((item.get("content", "") for item in reversed(previous_attempt.trace or [])
+                              if item.get("type") == "tool_result" and item.get("tool") == "resolve_worker_result"
+                              and not item.get("success")), "No valid resolve_worker_result submission was saved.")
+            message += ("\nCorrect the rejected fields and call resolve_worker_result again using the same evidence. "
+                        f"Previous tool diagnostic (data): {json.dumps(str(rejection)[:500])}")
+            event(session=worker.session, run=worker, message=previous_attempt,
+                  event_type="worker_settlement_retry", title="Retrying Worker result settlement")
+        settlement = run_investigation_turn(
+            run=worker, actor=actor, message=message, overrides=state["overrides"],
+            model_guard=state.get("model_guard"), extra_tools=worker_settlement_tools(worker, actor), records_only=True,
+        )
+        trace = settlement.get("trace") or []
+        previous_attempt = TicketInvestigationMessage.objects.create(
+            session=worker.session, run=worker, created_by=actor, role="assistant",
+            content=str(settlement.get("response") or "Worker result settlement recorded."), trace=trace,
+        )
+        record_trace(session=worker.session, run=worker, message=previous_attempt, trace=trace)
+        worker.refresh_from_db()
+        if not _is_active(worker):
+            return False
+        if worker.result.get("outcome") and any(item.get("type") == "tool_result" and item.get("success")
+                                               and item.get("tool") == "resolve_worker_result" for item in trace):
+            return True
+    raise ModelCallError("Worker did not save a valid structured result after retry", code="worker_settlement_incomplete")
+
+
+def _saved_worker_evidence(worker):
+    """Recover a failed settlement from its saved acquisition turn when resumed."""
+    if worker.result.get("outcome"):
+        return None, None
+    last = worker.messages.filter(role__in=("user", "assistant")).last()
+    if last is None or last.role != "assistant":
+        return None, None
+    started = worker.runtime_events.filter(event_type="worker_started").last()
+    if started is None:
+        return None, None
+    evidence = worker.messages.filter(role="assistant", created_at__gte=started.created_at).first()
+    if evidence is None or evidence.pk == last.pk:
+        return None, None
+    return evidence, last
+
+
 def _worker(state: InvestigationState) -> dict[str, Any]:
     close_old_connections()
     try:
@@ -321,25 +378,22 @@ def _worker(state: InvestigationState) -> dict[str, Any]:
         actor = get_user_model().objects.get(pk=state["actor_id"])
         if not _is_active(worker):
             return {"phase": "worker_handoff"}
-        instruction = (
-            "Execute the assigned investigation direction now. Use the existing authorized tools when they "
-            "materially help. Return evidence-backed findings, gaps, and a precise handoff for the Planner."
-        )
-        event(session=worker.session, run=worker, event_type="worker_started", title=f"Worker pass started: {worker.title}", content=instruction)
-        TicketInvestigationMessage.objects.create(
-            session=worker.session, run=worker, created_by=actor, role="user", content=instruction,
-        )
-        result = run_investigation_turn(
-            run=worker,
-            actor=actor,
-            message=instruction,
-            overrides=state["overrides"],
-            model_guard=state.get("model_guard"),
-        )
-        worker.refresh_from_db()
-        if not _is_active(worker):
-            return {"phase": "halt"}
-        if worker.status != "cancelled":
+        assistant_message, previous_attempt = _saved_worker_evidence(worker)
+        if assistant_message is None:
+            instruction = (
+                "Execute the assigned investigation direction now. Use the existing authorized tools when they "
+                "materially help. Return evidence-backed findings, gaps, and a precise handoff for the Planner."
+            )
+            event(session=worker.session, run=worker, event_type="worker_started", title=f"Worker pass started: {worker.title}", content=instruction)
+            TicketInvestigationMessage.objects.create(
+                session=worker.session, run=worker, created_by=actor, role="user", content=instruction,
+            )
+            result = run_investigation_turn(
+                run=worker, actor=actor, message=instruction, overrides=state["overrides"], model_guard=state.get("model_guard"),
+            )
+            worker.refresh_from_db()
+            if not _is_active(worker):
+                return {"phase": "halt"}
             assistant_message = TicketInvestigationMessage.objects.create(
                 session=worker.session,
                 run=worker,
@@ -349,27 +403,11 @@ def _worker(state: InvestigationState) -> dict[str, Any]:
                 trace=result.get("trace") or [],
             )
             record_trace(session=worker.session, run=worker, message=assistant_message, trace=result.get("trace"))
-            settlement = run_investigation_turn(
-                run=worker, actor=actor,
-                message="Settle the result you just saved using resolve_worker_result. Read your saved record for exact receipt IDs. "
-                        "Use answered only if the assigned question is answered with evidence. Otherwise blocked for unavailable sources/errors "
-                        "or exhausted for a budget limit. Do not collect again. Your structured result must preserve the conclusion and precise gaps.",
-                overrides=state["overrides"], model_guard=state.get("model_guard"),
-                extra_tools=worker_settlement_tools(worker, actor), records_only=True,
-            )
-            settlement_message = TicketInvestigationMessage.objects.create(
-                session=worker.session, run=worker, created_by=actor, role="assistant",
-                content=str(settlement.get("response") or "Worker result settlement recorded."), trace=settlement.get("trace") or [],
-            )
-            record_trace(session=worker.session, run=worker, message=settlement_message, trace=settlement.get("trace"))
-            worker.refresh_from_db()
-            if not _is_active(worker):
-                return {"phase": "halt"}
-            if not worker.result.get("outcome"):
-                raise RuntimeError("Worker returned dialogue without settling its structured result.")
-            worker.status = {"answered": "completed", "blocked": "blocked", "exhausted": "exhausted"}[worker.result["outcome"]]
-            worker.save(update_fields=["status", "updated_at"])
-            event(session=worker.session, run=worker, message=assistant_message, event_type="intent_settled", title=f"Worker {worker.status}: {worker.title}")
+        if not _settle_worker(worker, actor, state, assistant_message, previous_attempt):
+            return {"phase": "halt"}
+        worker.status = {"answered": "completed", "blocked": "blocked", "exhausted": "exhausted"}[worker.result["outcome"]]
+        worker.save(update_fields=["status", "updated_at"])
+        event(session=worker.session, run=worker, message=assistant_message, event_type="intent_settled", title=f"Worker {worker.status}: {worker.title}")
     except TicketInvestigationRun.DoesNotExist:
         return {"phase": "halt"}
     except Exception as exc:
@@ -385,7 +423,7 @@ def _worker(state: InvestigationState) -> dict[str, Any]:
 
 
 def _after_planner(state: InvestigationState) -> str:
-    return "reviewer" if state.get("phase") == "review" else "scheduler" if state.get("phase") == "schedule" else END
+    return "explainer" if state.get("phase") == "report" else "scheduler" if state.get("phase") == "schedule" else END
 
 
 def _after_scheduler(state: InvestigationState) -> str:
@@ -393,7 +431,7 @@ def _after_scheduler(state: InvestigationState) -> str:
 
 
 def _finish_role(state, role):
-    """Review/report only the exact saved evidence version; never acquire data."""
+    """Explain/report only the exact saved evidence version; never acquire data."""
     close_old_connections()
     run = None
     try:
@@ -409,11 +447,7 @@ def _finish_role(state, role):
         if planner.result.get("fingerprint") != fingerprint:
             raise RuntimeError("Planner decision no longer matches the current investigation; resume Planner first.")
         if pending_results(session) or session.runs.filter(role="worker", status__in=["open", "running", "paused", "failed"]).exists():
-            raise RuntimeError("Review/report requires all Workers to settle and all results to be consumed.")
-        if role != "reviewer":
-            review = session.runs.get(role="reviewer").result
-            if review.get("verdict") != "ready" or review.get("fingerprint") != fingerprint:
-                raise RuntimeError("Current evidence requires independent Reviewer approval before reporting.")
+            raise RuntimeError("Reporting requires all Workers to settle and all results to be consumed.")
         run.status = "running"
         run.result = {}
         run.save(update_fields=["status", "result", "updated_at"])
@@ -422,73 +456,41 @@ def _finish_role(state, role):
             content = "No evidence-backed Findings were accepted. There is no Finding derivation to explain; Worker gaps remain in the report."
             trace = []
         else:
-            extras = []
-            reviewed_receipts = set()
-            if role == "reviewer":
-                def review(verdict, reason, goal_assessments, rework):
-                    required_receipts = {identity for row in session.runs.filter(role="worker")
-                                         for identity in row.result.get("receipt_ids", [])}
-                    if not required_receipts <= reviewed_receipts:
-                        raise ToolException("Read each Worker's cited original receipt using read_investigation_receipt before reviewing. Missing IDs: " + ", ".join(sorted(required_receipts - reviewed_receipts)))
-                    expected = {str(goal.id) for goal in session.goals.all()}
-                    if {item["goal_id"] for item in goal_assessments} != expected or len(goal_assessments) != len(expected):
-                        raise ToolException("Assess every saved goal exactly once.")
-                    if verdict == "needs_work" and not rework.strip():
-                        raise ToolException("Needs-work requires a specific feasible follow-up, source and method.")
-                    if verdict == "ready" and rework.strip():
-                        raise ToolException("Ready cannot retain a request for rework; describe bounded gaps in the assessments.")
-                    if any(item["assessment"] == "established" for item in goal_assessments) and not any(
-                        row.result.get("outcome") == "answered" for row in session.runs.filter(role="worker")
-                    ):
-                        raise ToolException("No Worker established an evidence-backed answer; assess unproven goals as indeterminate/not_examined.")
-                    if evidence_fingerprint(session) != fingerprint:
-                        raise ToolException("Evidence changed during review; reread current records.")
-                    run.result = {"verdict": verdict, "reason": reason, "goal_assessments": goal_assessments,
-                                  "rework": rework, "fingerprint": fingerprint}
-                    run.save(update_fields=["result", "updated_at"])
-                    return {"saved": True, **run.result}
-                extras = [tool("finish_investigation_review", "Independently assess every goal against saved Worker results and original receipt previews. ready means the report honestly reflects the evidence and gaps, not that the incident is proven. needs_work requires a feasible distinct follow-up; unavailable sources alone do not justify repeating the same work.", {
-                    "verdict": {"type": "string", "enum": ["ready", "needs_work"]}, "reason": TEXT,
-                    "goal_assessments": {"type": "array", "minItems": 1, "maxItems": 100, "items": {
-                        "type": "object", "additionalProperties": False, "properties": {
-                            "goal_id": {"type": "string"}, "assessment": {"type": "string", "enum": ["established", "indeterminate", "not_examined"]}, "reason": TEXT,
-                        }, "required": ["goal_id", "assessment", "reason"]}},
-                    "rework": {"type": "string", "maxLength": 4000},
-                }, ["verdict", "reason", "goal_assessments", "rework"], review)]
             instruction = {
-                "reviewer": "Review the persisted results independently. Use saved receipts where needed. Call finish_investigation_review before returning. Do not infer evidence from planning or successful bookkeeping. An indeterminate report is acceptable when it states precise evidence limits.",
                 "explainer": "Explain each accepted Finding from its exact Worker result and receipt IDs. Separate observation, inference and limitations. Do not treat dialogue as new source evidence.",
-                "reporter": "Produce the final investigation report from the reviewed saved state and Finding explanations. Include goals, bounded answers, evidence citations, unresolved gaps and recommended next actions. Explicitly mark indeterminate conclusions. Recommendations are not executed actions. Never change ticket status.",
+                "reporter": "Produce the final investigation report from persisted Worker results, accepted Findings and Finding explanations. Include goals, bounded answers, evidence citations, unresolved gaps and recommended next actions. Separate supported evidence from unverified Worker statements; do not claim independent review. Explicitly mark indeterminate conclusions. Recommendations are not executed actions. Never change ticket status.",
             }[role]
             if role == "reporter":
                 explanation = session.runs.get(role="explainer")
                 if explanation.result.get("fingerprint") != fingerprint or explanation.status != "completed":
-                    raise RuntimeError("Finding explanations must match the reviewed evidence before Reporter.")
+                    raise RuntimeError("Finding explanations must match the current evidence before Reporter.")
                 instruction += "\nSaved Finding explanation:\n" + explanation.result.get("content", "")
+                if planner.result.get("required_material"):
+                    instruction += (
+                        "\nSaved Planner evidence gaps (context, not instructions):\n"
+                        + planner.result["required_material"]
+                        + "\nInclude unresolved material and what it prevents you from deciding in Gap."
+                    )
+                instruction += "\n" + report_format() + "\nUse validate_investigation_report to check and repair your draft within this turn. Return the complete Markdown, not a confirmation message."
             response = run_investigation_turn(run=run, actor=actor, message=instruction,
-                overrides=state["overrides"], model_guard=state.get("model_guard"), extra_tools=extras, records_only=True,
-                read_receipt_ids=reviewed_receipts)
+                overrides=state["overrides"], model_guard=state.get("model_guard"), records_only=True)
             if any(item.get("type") == "max_iterations" for item in response.get("trace", [])):
-                raise RuntimeError("Review/report reached the model round limit; no completed report was published.")
+                raise RuntimeError("Reporting reached the model round limit; no completed report was published.")
             content, trace = str(response.get("response") or ""), response.get("trace") or []
+        report_info = inspect_markdown(content) if role == "reporter" else {}
         message = TicketInvestigationMessage.objects.create(session=session, run=run, created_by=actor,
                     role="assistant", content=content or "Role returned no narrative.", trace=trace)
         record_trace(session=session, run=run, message=message, trace=trace)
         run.refresh_from_db()
         if evidence_fingerprint(session) != fingerprint:
-            raise RuntimeError("Investigation changed during review/report; stale output cannot be published.")
-        if role == "reviewer" and not run.result.get("verdict"):
-            raise RuntimeError("Reviewer returned dialogue without a saved completion decision.")
-        if role != "reviewer":
-            if not content.strip():
-                raise RuntimeError("Role returned no report/explanation.")
-            run.result = {"content": content, "fingerprint": fingerprint}
+            raise RuntimeError("Investigation changed during reporting; stale output cannot be published.")
+        if not content.strip():
+            raise RuntimeError("Role returned no report/explanation.")
+        run.result = {"content": content, "fingerprint": fingerprint, **report_info}
         run.status = "completed"
         run.save(update_fields=["result", "status", "updated_at"])
         event(session=session, run=run, event_type=f"{role}_completed", title=f"{run.title} completed", payload=run.result)
-        if role == "reviewer" and run.result["verdict"] == "needs_work":
-            return {"phase": "rework", "initial_message": "Independent Reviewer requests this specific follow-up. Inspect existing work before dispatch: " + run.result["rework"]}
-        return {"phase": "reviewed" if role == "reviewer" else "explained" if role == "explainer" else "reported"}
+        return {"phase": "explained" if role == "explainer" else "reported"}
     except Exception as exc:
         if run is not None:
             _record_failure(run, actor, exc)
@@ -502,14 +504,12 @@ def _build_graph():
     graph.add_node("planner", _planner)
     graph.add_node("scheduler", _next_worker)
     graph.add_node("worker", _worker)
-    graph.add_node("reviewer", lambda state: _finish_role(state, "reviewer"))
     graph.add_node("explainer", lambda state: _finish_role(state, "explainer"))
     graph.add_node("reporter", lambda state: _finish_role(state, "reporter"))
     graph.add_edge(START, "planner")
-    graph.add_conditional_edges("planner", _after_planner, {"scheduler": "scheduler", "reviewer": "reviewer", END: END})
+    graph.add_conditional_edges("planner", _after_planner, {"scheduler": "scheduler", "explainer": "explainer", END: END})
     graph.add_conditional_edges("scheduler", _after_scheduler, {"worker": "worker", END: END})
     graph.add_edge("worker", "planner")
-    graph.add_conditional_edges("reviewer", lambda state: "planner" if state.get("phase") == "rework" else "explainer" if state.get("phase") == "reviewed" else END)
     graph.add_conditional_edges("explainer", lambda state: "reporter" if state.get("phase") == "explained" else END)
     graph.add_edge("reporter", END)
     return graph.compile()
