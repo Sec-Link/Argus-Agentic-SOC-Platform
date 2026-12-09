@@ -5,6 +5,7 @@ import dayjs from 'dayjs';
 import { listAuditLogs } from 'services/accounts';
 import { useGuide } from 'components/layout/useGuide';
 import type { GuideStep } from 'components/layout/useGuide';
+import { formatDateTime } from 'utils/time';
 
 const GUIDE_STEPS: GuideStep[] = [
   {
@@ -142,7 +143,7 @@ const AuditLogs: React.FC = () => {
         dataIndex: 'created_at',
         sorter: true,
         sortOrder: sort === '-created_at' ? 'descend' : 'ascend',
-        render: (v: string) => (v ? new Date(v).toLocaleString() : '-'),
+        render: (v: string) => (v ? formatDateTime(v) : '-'),
       },
       {
         title: 'Event',
@@ -169,56 +170,60 @@ const AuditLogs: React.FC = () => {
   );
 
   return (
-    <Card title="Audit Logs">
+    <Card>
       <Space direction="vertical" style={{ width: '100%' }} size={12}>
-        <Space wrap data-tour="au-filters">
+        <div className="flt-bar" data-tour="au-filters">
+          <Input
+            className="flt-grow"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            onPressEnter={() => load(1, pageSize)}
+            placeholder="Search by email"
+            allowClear
+          />
           <Select
-            style={{ width: 190 }}
+            className="flt-chip"
             value={eventType}
             onChange={setEventType}
             options={eventOptions}
-            placeholder="Event Type"
+            placeholder="Event type"
           />
           <Select
-            style={{ width: 140 }}
+            className="flt-chip flt-chip-sm"
             value={status}
             onChange={setStatus}
             options={statusOptions}
             placeholder="Status"
           />
-          <Input
-            style={{ width: 260 }}
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="Search email"
-            allowClear
-          />
-          <DatePicker
-            value={fromDate ? dayjs(fromDate) : null}
-            onChange={(v) => setFromDate(v ? v.format('YYYY-MM-DD') : '')}
-            placeholder="From"
-          />
-          <DatePicker
-            value={toDate ? dayjs(toDate) : null}
-            onChange={(v) => setToDate(v ? v.format('YYYY-MM-DD') : '')}
-            placeholder="To"
-          />
-          <Button onClick={() => load(1, pageSize)}>Search</Button>
-          <Button
-            data-tour="au-reset"
-            onClick={() => {
-              setEventType('');
-              setStatus('');
-              setEmail('');
-              setFromDate('');
-              setToDate('');
-              setSort('-created_at');
-              load(1, 20);
+          <DatePicker.RangePicker
+            allowEmpty={[true, true]}
+            value={[fromDate ? dayjs(fromDate) : null, toDate ? dayjs(toDate) : null] as any}
+            onChange={(v) => {
+              setFromDate(v?.[0] ? v[0].format('YYYY-MM-DD') : '');
+              setToDate(v?.[1] ? v[1].format('YYYY-MM-DD') : '');
             }}
-          >
-            Reset
-          </Button>
-        </Space>
+            placeholder={['From', 'To']}
+            className="flt-range"
+          />
+          <div className="flt-end">
+            <Button
+              type="text"
+              data-tour="au-reset"
+              onClick={() => {
+                setEventType('');
+                setStatus('');
+                setEmail('');
+                setFromDate('');
+                setToDate('');
+                setSort('-created_at');
+                load(1, 20);
+              }}
+            >
+              Reset
+            </Button>
+            <Button type="primary" onClick={() => load(1, pageSize)}>Search</Button>
+          </div>
+        </div>
 
         <div data-tour="au-table">
         <Table<AuditLogItem>

@@ -29,6 +29,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
 } from 'lucide-react';
+import SidebarFooter from './Header';
 import { keyToPath, permissionByKey, type RouteKey } from 'route';
 
 const { Sider } = Layout;
@@ -96,6 +97,7 @@ export default function Sidebar({
   setSiderWidthCustomized,
   canAccess,
   onNavigate,
+  account,
 }: {
   siderWidth: number;
   siderCollapsed: boolean;
@@ -108,6 +110,7 @@ export default function Sidebar({
   setSiderWidthCustomized: (v: boolean) => void;
   canAccess: (perm?: string, key?: RouteKey) => boolean;
   onNavigate: (path: string) => void;
+  account: Omit<React.ComponentProps<typeof SidebarFooter>, 'collapsed'>;
 }) {
   const labelOverrides = Object.fromEntries(settingsItems.map((item) => [item.key, item.label])) as Partial<
     Record<RouteKey, string>
@@ -276,6 +279,8 @@ export default function Sidebar({
         }}
         style={{ borderRight: 'none', background: 'transparent' }}
       />
+
+      <SidebarFooter collapsed={siderCollapsed} {...account} />
 
       {/* Drag-to-resize handle: expanded only. */}
       {!siderCollapsed ? (

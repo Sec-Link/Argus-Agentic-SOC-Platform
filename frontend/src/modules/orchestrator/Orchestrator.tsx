@@ -5,6 +5,7 @@ import client from 'services/client'
 import { previewEsIntegration } from 'services/integrations'
 import { useGuide } from 'components/layout/useGuide'
 import type { GuideStep } from 'components/layout/useGuide'
+import { titleCase } from 'utils/text';
 
 const GUIDE_STEPS: GuideStep[] = [
   {
@@ -136,10 +137,17 @@ export default function Orchestrator(){
   useEffect(()=>{ fetchIntegrations() }, [])
   useEffect(()=>{ fetchRuns({ includeDeleted: true }) }, [])
   useEffect(()=>{
-    const intervalId = window.setInterval(() => {
-      fetch()
-      fetchRuns({ includeDeleted: true })
-    }, 5000)
+    // Refresh every 15s, skip while the tab is hidden, and never overlap with a request still in flight.
+    let busy = false
+    const intervalId = window.setInterval(async () => {
+      if (document.hidden || busy) return
+      busy = true
+      try {
+        await Promise.all([fetch(), fetchRuns({ includeDeleted: true })])
+      } finally {
+        busy = false
+      }
+    }, 15000)
     return () => window.clearInterval(intervalId)
   }, [])
   useEffect(()=>{
@@ -305,7 +313,8 @@ export default function Orchestrator(){
 
   const fetchRuns = async (opts?: { includeDeleted?: boolean })=>{
     try{
-      const suffix = opts?.includeDeleted ? '?include_deleted=1' : ''
+      // Bounded: the page polls this, and an unbounded list (all runs with logs) is what made it slow.
+      const suffix = opts?.includeDeleted ? '?include_deleted=1&limit=300' : '?limit=300'
       const r = await client.get(`/orchestrator/task_runs/${suffix}`)
       setRuns(r.data || [])
     }catch(e){ setRuns([]) }
@@ -422,9 +431,12 @@ export default function Orchestrator(){
   }
 
   return (
-    <div style={{ padding: 12 }}>
-      <Card title="Orchestrator" data-tour="or-card">
-        <Button data-tour="or-new" type="primary" onClick={()=>{ setEditingTask(null); form.resetFields(); setShowModal(true) }} style={{ marginBottom: 12 }}>New Task</Button>
+    <div>
+      <Card
+        data-tour="or-card"
+        title="Tasks"
+        extra={<Button data-tour="or-new" type="primary" onClick={()=>{ setEditingTask(null); form.resetFields(); setShowModal(true) }}>New Task</Button>}
+      >
         <List dataSource={visibleItems} renderItem={(it:any)=>(
           <List.Item data-tour={visibleItems[0]?.id === it.id ? 'or-task' : undefined} actions={[
             <Button key="run" onClick={()=>runTask(it.id)}>Run</Button>,
@@ -445,11 +457,13 @@ export default function Orchestrator(){
             <List.Item.Meta
               title={<a onClick={()=>openEditTask(it)}>{it.name}</a>}
               description={
-                <div>
-                  Type: {it.task_type} Schedule: {it.schedule}
+                <div className="or-meta">
+                  <span className="or-meta-item"><span className="or-meta-key">Type</span>{it.task_type}</span>
+                  <span className="or-meta-item"><span className="or-meta-key">Schedule</span><code>{it.schedule}</code></span>
                   {latestRunByTask[String(it.id)] && (
-                    <span style={{ marginLeft: 12 }}>
-                      Latest run: <Tag color={statusColor(latestRunByTask[String(it.id)].status)}>{latestRunByTask[String(it.id)].status}</Tag>
+                    <span className="or-meta-item">
+                      <span className="or-meta-key">Latest run</span>
+                      <Tag color={statusColor(latestRunByTask[String(it.id)].status)}>{titleCase(latestRunByTask[String(it.id)].status)}</Tag>
                       {latestRunByTask[String(it.id)].started_at ? dayjs(latestRunByTask[String(it.id)].started_at).format('YYYY-MM-DD HH:mm:ss') : ''}
                     </span>
                   )}
@@ -501,7 +515,7 @@ export default function Orchestrator(){
         <List dataSource={runs.filter(r => runsModalTask ? String(r.task || r.task_id || '') === String(runsModalTask.id) : true)} renderItem={(r:any)=>(
           <List.Item>
             <List.Item.Meta
-              title={<span>{r.task_name ? `${r.task_name} · ` : ''}Run {r.id} - <Tag color={statusColor(r.status)}>{r.status || 'unknown'}</Tag></span>}
+              title={<span>{r.task_name ? `${r.task_name} · ` : ''}Run {r.id} - <Tag color={statusColor(r.status)}>{titleCase(r.status || 'unknown')}</Tag></span>}
               description={r.started_at ? `started: ${dayjs(r.started_at).format('YYYY-MM-DD HH:mm:ss')}` : ''}
             />
             <div style={{ display: 'flex', gap: 8 }}>

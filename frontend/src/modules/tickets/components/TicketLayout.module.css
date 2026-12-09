@@ -581,3 +581,41 @@
 @container ticket-list (max-width: 600px) {
   .chartGrid, .summaryGrid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ───────── Investigation session: visual polish only (structure, vars and behaviour unchanged) ───────── */
+.ticketSessions {
+  font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.ticketSessionSidebar,
+.ticketSessionMain {
+  border-radius: 16px;
+  box-shadow: 0 1px 2px rgb(13 31 60 / 5%), 0 10px 28px -14px rgb(13 31 60 / 18%);
+}
+.ticketSessionSidebarHead { padding: 16px; }
+.ticketSessionSidebarTitle { font-size: 12.5px; font-weight: 600; letter-spacing: 0.03em; }
+.ticketSessionMetrics b { padding: 2px 9px; border-radius: 999px; }
+.ticketSessionGroup { padding: 14px 12px 6px; font-size: 11.5px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; }
+.ticketSessionConversations :global(.ant-conversations-item) { border-radius: 10px; transition: background-color 150ms ease, box-shadow 150ms ease; }
+.ticketSessionConversations :global(.ant-conversations-label) { font-size: 13.5px; }
+.ticketSessionBubble { margin-bottom: 20px; animation: ticketBubbleIn 200ms ease-out both; }
+.ticketSessionBubble .ticketSessionBubbleContent { padding: 13px 16px; border-radius: 16px; font-size: 13.5px; line-height: 1.7; }
+.ticketSessionBubbleUser .ticketSessionBubbleContent { border-bottom-right-radius: 6px; }
+.ticketSessionComposer .ticketSessionSender,
+.ticketSideQuestionComposer .ticketSessionSender {
+  border-radius: 16px;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.ticketSessionComposer .ticketSessionSender:focus-within,
+.ticketSideQuestionComposer .ticketSessionSender:focus-within { box-shadow: 0 0 0 3px rgb(26 110 245 / 14%); }
+.ticketSessionSender :global(.ant-sender-input) { font-size: 13.5px; }
+.ticketSessionPrompts :global(.ant-prompts-item) { padding: 7px 13px; border-radius: 999px; transition: background-color 150ms ease, border-color 150ms ease; }
+.ticketSessionPrompts :global(.ant-prompts-label) { font-size: 12px; font-weight: 500; }
+.ticketSessionComposerFoot :global(.ant-btn) { border-radius: 10px; font-weight: 500; }
+@keyframes ticketBubbleIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ticketSessionBubble { animation: none; }
+}

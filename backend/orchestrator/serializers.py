@@ -24,7 +24,8 @@ class TaskRunSerializer(serializers.ModelSerializer):
 
 
 class TaskSerializer(serializers.ModelSerializer):
-    runs = TaskRunSerializer(many=True, read_only=True)
+    # Not nested: every task would otherwise ship its whole run history (with logs) on every list call.
+    # Runs are served by /orchestrator/task_runs/ (filterable, limitable).
     class Meta:
         model = Task
         fields = '__all__'

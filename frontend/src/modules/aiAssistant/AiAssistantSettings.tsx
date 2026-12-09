@@ -510,14 +510,11 @@ export default function AiAssistantSettings() {
   };
 
   return (
-    <div style={{ maxWidth: 980 }}>
+    <div className="ai-settings-shell" style={{ maxWidth: 980 }}>
       {messageContextHolder}
       {toolAccessError && <Alert type="warning" showIcon message={toolAccessError} action={<Button size="small" onClick={() => void loadToolAccess()}>Retry</Button>} style={{ marginBottom: 16 }} />}
       {!toolAccessReady && !toolAccessError && <Typography.Paragraph type="secondary">Loading tool permissions…</Typography.Paragraph>}
-      <Typography.Title level={3} style={{ marginTop: 0 }}>
-        AI Assistant Settings
-      </Typography.Title>
-      <Typography.Paragraph type="secondary">
+      <Typography.Paragraph type="secondary" data-tour="ai-intro">
         Models, Execution limits, Agents, MCP, Skills and HTTP Tools are managed server-side. Assign roles to an enabled model to make it available in conversations.
       </Typography.Paragraph>
       {permissions !== null && isReadonly ? (

@@ -8,10 +8,11 @@ import {
 } from 'services/aiAssistant/monitor';
 import { formatEstimatedCost, monitorErrorMessage, parseMonitorPeriod } from './usageMonitor';
 import AiCallDetails from './AiCallDetails';
+import { formatDateTime } from 'utils/time';
 
 const number = (value: number | null | undefined) => value == null ? 'Unavailable' : value.toLocaleString();
 const duration = (value: number | null) => value == null ? 'Unavailable' : `${(value / 1000).toFixed(2)}s`;
-const time = (value: string | null) => value ? new Date(value).toLocaleString() : '-';
+const time = (value: string | null) => value ? formatDateTime(value) : '-';
 const statusTag = (value: string) => <Tag color={value === 'completed' || value === 'success' ? 'green' : value === 'failed' ? 'red' : value === 'running' || value === 'awaiting_approval' ? 'blue' : 'default'}>{value.replaceAll('_', ' ')}</Tag>;
 const costs = (stats: ModelUsageStats) => <div>
   {stats.costs.length ? stats.costs.map((cost) => <div key={cost.currency}>{formatEstimatedCost(cost.estimated_cost, cost.currency)}</div>) : 'Unavailable'}

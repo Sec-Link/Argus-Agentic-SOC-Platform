@@ -43,6 +43,8 @@ import { startWorkflowPolling } from 'services/workflows/polling';
 import { ExecutionLogViewer } from './components';
 import { useGuide } from 'components/layout/useGuide';
 import type { GuideStep } from 'components/layout/useGuide';
+import { formatDateTime } from 'utils/time';
+import { titleCase } from 'utils/text';
 
 const { Text, Paragraph } = Typography;
 const { Panel } = Collapse;
@@ -259,7 +261,7 @@ const WorkflowExecutions: React.FC<WorkflowExecutionsProps> = ({ workflowId, onB
       dataIndex: 'started_at',
       key: 'started_at',
       width: 160,
-      render: (date: string) => date ? new Date(date).toLocaleString() : '-',
+      render: (date: string) => date ? formatDateTime(date) : '-',
     },
     {
       title: 'Duration',
@@ -302,7 +304,7 @@ const WorkflowExecutions: React.FC<WorkflowExecutionsProps> = ({ workflowId, onB
   ];
 
   return (
-    <div style={{ padding: 24 }}>
+    <div>
       {/* Header */}
       <Card style={{ marginBottom: 16 }}>
         <Row justify="space-between" align="middle">
@@ -355,7 +357,7 @@ const WorkflowExecutions: React.FC<WorkflowExecutionsProps> = ({ workflowId, onB
       <Row gutter={16}>
         {/* Executions List */}
         <Col span={selectedExecution ? 14 : 24}>
-          <Card title="Executions" extra={<span>{executions.length} items</span>}>
+          <Card extra={<span>{executions.length} items</span>}>
             <Table
               data-tour="wx-table"
               columns={columns}
@@ -423,7 +425,7 @@ const WorkflowExecutions: React.FC<WorkflowExecutionsProps> = ({ workflowId, onB
                 </Descriptions.Item>
                 <Descriptions.Item label="Started">
                   {selectedExecution.started_at
-                    ? new Date(selectedExecution.started_at).toLocaleString()
+                    ? formatDateTime(selectedExecution.started_at)
                     : '-'}
                 </Descriptions.Item>
                 <Descriptions.Item label="Duration">
@@ -437,7 +439,7 @@ const WorkflowExecutions: React.FC<WorkflowExecutionsProps> = ({ workflowId, onB
               </Descriptions>
 
               {selectedExecution.error_message && (
-                <Card size="small" style={{ marginTop: 16, background: '#fff2f0' }}>
+                <Card size="small" style={{ marginTop: 16, background: 'rgba(255, 77, 79, 0.1)' }}>
                   <Text type="danger">
                     <strong>Error:</strong> {selectedExecution.error_message}
                   </Text>
@@ -462,7 +464,7 @@ const WorkflowExecutions: React.FC<WorkflowExecutionsProps> = ({ workflowId, onB
                               <Space>
                                 <Tag>{index + 1}</Tag>
                                 <span>{step.step_name}</span>
-                                <Tag color={config.color}>{step.status}</Tag>
+                                <Tag color={config.color}>{titleCase(step.status)}</Tag>
                                 {step.duration_seconds !== undefined && (
                                   <Text type="secondary" style={{ fontSize: 11 }}>
                                     {step.duration_seconds.toFixed(2)}s
@@ -486,7 +488,7 @@ const WorkflowExecutions: React.FC<WorkflowExecutionsProps> = ({ workflowId, onB
                                 <div>
                                   <Text type="secondary">Logs:</Text>
                                   <pre style={{
-                                    background: '#f5f5f5',
+                                    background: 'rgba(127, 127, 127, 0.14)',
                                     padding: 8,
                                     borderRadius: 4,
                                     fontSize: 11,
@@ -501,7 +503,7 @@ const WorkflowExecutions: React.FC<WorkflowExecutionsProps> = ({ workflowId, onB
                                 <div>
                                   <Text type="secondary">Output:</Text>
                                   <pre style={{
-                                    background: '#f5f5f5',
+                                    background: 'rgba(127, 127, 127, 0.14)',
                                     padding: 8,
                                     borderRadius: 4,
                                     fontSize: 11,

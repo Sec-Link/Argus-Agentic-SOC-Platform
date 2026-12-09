@@ -41,6 +41,7 @@ import {
 import { getWorkflowExecution } from 'services/workflows';
 import type { WorkflowExecution, StepExecution } from 'services/workflows';
 import { startWorkflowPolling } from 'services/workflows/polling';
+import { formatDateTime } from 'utils/time';
 
 const { Text, Paragraph } = Typography;
 const { Panel } = Collapse;
@@ -236,7 +237,7 @@ const ExecutionLogViewer: React.FC<ExecutionLogViewerProps> = ({
                       )}
                       {step.started_at && (
                         <Text type="secondary" style={{ fontSize: 11 }}>
-                          {new Date(step.started_at).toLocaleString()}
+                          {formatDateTime(step.started_at)}
                         </Text>
                       )}
                     </Space>
@@ -247,10 +248,10 @@ const ExecutionLogViewer: React.FC<ExecutionLogViewerProps> = ({
                     {/* Timing Info */}
                     <Descriptions size="small" column={2}>
                       <Descriptions.Item label="Started">
-                        {step.started_at ? new Date(step.started_at).toLocaleString() : '-'}
+                        {step.started_at ? formatDateTime(step.started_at) : '-'}
                       </Descriptions.Item>
                       <Descriptions.Item label="Completed">
-                        {step.completed_at ? new Date(step.completed_at).toLocaleString() : '-'}
+                        {step.completed_at ? formatDateTime(step.completed_at) : '-'}
                       </Descriptions.Item>
                       <Descriptions.Item label="Attempt">
                         {step.attempt_number || 1}
@@ -497,7 +498,7 @@ const ExecutionLogViewer: React.FC<ExecutionLogViewerProps> = ({
                   {execution.completed_steps}/{execution.total_steps} steps ({Math.round(execution.progress_percent)}%)
                 </Descriptions.Item>
                 <Descriptions.Item label="Started">
-                  {execution.started_at ? new Date(execution.started_at).toLocaleString() : '-'}
+                  {execution.started_at ? formatDateTime(execution.started_at) : '-'}
                 </Descriptions.Item>
                 <Descriptions.Item label="Duration">
                   {execution.duration || '-'}

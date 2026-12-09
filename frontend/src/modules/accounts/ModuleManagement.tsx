@@ -11,6 +11,8 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, App, Button, Card, Space, Switch, Table, Tag, Tooltip, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { getModuleManagement, updateModuleManagement } from 'services/accounts';
+import { useGuide } from 'components/layout/useGuide';
+import type { GuideStep } from 'components/layout/useGuide';
 import { toggleModule, type ModuleInfo } from './moduleState';
 
 type ModuleManagementState = {
@@ -19,6 +21,39 @@ type ModuleManagementState = {
   state_loaded_at_startup: boolean;
   can_manage: boolean;
 };
+
+const GUIDE_STEPS: GuideStep[] = [
+  {
+    selector: '[data-tour="mm-intro"]',
+    title: 'Optional modules',
+    description: 'Argus is split into modules. Optional ones you do not need can be turned off so the backend does not load them. Module data is never deleted.',
+    placement: 'bottom',
+  },
+  {
+    selector: '[data-tour="mm-table"]',
+    title: 'Module list',
+    description: 'Each row shows a module, the modules it requires, and its current status: Active, Disabled, or waiting for a restart.',
+    placement: 'top',
+  },
+  {
+    selector: '[data-tour="mm-table"] .ant-switch',
+    title: 'Turn a module on or off',
+    description: 'Use the switch to choose which modules load. Core modules are always on, modules disabled by the deployment setting are locked, and turning off a module also turns off the modules that depend on it.',
+    placement: 'left',
+  },
+  {
+    selector: '[data-tour="mm-actions"]',
+    title: 'Save or reset',
+    description: 'Save stores the selection (superusers only); Reset discards your unsaved changes. Changes apply the next time the backend restarts.',
+    placement: 'bottomRight',
+  },
+  {
+    selector: '[data-tour="mm-restart"]',
+    title: 'Restart required',
+    description: 'This notice appears when the saved selection differs from what is running. Restart the backend to apply it.',
+    placement: 'bottom',
+  },
+];
 
 // DRF returns field errors as a list; show them as readable text.
 function errorText(error: any, fallback: string): string {
@@ -37,6 +72,7 @@ const ModuleManagement: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const guide = useGuide(GUIDE_STEPS);
 
   const applyServerState = (next: ModuleManagementState) => {
     setState(next);
@@ -205,7 +241,7 @@ const ModuleManagement: React.FC = () => {
 
   if (loadError) {
     return (
-      <Card title="Module Management">
+      <Card>
         <Alert type="error" showIcon message={loadError} action={<Button onClick={load}>Retry</Button>} />
       </Card>
     );
@@ -213,11 +249,10 @@ const ModuleManagement: React.FC = () => {
 
   return (
     <Card
-      title="Module Management"
       loading={loading}
       extra={
         state?.can_manage ? (
-          <Space>
+          <Space data-tour="mm-actions">
             <Button disabled={!dirty || saving} onClick={() => setDraft(saved)}>
               Reset
             </Button>
@@ -229,12 +264,13 @@ const ModuleManagement: React.FC = () => {
       }
     >
       <Space direction="vertical" size={16} style={{ width: '100%' }}>
-        <Typography.Text type="secondary">
+        <Typography.Text type="secondary" data-tour="mm-intro">
           Optional modules that you do not need can be turned off so the backend does not load them. Changes
           apply when the backend restarts. Module data is never deleted.
         </Typography.Text>
         {state?.restart_required && (
           <Alert
+            data-tour="mm-restart"
             type="warning"
             showIcon
             message="Restart required"
@@ -249,6 +285,7 @@ const ModuleManagement: React.FC = () => {
             description="The database was unavailable at startup or loading it was turned off, so only the deployment setting is applied."
           />
         )}
+        <div data-tour="mm-table">
         <Table<ModuleInfo>
           rowKey="key"
           size="middle"
@@ -257,7 +294,9 @@ const ModuleManagement: React.FC = () => {
           dataSource={modules}
           locale={{ emptyText: 'No modules found.' }}
         />
+        </div>
       </Space>
+      {guide}
     </Card>
   );
 };

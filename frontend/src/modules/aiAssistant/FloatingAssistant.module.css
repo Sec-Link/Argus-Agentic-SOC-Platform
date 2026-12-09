@@ -82,3 +82,98 @@
   border-width: 0 0 0 1px;
   z-index: auto;
 }
+
+/* ───────── Visual polish: same type/control language as the rest of the app (behaviour unchanged) ───────── */
+.panel {
+  font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  border-radius: 20px;
+  box-shadow: 0 24px 60px -16px rgb(5 12 28 / 55%), 0 2px 6px rgb(5 12 28 / 18%);
+  transform-origin: bottom right;
+  animation: assistantIn 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes assistantIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+.panel.dockedPanel { animation: none; box-shadow: none; }
+.header { padding: 14px 16px; }
+.titleIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  color: #fff;
+  background: linear-gradient(135deg, #1a6ef5, #7c6fe0);
+  box-shadow: 0 6px 14px -6px rgb(26 110 245 / 70%);
+}
+.title strong { font-size: 15px; font-weight: 650; letter-spacing: 0.005em; }
+.titleTag.titleTag { margin: 0; border-radius: 999px; font-size: 11px; line-height: 18px; padding: 0 8px; }
+.header :global(.ant-btn) { border-radius: 10px; }
+.history { padding: 18px 16px; scroll-behavior: smooth; scrollbar-width: thin; scrollbar-color: rgb(127 127 127 / 45%) transparent; }
+.empty { gap: 6px; padding: 36px 16px; }
+.emptyIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 60px;
+  margin-bottom: 8px;
+  border-radius: 20px;
+  background: rgb(26 110 245 / 10%);
+}
+.empty :global(h5.ant-typography) { margin: 4px 0 2px; font-size: 16px; font-weight: 650; }
+.empty :global(.ant-typography-secondary) { max-width: 340px; font-size: 12.5px; line-height: 1.6; }
+.message {
+  border-radius: 16px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  line-height: 1.6;
+  font-size: 13.5px;
+  animation: messageIn 200ms ease-out both;
+}
+@keyframes messageIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.message > :global(.ant-typography:first-child) {
+  display: inline-block;
+  margin-bottom: 4px;
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+.user { margin-left: auto; max-width: 90%; border-bottom-right-radius: 6px; }
+.assistant { border-bottom-left-radius: 6px; }
+.footer { padding: 12px 16px 14px; gap: 8px; }
+.footer :global(.ant-select:not(.ant-select-customize-input) .ant-select-selector) { border-radius: 10px; }
+.footer :global(.ant-mentions),
+.footer :global(.ant-mentions textarea) {
+  border-radius: 14px;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+.footer :global(.ant-mentions) { padding: 2px 4px; transition: border-color 160ms ease, box-shadow 160ms ease; }
+.footer :global(.ant-mentions-focused) { box-shadow: 0 0 0 3px rgb(26 110 245 / 16%); }
+.footer :global(.ant-btn) { border-radius: 10px; font-weight: 500; }
+.footer :global(.ant-btn-primary) { height: 34px; padding: 0 16px; font-weight: 600; box-shadow: 0 8px 18px -10px rgb(26 110 245 / 70%); }
+.trigger {
+  background: linear-gradient(135deg, #1a6ef5, #5a8cff) !important;
+  border: 0 !important;
+  box-shadow: 0 10px 28px -8px rgb(31 111 209 / 60%);
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+.trigger:hover { transform: translateY(-2px) scale(1.04); box-shadow: 0 16px 34px -10px rgb(31 111 209 / 70%); }
+/* Quiet when idle so it does not compete with page content; full strength on hover, keyboard focus, or while the chat is open */
+.trigger { opacity: 0.5; transition: transform 180ms ease, box-shadow 180ms ease, opacity 200ms ease; }
+.trigger:hover, .trigger:focus-visible, .trigger[aria-expanded="true"] { opacity: 1; }
+.trigger:active { transform: scale(0.97); }
+@media (prefers-reduced-motion: reduce) {
+  .panel, .message { animation: none; }
+  .history { scroll-behavior: auto; }
+  .trigger { transition: none; }
+}

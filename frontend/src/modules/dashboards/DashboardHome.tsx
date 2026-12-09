@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Pie } from '@ant-design/charts';
-import { Column } from '@ant-design/plots';
+import DonutBreakdown from './DonutBreakdown';
+import StackedBarChart from './StackedBarChart';
 import { Alert, Card, Statistic, Row, Col, Space, Select, Button, Modal, message, Spin, Table, Empty, DatePicker, Typography, Input, Tabs } from 'antd';
 import { ClockCircleOutlined, DragOutlined, ReloadOutlined } from '@ant-design/icons';
 import { fetchDashboard } from 'services/alerts';
@@ -87,6 +87,16 @@ const Dashboard: React.FC = () => {
     reset: resetLayout,
     isDefault: layoutIsDefault,
   } = usePanelOrder('siem_dashboard_panel_order_v2', DEFAULT_PANEL_ORDER, (id) => (id.startsWith('kpi_') ? 'kpi' : 'panel'));
+  const panelSegments = React.useMemo(() => {
+    const segments: Array<{ kpi: boolean; ids: string[] }> = [];
+    for (const id of panelOrder) {
+      const kpi = id.startsWith('kpi_');
+      const last = segments[segments.length - 1];
+      if (last && last.kpi === kpi) last.ids.push(id);
+      else segments.push({ kpi, ids: [id] });
+    }
+    return segments;
+  }, [panelOrder]);
   const [data, setData] = useState<DashboardData | null>(null);
   const [platform, setPlatform] = useState<MonitoringPlatform>(urlPlatform);
   const platformRef = React.useRef<MonitoringPlatform>(urlPlatform);
@@ -710,31 +720,10 @@ const Dashboard: React.FC = () => {
       <Col {...pp('category')} xs={24} lg={10}>
         <Card className="dashboard-equal-card" title="Alert Category Breakdown" extra={panelRefresh('category_breakdown', 'Refresh Alert Category Breakdown')}>
           {hasEntries(categoryBreakdown) ? (
-            <Pie
-              key={`category-pie-${themeMode}`}
-              data={Object.entries(categoryBreakdown as Record<string, number>).map(([type, value]) => ({ type, value }))}
-              angleField="value"
-              colorField="type"
-              radius={0.8}
-              height={320}
-              padding={[12, 12, 72, 12]}
-              label={false}
-              legend={{
-                color: {
-                  title: false,
-                  position: 'bottom',
-                  rowPadding: 8,
-                  itemMarkerSize: 10,
-                  itemLabelFill: chartTextColor,
-                  itemValueFill: chartSubtleTextColor,
-                },
-              }}
-              tooltip={{
-                title: (d: any) => `${d?.type ?? ''}`,
-                items: [
-                  (d: any) => ({ name: 'Count', value: String(d?.value ?? 0) }),
-                ],
-              }}
+            <DonutBreakdown
+              mode="category"
+              centerLabel="Alerts"
+              data={Object.entries(categoryBreakdown as Record<string, number>).map(([type, value]) => ({ type, value: Number(value) || 0 }))}
             />
           ) : (
             <div style={{ height: 320, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -764,71 +753,13 @@ const Dashboard: React.FC = () => {
                     { label: '1 day', value: 'day' },
                   ]}
                 />
-                <Button size="small" onClick={() => openDebugModal('alert_trend')}>View data</Button>
               </Space>
             }
           >
             {hasSeriesRows(displayData?.alert_trend_series) ? (
-              <Column
-                data={bucketizeStackedSeries(displayData.alert_trend_series, trendGroupBy).map((r) => ({
-                  time: r.time,
-                  severity: r.series,
-                  count: r.value,
-                }))}
-                xField="time"
-                yField="count"
-                colorField="severity"
-                stack={{
-                  // bottom -> top
-                  orderBy: (d: any) =>
-                    ({ low: 0, medium: 1, high: 2, critical: 3, unknown: 4 } as any)[
-                      String(d?.severity ?? 'unknown').toLowerCase()
-                    ] ?? 99,
-                }}
-                scale={{
-                  x: { type: 'band' },
-                  color: {
-                    domain: ['low', 'medium', 'high', 'critical', 'unknown'],
-                    range: ['#1677ff', '#fadb14', '#fa8c16', '#ff4d4f', '#8c8c8c'],
-                  },
-                }}
-                height={320}
-                label={false}
-                tooltip={{ showMarkers: false }}
-                axis={{
-                  x: {
-                    title: false,
-                    labelFill: chartTextColor,
-                    labelAutoRotate: true,
-                    labelFormatter: (v: any) => {
-                      const s = String(v ?? '');
-                      // show timestamp under x-axis
-                      if (s.includes('T')) return s.replace('T', ' ') + ':00';
-                      return s;
-                    },
-                  },
-                  y: { title: false, labelFill: chartTextColor },
-                }}
-                legend={{
-                  color: {
-                    title: false,
-                    position: 'top',
-                    itemLabelFill: chartTextColor,
-                  },
-                }}
-              />
+              <StackedBarChart rows={bucketizeStackedSeries(displayData.alert_trend_series, trendGroupBy)} valueLabel="Total" />
             ) : hasTrendMap(displayData?.alert_trend) ? (
-              <Column
-                data={bucketizeTimeSeries(displayData.alert_trend, trendGroupBy).map((d) => ({ time: d.time, count: d.value }))}
-                xField="time"
-                yField="count"
-                colorField="time"
-                legend={false}
-                height={320}
-                label={false}
-                tooltip={{ showMarkers: false }}
-                axis={{ x: false }}
-              />
+              <StackedBarChart rows={bucketizeTimeSeries(displayData.alert_trend, trendGroupBy).map((d) => ({ time: d.time, series: 'unknown', value: d.value }))} />
             ) : renderTrendEmpty('alert_trend')}
           </Card>
         )}
@@ -838,31 +769,10 @@ const Dashboard: React.FC = () => {
       <Col {...pp('severity')} xs={24} lg={10}>
         <Card className="dashboard-equal-card" title="Alert Severity Distribution" extra={panelRefresh('severity_distribution', 'Refresh Alert Severity Distribution')}>
           {hasEntries(severityDistribution) ? (
-            <Pie
-              key={`severity-pie-${themeMode}`}
-              data={Object.entries(severityDistribution as Record<string, number>).map(([type, value]) => ({ type, value }))}
-              angleField="value"
-              colorField="type"
-              radius={0.8}
-              height={320}
-              padding={[12, 12, 72, 12]}
-              label={false}
-              legend={{
-                color: {
-                  title: false,
-                  position: 'bottom',
-                  rowPadding: 8,
-                  itemMarkerSize: 10,
-                  itemLabelFill: chartTextColor,
-                  itemValueFill: chartSubtleTextColor,
-                },
-              }}
-              tooltip={{
-                title: (d: any) => `${d?.type ?? ''}`,
-                items: [
-                  (d: any) => ({ name: 'Count', value: String(d?.value ?? 0) }),
-                ],
-              }}
+            <DonutBreakdown
+              mode="severity"
+              centerLabel="Alerts"
+              data={Object.entries(severityDistribution as Record<string, number>).map(([type, value]) => ({ type, value: Number(value) || 0 }))}
             />
           ) : (
             <div style={{ height: 320, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -892,70 +802,13 @@ const Dashboard: React.FC = () => {
                     { label: '1 day', value: 'day' },
                   ]}
                 />
-                <Button size="small" onClick={() => openDebugModal('alert_score_trend')}>View data</Button>
               </Space>
             }
           >
             {hasSeriesRows(displayData?.alert_score_trend_series) ? (
-              <Column
-                data={bucketizeStackedSeries(displayData.alert_score_trend_series, scoreGroupBy).map((r) => ({
-                  time: r.time,
-                  severity: r.series,
-                  score: r.value,
-                }))}
-                xField="time"
-                yField="score"
-                colorField="severity"
-                stack={{
-                  // bottom -> top
-                  orderBy: (d: any) =>
-                    ({ low: 0, medium: 1, high: 2, critical: 3, unknown: 4 } as any)[
-                      String(d?.severity ?? 'unknown').toLowerCase()
-                    ] ?? 99,
-                }}
-                scale={{
-                  x: { type: 'band' },
-                  color: {
-                    domain: ['low', 'medium', 'high', 'critical', 'unknown'],
-                    range: ['#1677ff', '#fadb14', '#fa8c16', '#ff4d4f', '#8c8c8c'],
-                  },
-                }}
-                height={320}
-                label={false}
-                tooltip={{ showMarkers: false }}
-                axis={{
-                  x: {
-                    title: false,
-                    labelFill: chartTextColor,
-                    labelAutoRotate: true,
-                    labelFormatter: (v: any) => {
-                      const s = String(v ?? '');
-                      if (s.includes('T')) return s.replace('T', ' ') + ':00';
-                      return s;
-                    },
-                  },
-                  y: { title: false, labelFill: chartTextColor },
-                }}
-                legend={{
-                  color: {
-                    title: false,
-                    position: 'top',
-                    itemLabelFill: chartTextColor,
-                  },
-                }}
-              />
+              <StackedBarChart rows={bucketizeStackedSeries(displayData.alert_score_trend_series, scoreGroupBy)} valueLabel="Total" />
             ) : hasTrendMap(displayData?.alert_score_trend) ? (
-              <Column
-                data={bucketizeTimeSeries(displayData.alert_score_trend, scoreGroupBy).map((d) => ({ time: d.time, score: d.value }))}
-                xField="time"
-                yField="score"
-                colorField="time"
-                legend={false}
-                height={320}
-                label={false}
-                tooltip={{ showMarkers: false }}
-                axis={{ x: false }}
-              />
+              <StackedBarChart rows={bucketizeTimeSeries(displayData.alert_score_trend, scoreGroupBy).map((d) => ({ time: d.time, series: 'unknown', value: d.value }))} />
             ) : renderTrendEmpty('alert_score_trend')}
           </Card>
         )}
@@ -1197,19 +1050,21 @@ const Dashboard: React.FC = () => {
             children: (
       <div className="dashboard-section-stack">
       {displayData?.degraded && <Alert type="warning" showIcon message="Some dashboard metrics are temporarily unavailable." />}
-      {/* Flatten KPI wrappers so the grid itself owns the spacing and sizing contract. */}
-      <div className="dashboard-kpi-grid dashboard-kpi-grid-compact">
-        {panelOrder.filter((id) => id.startsWith('kpi_')).map((id) => {
-          const [title, value, aria] = kpiDefs[id];
-          return renderOverviewMetricCard(title, value, id, aria);
-        })}
-      </div>
-
-      <Row gutter={[16, 16]} style={{ alignItems: 'stretch' }}>
-        {panelOrder.filter((id) => !id.startsWith('kpi_')).map((id) => (
-          <React.Fragment key={id}>{panels[id]}</React.Fragment>
-        ))}
-      </Row>
+      {/* One flat order: runs of KPI cards render as a grid, runs of other panels as a row, so a wide panel can be dragged above or between the cards. */}
+      {panelSegments.map((segment) => segment.kpi ? (
+        <div key={segment.ids[0]} className="dashboard-kpi-grid dashboard-kpi-grid-compact">
+          {segment.ids.map((id) => {
+            const [title, value, aria] = kpiDefs[id];
+            return renderOverviewMetricCard(title, value, id, aria);
+          })}
+        </div>
+      ) : (
+        <Row key={segment.ids[0]} gutter={[16, 16]} style={{ alignItems: 'stretch' }}>
+          {segment.ids.map((id) => (
+            <React.Fragment key={id}>{panels[id]}</React.Fragment>
+          ))}
+        </Row>
+      ))}
       </div>
             ),
           },
