@@ -1,0 +1,118 @@
+.messageList:global(.ant-bubble-list) {
+  min-width: 0;
+  gap: 22px;
+  overflow: visible;
+}
+
+.user, .assistant {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.user { align-self: flex-end; max-width: min(88%, 64ch); }
+.user .question {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+  padding: 9px 13px;
+  background: var(--assistant-accent-bg);
+}
+
+.assistant :global(.ant-bubble-content-wrapper) { min-width: 0; }
+.assistant .response {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  gap: 10px;
+  padding: 0;
+}
+.assistant .response > * { min-width: 0; }
+.assistant .response:empty { display: none; }
+.assistant .response > details { margin: 0; }
+
+.byline, .author, .state, .approvalActions { display: flex; align-items: center; }
+.byline { flex-wrap: wrap; gap: 4px 10px; }
+.author { gap: 6px; font-size: 13px; font-weight: 650; }
+.author svg { color: var(--assistant-accent); }
+.userLabel, .model, .state { color: var(--assistant-muted); font-size: 12px; }
+.model { border-inline-start: 1px solid var(--assistant-border); padding-inline-start: 9px; }
+.state { gap: 5px; }
+.state :global(.ant-typography) { font-size: inherit; }
+
+.markdown { min-width: 0; white-space: normal; line-height: 1.65; }
+.markdown > :first-child { margin-top: 0; }
+.markdown > :last-child { margin-bottom: 0; }
+.markdown p { margin: 0 0 0.65em; white-space: pre-wrap; }
+.markdown :is(h1, h2, h3, h4, h5, h6) { margin: 1em 0 0.4em; line-height: 1.35; }
+.markdown h1 { font-size: 1.25em; }
+.markdown h2 { font-size: 1.15em; }
+.markdown h3 { font-size: 1.05em; }
+.markdown :is(ul, ol) { margin: 0.4em 0 0.65em; padding-inline-start: 1.5em; }
+.markdown blockquote {
+  margin: 0.65em 0;
+  border-inline-start: 3px solid var(--assistant-border);
+  padding-inline-start: 10px;
+  color: var(--assistant-muted);
+}
+.markdown pre, .snapshot pre {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--assistant-border);
+  border-radius: 6px;
+  background: var(--assistant-secondary-bg);
+  padding: 8px 10px;
+  font-size: 12px;
+}
+.markdown pre { white-space: pre; }
+.tableScroll { max-width: 100%; overflow-x: auto; }
+.tableScroll table { min-width: 100%; border-collapse: collapse; font-size: 13px; }
+.tableScroll :is(th, td) {
+  min-width: 88px;
+  padding: 6px 8px;
+  border: 1px solid var(--assistant-border);
+  text-align: start;
+  vertical-align: top;
+}
+.tableScroll th { background: var(--assistant-secondary-bg); }
+.diagram, .htmlPreview { min-width: 0; margin: 8px 0; }
+.diagramOpen {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: zoom-in;
+}
+.diagramOpen img { display: block; max-width: 100%; max-height: 420px; margin-inline: auto; }
+.diagramOpen:focus-visible { outline: 2px solid var(--assistant-accent); outline-offset: 2px; }
+.enlargeIcon {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 4px;
+  padding: 4px;
+  border: 1px solid var(--assistant-border);
+  border-radius: 5px;
+  color: var(--assistant-muted);
+  background: var(--assistant-surface);
+}
+.diagramViewport {
+  container-type: size;
+  height: min(62dvh, 720px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.diagramStage { display: grid; place-items: center; min-width: 100%; width: max-content; min-height: 100%; }
+.diagramStage img { display: block; max-width: none; height: auto; }
+.zoomControls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
+.zoomControls output { min-width: 4ch; text-align: center; font-variant-numeric: tabular-nums; }
+.diagram summary, .htmlPreview > details > summary { cursor: pointer; color: var(--assistant-muted); font-size: 12px; }
+.htmlPreview > details { margin-top: 6px; }
+.snapshot { font-size: 12px; }
+.snapshot summary { cursor: pointer; color: var(--assistant-muted); }
+.snapshot summary:focus-visible, .tableScroll:focus-visible { outline: 2px solid var(--assistant-accent); outline-offset: 2px; }
+.snapshot pre { margin: 6px 0 0; white-space: pre-wrap; }
+.approvalDetails { display: grid; gap: 8px; min-width: 0; }
+.approvalActions { justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
