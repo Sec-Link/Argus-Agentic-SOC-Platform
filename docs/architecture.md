@@ -55,7 +55,7 @@ Backend apps are registered as modules in `backend/siem_project/modules.py`. Opt
 - For a brand-new deployment you can create the schema from models by running `python manage.py migrate` (migrations still recommended to be present in repo to provide a deterministic history).
 
 ## Production notes
-- Use `docker-compose.prod.yml` or Kubernetes manifests in `k8s/` for containerized deployment.
+- Use `docker-compose.yaml` or Kubernetes manifests in `k8s/` for containerized deployment.
 - Ensure `SECRET_KEY`, `ALLOWED_HOSTS`, and database credentials are set securely.
 - When deploying to an existing database, always run migrations and review potential conflicts (e.g., duplicated columns/migration order issues).
 
