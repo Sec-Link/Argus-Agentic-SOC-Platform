@@ -92,6 +92,14 @@ class EventTicketViewSet(viewsets.ModelViewSet):
 
     permission_classes = [IsAuthenticated]
     lookup_field = "ticket_number"
+    # The router is mounted at the empty prefix, so the detail pattern would
+    # otherwise also match "sla/" and shadow the SLA list route
+    # (/api/v1/tickets/sla/). Only the bare "sla/" detail path is excluded;
+    # detail actions such as "sla/timeline/" still resolve to this viewset.
+    # The lookahead assumes the router's trailing slash (SimpleRouter default).
+    # It lives here rather than in registration order because registering the
+    # SLA viewset first would let its detail route shadow "sla/<action>/" paths.
+    lookup_value_regex = r"(?!sla/$)[^/.]+"
 
     @staticmethod
     def _can_add_worklog(user):
