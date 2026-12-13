@@ -17,6 +17,8 @@ def event(*, session, run=None, message=None, event_type: str, title: str, conte
 
 def record_trace(*, session, run, message, trace: list[dict[str, Any]] | None) -> None:
     """Project shared LangChain trace events into receipt and activity records."""
+    calls = {str(item.get("call_id") or ""): item for item in trace or []
+             if isinstance(item, dict) and item.get("type") == "tool_call"}
     for item in trace or []:
         if not isinstance(item, dict):
             continue
@@ -29,11 +31,12 @@ def record_trace(*, session, run, message, trace: list[dict[str, Any]] | None) -
                   })
         elif event_type == "tool_result":
             content = str(item.get("content") or "")[:12000]
+            call = calls.get(str(item.get("call_id") or ""), {})
             TicketInvestigationToolReceipt.objects.create(
                 session=session, run=run, message=message,
                 call_id=str(item.get("call_id") or "")[:160], execution_id=str(item.get("execution_id") or "")[:160],
                 tool_name=tool_name or "unknown_tool", status="completed" if item.get("success") else "failed",
-                arguments=item.get("arguments") if isinstance(item.get("arguments"), dict) else {}, result_preview=content,
+                arguments=call.get("arguments") if isinstance(call.get("arguments"), dict) else {}, result_preview=content,
             )
             event(session=session, run=run, message=message, event_type=event_type,
                   title=f"{tool_name or 'Tool'} {'completed' if item.get('success') else 'failed'}",
