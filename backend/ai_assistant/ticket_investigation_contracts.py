@@ -11,7 +11,9 @@ from django.db import transaction
 from jsonschema import validate, ValidationError
 from langchain_core.tools import StructuredTool, ToolException
 
-from .models import TicketInvestigationRun
+from .models import MCPToolExecution, TicketInvestigationRun
+from .conversation_history import has_history_permissions
+from .ticket_investigation_guidance import text_packet
 from .ticket_investigation_runtime import event
 
 
@@ -76,7 +78,7 @@ def checked_receipts(session, ids, *, worker=None, successful=False):
         # Bookkeeping and knowledge lookup cannot establish incident evidence.
         rows = rows.filter(status="completed").exclude(tool_name__in=[
             "search_knowledge_base", "list_knowledge_risk_types", "resolve_worker_result",
-            "read_investigation_record", "read_investigation_receipt",
+            "read_investigation_record", "read_investigation_receipt", "read_investigation_guidance", "validate_investigation_report",
         ])
     if rows.count() != len(set(ids)):
         raise ToolException("Use exact saved receipt IDs from this session; a Finding needs successful evidence receipts.")
@@ -110,21 +112,50 @@ def readers(run, read_receipt_ids=None):
                 "messages": list(row.messages.order_by("created_at", "id").values("id", "role", "content")[:100]),
                 "receipts": list(session.tool_receipts.filter(run=row).values("id", "tool_name", "status"))}
 
-    def read_receipt(receipt_id):
+    def read_receipt(receipt_id, page=0):
         try:
-            row = session.tool_receipts.get(id=uuid.UUID(receipt_id))
+            row = session.tool_receipts.select_related("message").get(id=uuid.UUID(receipt_id))
         except (ValueError, session.tool_receipts.model.DoesNotExist):
             raise ToolException("Choose a receipt in this investigation session.") from None
+        execution = None
+        if row.execution_id:
+            try:
+                execution = MCPToolExecution.objects.filter(
+                    id=uuid.UUID(row.execution_id), actor_id=session.owner_id,
+                    source="ticket_investigation", tool_name=row.tool_name,
+                ).only("detail_permissions").first()
+            except ValueError:
+                pass  # Historical receipts may not have a UUID execution reference.
+            if execution and not has_history_permissions(session.owner, execution.detail_permissions or []):
+                raise ToolException("Your current permissions do not allow this saved evidence.")
+        content, preview_only = row.result_preview, True
+        if row.message_id and (execution is not None or not row.execution_id):
+            for item in row.message.trace or []:
+                if (isinstance(item, dict) and item.get("type") == "tool_result"
+                        and item.get("tool") == row.tool_name
+                        and item.get("call_id") == row.call_id
+                        and str(item.get("execution_id") or "") == row.execution_id):
+                    content, preview_only = str(item.get("content") or ""), False
+                    break
+        from .page_agent import public_event
+        packet = text_packet(public_event(content), page)
         if read_receipt_ids is not None:
             read_receipt_ids.add(str(row.id))
         return {"id": str(row.id), "tool": row.tool_name, "status": row.status,
-                "arguments": row.arguments, "result_preview": row.result_preview,
-                "execution_id": row.execution_id, "preview_only": True}
+                "arguments": public_event(row.arguments),
+                "execution_id": row.execution_id, "preview_only": preview_only, **packet}
+
+    def read_alert(page=0):
+        from .page_agent import public_event
+        return {"record_id": f"ticket:{session.ticket_id}:alert_message", "source": "Saved original ticket Raw Message; not a fresh external observation.",
+                **text_packet(public_event(session.ticket.alert_message or ""), page)}
 
     return [tool("read_investigation_record", "Read saved role results and dialogue directly from this session. No knowledge-base lookup is needed.",
                  {"run_id": {"type": "string"}}, ["run_id"], read_record),
-            tool("read_investigation_receipt", "Read a saved evidence receipt preview. A truncated preview is not full-source inspection.",
-                 {"receipt_id": {"type": "string"}}, ["receipt_id"], read_receipt)]
+            tool("read_investigation_receipt", "Recall saved original tool results in the source project's page/next_page convention. Follow next_page for unread text; preview_only means the original was not retained. This does not issue a new source query.",
+                 {"receipt_id": {"type": "string"}, "page": {"type": "integer", "minimum": 0}}, ["receipt_id"], read_receipt),
+            tool("read_ticket_alert", "Read the original ticket Raw Message, unchanged apart from existing credential redaction. It uses page/next_page recall, not a generated field summary.",
+                 {"page": {"type": "integer", "minimum": 0}}, [], read_alert)]
 
 
 def worker_settlement_tools(run, actor):
@@ -183,11 +214,11 @@ def planner_contract_tools(run, actor):
     def decide(action, reason, required_material):
         if pending_results(run.session):
             raise ToolException("Consume all pending Worker results before deciding or creating more work.")
-        active = run.session.runs.filter(role="worker", status__in=["open", "running", "paused"]).exists()
-        if action != "continue_investigation" and active:
-            raise ToolException("Finish or explicitly cancel queued/running/paused work before final reporting or waiting for input.")
-        if action == "wait_for_input" and not required_material.strip():
-            raise ToolException("Name the exact missing user-held material.")
+        workers = run.session.runs.filter(role="worker")
+        if action == "continue_investigation" and not workers.filter(parent=run, status="open").exists():
+            raise ToolException("No Worker is queued. Queue a materially useful permitted task, or choose final_report and preserve the evidence gaps.")
+        if action == "final_report" and workers.filter(status__in=["open", "running", "paused"]).exists():
+            raise ToolException("Finish or explicitly cancel queued/running/paused work before reporting.")
         value = {"action": action, "reason": reason, "required_material": required_material,
                  "fingerprint": evidence_fingerprint(run.session)}
         run.result = value
@@ -198,7 +229,7 @@ def planner_contract_tools(run, actor):
     return [tool("synthesize_worker_result", "Consume one pending Worker result. Record supported Findings with successful original receipt IDs, or findings=[] and explain why no supported Finding exists. Required before new work or decisions.",
                  {"worker_id": {"type": "string"}, "reason": TEXT, "findings": {"type": "array", "maxItems": 30, "items": FINDING}},
                  ["worker_id", "reason", "findings"], synthesize),
-            tool("decide_investigation_next_step", "Save next action after consuming results. continue_investigation needs queued distinct work; wait_for_input names missing material; final_report permits an explicit indeterminate report with unresolved gaps. No queued work may be skipped.",
-                 {"action": {"type": "string", "enum": ["continue_investigation", "wait_for_input", "final_report"]},
+            tool("decide_investigation_next_step", "Save the next action after consuming results. Choose continue_investigation when distinct permitted work is queued and could materially improve the assessment. Otherwise choose final_report. Record any missing evidence and follow-up in required_material for the report's Gap section. No queued work may be skipped.",
+                 {"action": {"type": "string", "enum": ["continue_investigation", "final_report"]},
                   "reason": TEXT, "required_material": {"type": "string", "maxLength": 4000}},
                  ["action", "reason", "required_material"], decide)]

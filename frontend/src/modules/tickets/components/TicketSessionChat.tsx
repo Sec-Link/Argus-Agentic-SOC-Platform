@@ -34,6 +34,16 @@ type MessageProps = {
   children?: React.ReactNode;
 };
 
+export function TicketSessionMarkdown({ content }: { content: string }) {
+  return <div className={layoutStyles.ticketSessionMarkdown}>
+    {/* Model output is untrusted: do not render raw HTML or fetch embedded images. */}
+    <ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml components={{
+      a: ({ href, children: label }) => <a href={href} target="_blank" rel="noopener noreferrer">{label}</a>,
+      img: ({ alt }) => <span>{alt || 'Image'}</span>,
+    }}>{content}</ReactMarkdown>
+  </div>;
+}
+
 export function TicketSessionMessage({ role, content, footer, children }: MessageProps) {
   const [copyState, setCopyState] = React.useState<'idle' | 'copied' | 'failed'>('idle');
   const copyMessage = async () => {
@@ -51,13 +61,7 @@ export function TicketSessionMessage({ role, content, footer, children }: Messag
       variant={role === 'system' ? 'outlined' : 'filled'}
       classNames={{ content: layoutStyles.ticketSessionBubbleContent, footer: layoutStyles.ticketSessionBubbleFooter }}
       content={<>
-        {role === 'assistant' ? <div className={layoutStyles.ticketSessionMarkdown}>
-          {/* Model output is untrusted: do not render raw HTML or fetch embedded images. */}
-          <ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml components={{
-            a: ({ href, children: label }) => <a href={href} target="_blank" rel="noopener noreferrer">{label}</a>,
-            img: ({ alt }) => <span>{alt || 'Image'}</span>,
-          }}>{content}</ReactMarkdown>
-        </div> : <div className={layoutStyles.ticketChatMessageText}>{content}</div>}
+        {role === 'assistant' ? <TicketSessionMarkdown content={content} /> : <div className={layoutStyles.ticketChatMessageText}>{content}</div>}
         {children}
       </>}
       footer={<div className={layoutStyles.ticketSessionMessageFooter}>
