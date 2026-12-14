@@ -35,7 +35,6 @@ from tickets.models import EventTicket
 ROLE_TITLES = {
     "main": "Main Agent",
     "planner": "Planner · Situation Assessment",
-    "reviewer": "Investigation Reviewer · Ready for Report",
     "reporter": "Reporter · Evidence Review",
     "explainer": "Finding Explainer · Report Derivations",
 }

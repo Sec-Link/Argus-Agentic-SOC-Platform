@@ -1,0 +1,25 @@
+# Trace an audited request and its effects
+
+Use this method when original evidence may change attribution or the impact assessment. Treat the following as possible checks chosen by the current evidence question. Stop a branch when the existing evidence answers it or the specific missing link cannot be queried through authorized sources.
+
+## Locate and join the actual events
+
+- Start with the original event identifier or strongest source-native operation reference from admitted evidence. Retain tenant/account, region, resource, exact action/status and the event clock. Validate exact field equality after a bounded text match. Expand only into source and time scopes relevant to the question.
+- Distinguish an audit event ID, service request ID, command or invocation ID, stable principal ID and temporary role or application session ID. Verify their namespace and scope using the actual records. A command ID can identify several submissions, polls or views. One principal can use multiple sessions. A request ID can link a response only where the sources emit or document that join.
+- For CloudTrail, inspect available eventID, requestID, eventTime, eventName, target and result metadata. Use onBehalfOf.userId with identityStoreArn for the Identity Center principal where present. Compare accessKeyId (the identifier of the temporary credentials), role issuer, account and session creation for downstream calls. Use AuthWorkflowID within a supported sign-in workflow. Confirm what credentialId means in each event type before correlating. A same-time credential acquisition with matching identity and source IP can corroborate a role session without directly mapping the credential.
+- An unrelated interactive login and a non-interactive workload or command can share an account, role, resource or IP. Keep them distinct until the origin and action join. An effective role permission explains why an API accepted an operation. Business approval needs its own evidence for the relevant action, actor, resource, window and handling of retrieved data.
+
+## Determine the caller and follow-up scope
+
+- Keep source IP, TLS host and User-Agent as source-attributed network or client hints. An IP may represent NAT, shared egress or a service. A reported operating system or architecture does not identify a device. For physical caller attribution, look for an authorized source that can bind the relevant time, native session or request, device identifier and process or activity.
+- If a strong session identifier is present, use it to check relevant later operations and observed destinations within a justified UTC window. These records can show later queries, write or share calls, or a change of identity. Use other source-native request or invocation identifiers when searching for a material independent result. When a possible device signal is shared or the source cannot observe the client, keep device identity unverified.
+- Use already acquired originals and field projections first. Verify source capability, time, retention and event categories before relying on missing events. A count hit is a location lead until the relevant records are acquired. Missing data-plane audit limits any claim based on management events. Keep denied, failed, partial, unexecuted and scoped zero-match checks distinct. Recover a known incomplete artifact using the supported continuation when relevant.
+
+## Test each material data effect
+
+1. **Access or execution:** A file open, read audit or successful API action shows the observed operation. Distinguish a read class, actual data content and command/plugin completion.
+2. **Return to caller:** Verify sensitive content or a reliable redacted classification in a response, invocation output or equivalent authorized receipt. Successful result retrieval can occur while work is pending or while output is empty. For AWS Systems Manager, GetCommandInvocation is a request for plugin results. A null CloudTrail responseElements or an unconfigured output destination does not describe what stdout was returned by the service.
+3. **Caller-side persistence:** Tie retained data to a file write, redirection, download, cache or other storage event on the identified caller. A write or object operation alone does not identify the data.
+4. **Onward transfer:** Tie the content or independently verified output to a destination and activity. Use authorized endpoint, proxy, data-event or recipient evidence if it can make that connection. Flow metadata, encrypted connections and later calls may establish timing or routing without proving the transferred content.
+
+Each supported link needs its original evidence reference. For each unresolved link, state the actual source bounds and missing observation. Use safe classifications such as whether protected data was present and the known scope. Avoid collecting, displaying or searching for actual secrets when this suffices. This method does not expand source access or authorize interactions with affected devices.

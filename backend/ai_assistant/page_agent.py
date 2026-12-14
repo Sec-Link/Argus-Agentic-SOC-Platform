@@ -56,7 +56,11 @@ AGENT_PROMPT = (
     "Explain what evidence is missing when a snapshot is truncated, still loading or incomplete. "
     "Distinguish source evidence from earlier AI analysis and hypotheses. Cite ticket log IDs, "
     "timestamps and alert field paths when available. Preserve original alert indicators. "
-    "Do not disclose credentials. Provide only a short evidence/conclusion summary, not private reasoning."
+    "Do not disclose credentials. Provide only a short evidence/conclusion summary, not private reasoning. "
+    "For a visual in the user-facing answer, use a mermaid code fence for a flowchart or sequence diagram. "
+    "For a data chart, use a vis-chart fence containing JSON with type, title and data. "
+    "Each row has category and numeric value for bar, column or pie, or time and numeric value for line or area. "
+    "Chart only values supported by the available evidence. Static HTML tables are also supported."
 )
 _CREDENTIAL_OMITTED = "[credential omitted]"
 _SECRET_KEY = re.compile(

@@ -145,8 +145,7 @@ Argus-Agentic-SOC-Platform/
 │       ├── services/
 │       └── lib/
 ├── k8s/                      # Kubernetes manifests
-├── docker-compose.dev.yml    # Dev compose
-├── docker-compose.prod.yml   # Prod compose
+├── docker-compose.yaml       # Docker Compose deployment
 ├── env.example               # Env template
 └── makefile                  # Helper targets
 ```
@@ -179,8 +178,29 @@ https://github.com/Sec-Link/Argus-Agentic-SOC-Platform/blob/main/docs/api-overvi
 ## 8. Deployment
 
 ### Docker Compose
-- `docker-compose.dev.yml`: local development
-- `docker-compose.prod.yml`: production container setup
+
+`docker-compose.yaml` retains the former production configuration and includes PostgreSQL, the backend, the frontend and a backend code initializer. Before first use, configure `.env` from `env.example`, including `POSTGRES_HOST=db`, database credentials, `SECRET_KEY` and `WORKFLOW_ENCRYPTION_KEYS`. This configuration does not deploy Prefect Server or a Worker; deploy and configure an accessible Prefect service separately when running workflows.
+
+#### Make Commands
+
+Run these commands from the repository root. There is now one Compose configuration; `ENV` and the `-dev` and `-prod` commands are no longer used.
+
+```bash
+make build           # Build and start all services
+make build-backend   # Update only the backend
+make build-frontend  # Update only the frontend
+make redeploy        # Stop and remove containers, then rebuild and start
+make logs            # Follow logs
+make stop            # Stop service containers without deleting volumes
+make start           # Start existing service containers
+make restart         # Restart service containers
+```
+
+Partial updates require the other services to be running. `build` and `build-backend` stop the backend before clearing and replacing the shared code volume `argus_backend_app`. Redeployment also stops containers and runs the initializer. Wait for flows to finish and pause all external Prefect Workers using the volume first.
+
+**Warning:** `make clean` and `make clean-rebuild` remove Compose volumes and images and may delete PostgreSQL data; the latter also rebuilds and starts the services. Back up data first and ensure no other containers are using the shared volume.
+
+Previous Compose project names and volume names may differ. Check and back up the database and shared volume before switching; do not use `down -v` for migration.
 
 #### Accessing Docker Hub from Mainland China
 
@@ -190,15 +210,14 @@ editing the Dockerfiles:
 
 ```bash
 # Use Docker Hub by default.
-make build-dev
+make build
 
 # Specify a registry prefix; replace the example with an accessible registry.
-make build-dev IMAGE_REGISTRY=registry.example.com/dockerhub/library
-make build-prod IMAGE_REGISTRY=registry.example.com/dockerhub/library
+make build IMAGE_REGISTRY=registry.example.com/dockerhub/library
 
 # Backend-only and frontend-only updates are also supported.
-make build-backend-prod IMAGE_REGISTRY=registry.example.com/dockerhub/library
-make build-frontend-prod IMAGE_REGISTRY=registry.example.com/dockerhub/library
+make build-backend IMAGE_REGISTRY=registry.example.com/dockerhub/library
+make build-frontend IMAGE_REGISTRY=registry.example.com/dockerhub/library
 ```
 
 - The default is `docker.io/library`. Include the actual repository namespace, without `https://` or a trailing `/`; the example address is only a placeholder.

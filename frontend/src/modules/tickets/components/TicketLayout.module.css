@@ -111,8 +111,11 @@
   border-radius: 4px;
   color: var(--text-primary);
 }
-.ticketSessionConversations :global(.ant-conversations-item:hover),
-.ticketSessionConversations :global(.ant-conversations-item-active) {
+.ticketSessionConversations :global(.ant-conversations-item:hover) {
+  background: var(--workflow-muted-card-bg);
+}
+.ticketSessionConversations :global(.ant-conversations-item-active),
+.ticketSessionConversations :global(.ant-conversations-item-active:hover) {
   background: var(--menu-selected-bg);
   color: var(--menu-selected-edge);
   box-shadow: inset 3px 0 var(--menu-selected-edge);
