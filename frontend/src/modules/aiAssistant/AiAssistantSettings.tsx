@@ -63,6 +63,7 @@ export default function AiAssistantSettings() {
   const [skillConfigs, setSkillConfigs] = useState<any[]>([]);
   const [skillModalOpen, setSkillModalOpen] = useState(false);
   const [skillEditRow, setSkillEditRow] = useState<any | null>(null);
+  const [librarySkillName, setLibrarySkillName] = useState<string | null>(null);
   const [skillContentLoading, setSkillContentLoading] = useState(false);
   const [skillContentReady, setSkillContentReady] = useState(false);
   const [skillContentError, setSkillContentError] = useState('');
@@ -267,17 +268,20 @@ export default function AiAssistantSettings() {
     }
   };
 
-  const openSkillModal = (row?: any) => {
-    if (!canChangeSkills || (!row && !canAddSkills)) return;
+  const canRegisterSkill = canViewSkills && canAddSkills && !skillsLoading && !skillsError;
+  const openSkillModal = (row?: any, fromLibrary = false) => {
+    if (fromLibrary ? !canRegisterSkill || !row?.name || skillConfigMap.has(row.name)
+      : !canChangeSkills || (!row && !canAddSkills)) return;
     const sequence = ++skillLoadSequence.current;
     setSkillContentReady(!row?.name);
     setSkillContentError('');
     setSkillContentLoading(!!row?.name);
-    setSkillEditRow(row || null);
+    setLibrarySkillName(fromLibrary ? row.name : null);
+    setSkillEditRow(fromLibrary ? null : row || null);
     skillEditForm.setFieldsValue({
       name: row?.name || '',
       version: row?.version || 'v1',
-      use_group_ids: row ? row.use_group_ids : [],
+      use_group_ids: row && !fromLibrary ? row.use_group_ids : [],
       route: row?.route || row?.name || '',
       enabled: row?.enabled !== false,
       description: row?.description || '',
@@ -304,7 +308,9 @@ export default function AiAssistantSettings() {
   };
 
   const submitSkillModal = async () => {
-    if (!canChangeSkills || (!skillEditRow && !canAddSkills) || !skillContentReady || skillContentLoading || skillSaving) return;
+    if (!skillContentReady || skillContentLoading || skillSaving) return;
+    if (librarySkillName ? !canRegisterSkill || skillConfigMap.has(librarySkillName)
+      : !canChangeSkills || (!skillEditRow && !canAddSkills)) return;
     const values = await skillEditForm.validateFields();
     setSkillSaving(true);
     let configSaved = false;
@@ -326,7 +332,7 @@ export default function AiAssistantSettings() {
         message.success('Skill updated');
       } else {
         const created = await createAiAssistantSkillConfig({
-          name: values.name,
+          name: librarySkillName || values.name,
           ...changedRoleFields(canSetRoles('skillconfig'), values.use_group_ids, skillEditRow?.use_group_ids),
           version: values.version || 'v1',
           route: values.route || values.name,
@@ -334,13 +340,17 @@ export default function AiAssistantSettings() {
           description: values.description || '',
         });
         configSaved = true;
-        setSkillEditRow({ ...values, ...created, name: values.name });
-        await updateAiAssistantSkillContent(values.name, {
-          content: values.content || '',
-          title: values.name,
-          description: values.description || '',
-        });
-        message.success('Skill created');
+        if (librarySkillName) {
+          message.success('Skill added from library');
+        } else {
+          setSkillEditRow({ ...values, ...created, name: values.name });
+          await updateAiAssistantSkillContent(values.name, {
+            content: values.content || '',
+            title: values.name,
+            description: values.description || '',
+          });
+          message.success('Skill created');
+        }
       }
       setSkillModalOpen(false);
       setSkillEditRow(null);
@@ -686,12 +696,18 @@ export default function AiAssistantSettings() {
                       {
                         title: 'Status',
                         key: 'status',
-                        width: 120,
+                        width: 170,
                         render: (_: any, row: any) => {
+                          if (skillsError) return <Tag>Unavailable</Tag>;
                           const cfg = skillConfigMap.get(row?.name);
                           if (cfg?.enabled) return <Tag color="green">Enabled</Tag>;
                           if (cfg) return <Tag>Disabled</Tag>;
-                          return <Tag>Not Added</Tag>;
+                          return (
+                            <Space>
+                              <Tag>Not Added</Tag>
+                              {canRegisterSkill && <Button size="small" onClick={() => openSkillModal(row, true)}>Add</Button>}
+                            </Space>
+                          );
                         },
                       },
                     ]}
@@ -758,11 +774,11 @@ export default function AiAssistantSettings() {
       </Modal>
 
       <Modal
-        title={skillEditRow ? 'Edit Skill' : 'Add Skill'}
-        open={skillModalOpen && canChangeSkills}
+        title={librarySkillName ? 'Add Skill from Library' : skillEditRow ? 'Edit Skill' : 'Add Skill'}
+        open={skillModalOpen && (librarySkillName ? canViewSkills && canAddSkills : canChangeSkills)}
         onCancel={() => { if (!skillSaving) { skillLoadSequence.current++; setSkillModalOpen(false); } }}
         onOk={submitSkillModal}
-        okText={skillEditRow ? 'Save' : 'Create'}
+        okText={librarySkillName ? 'Add' : skillEditRow ? 'Save' : 'Create'}
         confirmLoading={skillSaving}
         okButtonProps={{ disabled: !skillContentReady || skillContentLoading || skillSaving }}
         cancelButtonProps={{ disabled: skillSaving }}
@@ -783,7 +799,7 @@ export default function AiAssistantSettings() {
             name="name"
             rules={[{ required: true, message: 'Name is required' }]}
           >
-            <Input disabled={!!skillEditRow} placeholder="skill-name" />
+            <Input disabled={!!skillEditRow || !!librarySkillName} placeholder="skill-name" />
           </Form.Item>
           {canSetRoles('skillconfig') && <UseRolesField roles={toolAccessRoles} resource="skill" />}
           <Form.Item label="Version" name="version">
@@ -795,9 +811,13 @@ export default function AiAssistantSettings() {
           <Form.Item label="Description" name="description">
             <Input.TextArea rows={3} placeholder="Optional description" />
           </Form.Item>
-          <Form.Item label="Content (SKILL.md)" name="content">
-            <Input.TextArea rows={8} placeholder="Write skill instructions here" />
-          </Form.Item>
+          {librarySkillName ? (
+            <Typography.Paragraph>Adding this skill saves its configuration only. SKILL.md will stay unchanged.</Typography.Paragraph>
+          ) : (
+            <Form.Item label="Content (SKILL.md)" name="content">
+              <Input.TextArea rows={8} placeholder="Write skill instructions here" />
+            </Form.Item>
+          )}
           <div style={{ marginTop: 6 }}>
             <Typography.Text type="secondary">Preview</Typography.Text>
             <div

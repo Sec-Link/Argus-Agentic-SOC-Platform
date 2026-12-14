@@ -45,7 +45,7 @@ def check_result_agents(user, versions):
 
 def run_multi_agent(*, agents, selected_names, worker_kwargs, policy_factory, check_actor,
                     max_delegations=MAX_DELEGATIONS, coordinator_max_iterations=101):
-    """The coordinator has delegation tools only; workers cannot delegate."""
+    """The coordinator can consult authorized skills and delegate. Workers cannot delegate."""
     emit = worker_kwargs["event_callback"]
     cancel = worker_kwargs["cancel_event"]
     clean = worker_kwargs["tool_result_transform"]
@@ -205,9 +205,10 @@ def run_multi_agent(*, agents, selected_names, worker_kwargs, policy_factory, ch
     } for row in available.values()]
     result = run_chat_agent(
         **{
-            **worker_kwargs, "recommended_skills": [], "allowed_skills": [],
+            **worker_kwargs,
             "overrides": {**worker_kwargs["overrides"], "max_iterations": coordinator_budget},
             "include_default_tools": False,
+            "include_skills": True,
             "extra_tools": [delegation_tool],
             "model_call_guard": coordinator_guard,
             "audit_context": {**(worker_kwargs.get("audit_context") or {}), "agent_name": "coordinator"},
@@ -216,6 +217,8 @@ def run_multi_agent(*, agents, selected_names, worker_kwargs, policy_factory, ch
                 "You are the coordinating agent. Decide how to divide the user's request among the available "
                 "specialists, then synthesize their results into a final answer. You may answer simple questions "
                 "directly when no specialist is needed and none was explicitly selected. "
+                "For questions about available SOC skills, use list_skills when available. "
+                "Use read_skill for relevant guidance. Do not infer skill availability from the page snapshot. "
                 "When agents were explicitly selected, delegate to EACH selected agent before your final answer, "
                 "and only use those agents. "
                 f"At most {delegation_budget} delegations are allowed across all specialists in this message. "
