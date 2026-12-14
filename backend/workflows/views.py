@@ -12,13 +12,13 @@ from django.db import transaction
 from django.db.models import Count, OuterRef, Prefetch, Q, Subquery
 from django.db.models.functions import Coalesce
 from django.utils import timezone
-from django.utils.dateparse import parse_datetime
 from django.utils.text import slugify
 
 from rest_framework import permissions, status, viewsets
 from rest_framework.authentication import TokenAuthentication, get_authorization_header
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -41,6 +41,7 @@ from .serializers import (
     WorkflowDetailSerializer,
     WorkflowExecuteSerializer,
     WorkflowExecutionDetailSerializer,
+    WorkflowExecutionFilterSerializer,
     WorkflowExecutionListSerializer,
     RuntimeRegistrationSerializer,
     RuntimeSnapshotSerializer,
@@ -537,9 +538,22 @@ class WorkflowStepViewSet(viewsets.ModelViewSet):
         return Response({'status': 'reordered'})
 
 
+class WorkflowExecutionPagination(PageNumberPagination):
+    page_size = 50
+    page_size_query_param = 'page_size'
+    max_page_size = 500
+
+    def paginate_queryset(self, queryset, request, view=None):
+        # Older clients expect a bare array unless they explicitly request a page.
+        if self.page_query_param not in request.query_params:
+            return None
+        return super().paginate_queryset(queryset, request, view)
+
+
 class WorkflowExecutionViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = WorkflowExecution.objects.all()
     permission_classes = [permissions.IsAuthenticated]
+    pagination_class = WorkflowExecutionPagination
 
     def get_serializer_class(self):
         if self.action == 'list':
@@ -547,25 +561,13 @@ class WorkflowExecutionViewSet(viewsets.ReadOnlyModelViewSet):
         return WorkflowExecutionDetailSerializer
 
     def get_queryset(self):
-        queryset = WorkflowExecution.objects.all()
+        queryset = super().get_queryset()
+        if self.action == 'list':
+            queryset = queryset.select_related('workflow', 'executed_by').order_by('-created_at', '-pk')
 
-        workflow_id = self.request.query_params.get('workflow')
-        if workflow_id:
-            queryset = queryset.filter(workflow_id=workflow_id)
-
-        status_filter = self.request.query_params.get('status')
-        if status_filter:
-            queryset = queryset.filter(status=status_filter)
-
-        start_date = self.request.query_params.get('start_date')
-        if start_date:
-            queryset = queryset.filter(created_at__gte=start_date)
-
-        end_date = self.request.query_params.get('end_date')
-        if end_date:
-            queryset = queryset.filter(created_at__lte=end_date)
-
-        return queryset
+        filters = WorkflowExecutionFilterSerializer(data=self.request.query_params)
+        filters.is_valid(raise_exception=True)
+        return queryset.filter(**filters.validated_data)
 
     @action(
         detail=False,

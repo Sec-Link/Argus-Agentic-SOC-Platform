@@ -75,6 +75,15 @@ rotation options are unchanged; controlled re-encryption is the exception to
 historical snapshot immutability. Already queued Prefect runs contain their
 original ciphertext, so retain their decryption keys until they finish.
 
+## Execution history
+
+`GET /api/v1/workflows/executions/?page=1&page_size=10` returns
+`count`, `next`, `previous` and `results`. Pages start at 1 and default to 50 rows
+(maximum 500). Omitting `page` preserves the full array response for older clients.
+The `workflow` and `status` filters and inclusive `start_date` and `end_date`
+creation timestamps apply before pagination. A date alone represents midnight.
+Invalid dates and malformed workflow UUIDs return HTTP 400 with the field name.
+
 ## Verification
 
 The PostgreSQL test settings use the configured connection credentials but
