@@ -7,6 +7,8 @@ import { Resizable } from 'react-resizable';
 import type { ResizeCallbackData } from 'react-resizable';
 import { fetchAlerts } from 'services/alerts';
 import type { Alert } from 'types';
+import AlertTimeRange, { DEFAULT_ALERT_RANGE, alertRangeParams } from './AlertTimeRange';
+import type { AlertTimeRangeValue } from './AlertTimeRange';
 import { getRiskObjects, riskTagColor } from 'utils/riskObjects';
 
 const { Text } = Typography;
@@ -114,6 +116,7 @@ const AlertList: React.FC = () => {
   const [searchText, setSearchText] = useState<string>(urlParams?.get('q') || '');
   const [severityFilter, setSeverityFilter] = useState<string | undefined>(urlParams?.get('severity') || undefined);
   const [ordering, setOrdering] = useState<string>('-timestamp');
+  const [timeRange, setTimeRange] = useState<AlertTimeRangeValue>(DEFAULT_ALERT_RANGE);
   const [widths, setWidths] = useState<Record<string, number>>(DEFAULT_WIDTHS);
   const [detailOpen, setDetailOpen] = useState<boolean>(false);
   const [selectedAlert, setSelectedAlert] = useState<any>(null);
@@ -127,6 +130,7 @@ const AlertList: React.FC = () => {
         q: searchText,
         severity: severityFilter,
         ordering,
+        ...alertRangeParams(timeRange),
       });
       if (currentRequest !== requestId.current) return;
       setAlerts(res.alerts || []);
@@ -141,7 +145,7 @@ const AlertList: React.FC = () => {
     } finally {
       if (currentRequest === requestId.current) setLoading(false);
     }
-  }, [ordering, page, pageSize, searchText, severityFilter]);
+  }, [ordering, page, pageSize, searchText, severityFilter, timeRange]);
 
   useEffect(() => {
     // Invalidate an in-flight page immediately when query state changes;
@@ -161,6 +165,7 @@ const AlertList: React.FC = () => {
     setSearchText('');
     setSeverityFilter(undefined);
     setOrdering('-timestamp');
+    setTimeRange(DEFAULT_ALERT_RANGE);
     setPage(1);
   };
 
@@ -296,7 +301,7 @@ const AlertList: React.FC = () => {
   }));
 
   return (
-    <div>
+    <div className="alerts-shell">
       {/* Slim toolbar — no title / debug text */}
       <div className="alerts-toolbar" data-tour="al-toolbar">
         <Input
@@ -324,6 +329,7 @@ const AlertList: React.FC = () => {
             { label: 'Unknown', value: 'unknown' },
           ]}
         />
+        <AlertTimeRange value={timeRange} onChange={(v) => { setTimeRange(v); setPage(1); }} />
         <Button icon={<ReloadOutlined />} onClick={resetFilters} data-tour="al-reset">
           Reset
         </Button>
@@ -377,113 +383,101 @@ const AlertList: React.FC = () => {
         open={detailOpen}
         onCancel={() => setDetailOpen(false)}
         footer={<Button type="primary" onClick={() => setDetailOpen(false)}>Close</Button>}
-        width={860}
+        width="min(900px, calc(100vw - 32px))"
+        centered
+        className="alert-detail-modal"
+        // Cap the body to the viewport so long content scrolls inside the dialog instead of running off-screen.
+        styles={{ body: { maxHeight: 'calc(100vh - 220px)', overflowY: 'auto', overflowX: 'hidden' } }}
       >
-        {selectedAlert && (
-          <div style={{ display: 'grid', gap: 14 }}>
-            <div
-              style={{
-                borderRadius: 12,
-                padding: 14,
-                background: 'linear-gradient(135deg, rgba(22,119,255,0.15) 0%, rgba(22,119,255,0.05) 100%)',
-                border: '1px solid rgba(22,119,255,0.3)',
-              }}
-            >
-              <Space size={10} wrap>
-                {renderSeverityTag(getSeverity(selectedAlert))}
-                <Tag color="blue">{normalizeText(pick(selectedAlert, ['source_index', '_index']))}</Tag>
-                <Tag>{formatTime(getTime(selectedAlert))}</Tag>
-              </Space>
-              <div style={{ marginTop: 10 }}>
-                <Text strong>ID:</Text>{' '}
-                <Text code style={{ wordBreak: 'break-all' }}>
-                  {getId(selectedAlert)}
-                </Text>
-              </div>
-            </div>
+        {selectedAlert && (() => {
+          const message_ = getMessage(selectedAlert);
+          const details = getDetails(selectedAlert);
+          const entities = getRiskObjects(selectedAlert);
+          const raw = JSON.stringify(selectedAlert, null, 2);
+          return (
+            <div className="alert-detail">
+              <section className="alert-detail-hero">
+                <div className="alert-detail-hero-tags">
+                  {renderSeverityTag(getSeverity(selectedAlert))}
+                  <Tag className="alert-detail-chip">{normalizeText(pick(selectedAlert, ['source_index', '_index']))}</Tag>
+                  <span className="alert-detail-time">{formatTime(getTime(selectedAlert))}</span>
+                </div>
+                <div className="alert-detail-id">
+                  <span className="alert-detail-label">ID</span>
+                  <code>{getId(selectedAlert)}</code>
+                  <Tooltip title="Copy ID">
+                    <Button type="text" size="small" icon={<CopyOutlined />} onClick={(e) => copyId(getId(selectedAlert), e)} aria-label="Copy alert ID" />
+                  </Tooltip>
+                </div>
+              </section>
 
-            <div>
-              <Text strong>Message</Text>
-              <div style={{ marginTop: 6, whiteSpace: 'pre-wrap', lineHeight: 1.6 }}>{getMessage(selectedAlert)}</div>
-            </div>
+              <section className="alert-detail-block">
+                <div className="alert-detail-label">Message</div>
+                <div className="alert-detail-text">{message_}</div>
+              </section>
 
-            <div>
-              <Text strong>Details</Text>
-              <div style={{ marginTop: 6, whiteSpace: 'pre-wrap', lineHeight: 1.6 }}>{getDetails(selectedAlert)}</div>
-            </div>
+              {details !== '-' && details !== message_ ? (
+                <section className="alert-detail-block">
+                  <div className="alert-detail-label">Details</div>
+                  <div className="alert-detail-text">{details}</div>
+                </section>
+              ) : null}
 
-            <Space size={40} wrap>
-              <div>
-                <Text strong>Host Name</Text>
-                <div style={{ marginTop: 6 }}>{getHost(selectedAlert)}</div>
-              </div>
-              <div>
-                <Text strong>Source IP</Text>
-                <div style={{ marginTop: 6 }}>{getSourceIp(selectedAlert)}</div>
-              </div>
-            </Space>
-
-            {(() => {
-              const entities = getRiskObjects(selectedAlert);
-              if (!entities.length) return null;
-              return (
+              <section className="alert-detail-meta">
                 <div>
-                  <Text strong>Risk Objects</Text>
-                  <div style={{ marginTop: 6 }}>
-                    <Space size={6} wrap style={{ width: '100%' }}>
-                      {entities.map((e, i) => (
-                        <Tag
-                          key={i}
-                          color={riskTagColor(e.type)}
-                          style={{
-                            fontFamily: 'ui-monospace, monospace',
-                            maxWidth: '100%',
-                            whiteSpace: 'normal',
-                            wordBreak: 'break-all',
-                            lineHeight: 1.5,
-                          }}
-                        >
-                          <span style={{ opacity: 0.7 }}>{e.field || e.type}:</span> {e.value}
-                        </Tag>
-                      ))}
-                    </Space>
+                  <div className="alert-detail-label">Host</div>
+                  <div className="alert-detail-value mono">{getHost(selectedAlert)}</div>
+                </div>
+                <div>
+                  <div className="alert-detail-label">Source IP</div>
+                  <div className="alert-detail-value mono">{getSourceIp(selectedAlert)}</div>
+                </div>
+                <div>
+                  <div className="alert-detail-label">Detection Rule</div>
+                  <div className="alert-detail-value">
+                    {selectedAlert.detection_rule_id ? (
+                      <Link href={`/settings/detection/rules/${encodeURIComponent(String(selectedAlert.detection_rule_id))}`}>
+                        {selectedAlert.rule_name || selectedAlert.detection_rule_id}
+                      </Link>
+                    ) : (
+                      <span style={{ color: 'rgba(127,127,127,0.6)' }}>—</span>
+                    )}
                   </div>
                 </div>
-              );
-            })()}
+              </section>
 
-            <div>
-              <Text strong>Detection Rule</Text>
-              <div style={{ marginTop: 6 }}>
-                {selectedAlert.detection_rule_id ? (
-                  <Link href={`/settings/detection/rules/${encodeURIComponent(String(selectedAlert.detection_rule_id))}`}>
-                    {selectedAlert.rule_name || selectedAlert.detection_rule_id}
-                  </Link>
-                ) : (
-                  <span style={{ color: 'rgba(127,127,127,0.6)' }}>—</span>
-                )}
-              </div>
-            </div>
+              {entities.length ? (
+                <section className="alert-detail-block">
+                  <div className="alert-detail-label">Risk Objects</div>
+                  <div className="alert-detail-chips">
+                    {entities.map((e, i) => (
+                      <Tag key={i} color={riskTagColor(e.type)} className="alert-detail-risk">
+                        <span style={{ opacity: 0.7 }}>{e.field || e.type}:</span> {e.value}
+                      </Tag>
+                    ))}
+                  </div>
+                </section>
+              ) : null}
 
-            <div>
-              <Text strong>Raw Context</Text>
-              <pre
-                style={{
-                  marginTop: 6,
-                  maxHeight: 260,
-                  overflow: 'auto',
-                  padding: 12,
-                  borderRadius: 10,
-                  border: '1px solid rgba(127,127,127,0.25)',
-                  background: 'rgba(0,0,0,0.18)',
-                  whiteSpace: 'pre-wrap',
-                }}
-              >
-{JSON.stringify(selectedAlert, null, 2)}
-              </pre>
+              <section className="alert-detail-block">
+                <div className="alert-detail-rawhead">
+                  <div className="alert-detail-label">Raw Context</div>
+                  <Button
+                    type="text"
+                    size="small"
+                    icon={<CopyOutlined />}
+                    onClick={() => {
+                      try { navigator.clipboard?.writeText(raw); message.success('Raw context copied'); } catch { message.error('Copy failed'); }
+                    }}
+                  >
+                    Copy JSON
+                  </Button>
+                </div>
+                <pre className="alert-detail-raw">{raw}</pre>
+              </section>
             </div>
-          </div>
-        )}
+          );
+        })()}
       </Modal>
     </div>
   );

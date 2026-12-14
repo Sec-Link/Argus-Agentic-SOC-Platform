@@ -1,10 +1,11 @@
-﻿import React, { useEffect, useMemo, useState } from 'react'
+﻿import React, { useEffect, useMemo, useRef, useState } from 'react'
 import dayjs from 'dayjs'
 import { Card, Button, List, Modal, Form, Input, Select, message, InputNumber, DatePicker, Table, Popconfirm, Tag } from 'antd'
 import client from 'services/client'
 import { previewEsIntegration } from 'services/integrations'
 import { useGuide } from 'components/layout/useGuide'
 import type { GuideStep } from 'components/layout/useGuide'
+import { titleCase } from 'utils/text';
 
 const GUIDE_STEPS: GuideStep[] = [
   {
@@ -47,6 +48,7 @@ export default function Orchestrator(){
   const [items, setItems] = useState<any[]>([])
   const [integrations, setIntegrations] = useState<any[]>([])
   const [runs, setRuns] = useState<any[]>([])
+  const [modalRuns, setModalRuns] = useState<any[]>([])
   const [showModal, setShowModal] = useState(false)
   const [editingTask, setEditingTask] = useState<any | null>(null)
   const [form] = Form.useForm()
@@ -55,6 +57,11 @@ export default function Orchestrator(){
   const [showPreviewDataModal, setShowPreviewDataModal] = useState(false)
   const [previewData, setPreviewData] = useState<any[] | null>(null)
   const [chartTaskId, setChartTaskId] = useState<string | number | null>(null)
+  const chartTaskIdRef = useRef<string | number | null>(null)
+  const runsModalTaskRef = useRef<any | null>(null)
+  chartTaskIdRef.current = chartTaskId
+  runsModalTaskRef.current = runsModalTask
+  useEffect(()=>{ fetchRuns() }, [chartTaskId, runsModalTask?.id])
   const DJANGO_DEFAULT_DEST = '__django_default__'
   const DEST_TABLE = 'alerts_alert'
   const visibleItems = useMemo(
@@ -134,12 +141,18 @@ export default function Orchestrator(){
   useEffect(()=>{ fetch() }, [])
 
   useEffect(()=>{ fetchIntegrations() }, [])
-  useEffect(()=>{ fetchRuns({ includeDeleted: true }) }, [])
   useEffect(()=>{
-    const intervalId = window.setInterval(() => {
-      fetch()
-      fetchRuns({ includeDeleted: true })
-    }, 5000)
+    // Refresh every 15s, skip while the tab is hidden, and never overlap with a request still in flight.
+    let busy = false
+    const intervalId = window.setInterval(async () => {
+      if (document.hidden || busy) return
+      busy = true
+      try {
+        await Promise.all([fetch(), fetchRuns()])
+      } finally {
+        busy = false
+      }
+    }, 15000)
     return () => window.clearInterval(intervalId)
   }, [])
   useEffect(()=>{
@@ -190,23 +203,10 @@ export default function Orchestrator(){
     return 'default'
   }
 
-  const latestRunByTask = useMemo(() => {
-    const byTask: Record<string, any> = {}
-    for(const run of runs){
-      const taskId = String(run.task || '')
-      if(!taskId) continue
-      const current = byTask[taskId]
-      const runTime = dayjs(run.started_at || run.finished_at || run.created_at || 0).valueOf()
-      const currentTime = current ? dayjs(current.started_at || current.finished_at || current.created_at || 0).valueOf() : -1
-      if(!current || runTime > currentTime) byTask[taskId] = run
-    }
-    return byTask
-  }, [runs])
 
   const chartData = useMemo(() => {
     if(!chartTaskId) return []
-    const filtered = runs.filter(r => String(r.task || r.task_id || '') === String(chartTaskId))
-    const rows = filtered
+    const rows = runs
       .map((r:any) => {
         const metrics = parsePolicyMetrics(r.logs)
         const imported = parseImportedCount(r.logs)
@@ -299,16 +299,21 @@ export default function Orchestrator(){
       setShowModal(false)
       setEditingTask(null)
       fetch()
-      fetchRuns({ includeDeleted: true })
+      fetchRuns()
     }catch(e:any){ message.error(String(e)) }
   }
 
-  const fetchRuns = async (opts?: { includeDeleted?: boolean })=>{
-    try{
-      const suffix = opts?.includeDeleted ? '?include_deleted=1' : ''
-      const r = await client.get(`/orchestrator/task_runs/${suffix}`)
-      setRuns(r.data || [])
-    }catch(e){ setRuns([]) }
+  // Runs are requested per task from the server; a shared, capped list would hide older tasks' runs.
+  const fetchTaskRuns = async (taskId: string | number | null | undefined) => {
+    if(taskId == null || taskId === '') return []
+    const r = await client.get(`/orchestrator/task_runs/?task=${encodeURIComponent(String(taskId))}&limit=300`)
+    return Array.isArray(r.data) ? r.data : []
+  }
+
+  const fetchRuns = async ()=>{
+    const [chartId, modalId] = [chartTaskIdRef.current, runsModalTaskRef.current?.id]
+    try{ setRuns(await fetchTaskRuns(chartId)) }catch(e){ setRuns([]) }
+    try{ setModalRuns(await fetchTaskRuns(modalId)) }catch(e){ setModalRuns([]) }
   }
 
   const runTask = async (taskId: string) => {
@@ -318,7 +323,7 @@ export default function Orchestrator(){
   // Run object includes id, status, logs; show in a modal
   Modal.info({ title: `Task run ${run.id} - ${run.status}`, width: 800, content: (<pre style={{ whiteSpace: 'pre-wrap' }}>{run.logs}</pre>) })
       fetch()
-      fetchRuns({ includeDeleted: true })
+      fetchRuns()
     }catch(e:any){
       const detail = e.response && e.response.data ? JSON.stringify(e.response.data) : String(e)
       Modal.error({ title: 'Run failed', content: detail })
@@ -336,7 +341,7 @@ export default function Orchestrator(){
         setShowModal(false)
       }
       fetch()
-      fetchRuns({ includeDeleted: true })
+      fetchRuns()
     }catch(e:any){
       const detail = e.response && e.response.data ? JSON.stringify(e.response.data) : String(e)
       Modal.error({ title: 'Delete failed', content: detail })
@@ -345,8 +350,6 @@ export default function Orchestrator(){
 
   const openRunsForTask = (task:any) => {
     setRunsModalTask(task)
-    // ensure latest runs
-    fetchRuns({ includeDeleted: true })
   }
 
   const closeRunsModal = ()=> setRunsModalTask(null)
@@ -356,7 +359,7 @@ export default function Orchestrator(){
       await client.delete(`/orchestrator/task_runs/clear/?task=${encodeURIComponent(taskId)}`)
       setLogsModalRun(null)
       message.success('Task runs cleared')
-      fetchRuns({ includeDeleted: true })
+      fetchRuns()
     }catch(e:any){
       const detail = e.response && e.response.data ? JSON.stringify(e.response.data) : String(e)
       Modal.error({ title: 'Clear task runs failed', content: detail })
@@ -422,9 +425,12 @@ export default function Orchestrator(){
   }
 
   return (
-    <div style={{ padding: 12 }}>
-      <Card title="Orchestrator" data-tour="or-card">
-        <Button data-tour="or-new" type="primary" onClick={()=>{ setEditingTask(null); form.resetFields(); setShowModal(true) }} style={{ marginBottom: 12 }}>New Task</Button>
+    <div>
+      <Card
+        data-tour="or-card"
+        title="Tasks"
+        extra={<Button data-tour="or-new" type="primary" onClick={()=>{ setEditingTask(null); form.resetFields(); setShowModal(true) }}>New Task</Button>}
+      >
         <List dataSource={visibleItems} renderItem={(it:any)=>(
           <List.Item data-tour={visibleItems[0]?.id === it.id ? 'or-task' : undefined} actions={[
             <Button key="run" onClick={()=>runTask(it.id)}>Run</Button>,
@@ -445,12 +451,14 @@ export default function Orchestrator(){
             <List.Item.Meta
               title={<a onClick={()=>openEditTask(it)}>{it.name}</a>}
               description={
-                <div>
-                  Type: {it.task_type} Schedule: {it.schedule}
-                  {latestRunByTask[String(it.id)] && (
-                    <span style={{ marginLeft: 12 }}>
-                      Latest run: <Tag color={statusColor(latestRunByTask[String(it.id)].status)}>{latestRunByTask[String(it.id)].status}</Tag>
-                      {latestRunByTask[String(it.id)].started_at ? dayjs(latestRunByTask[String(it.id)].started_at).format('YYYY-MM-DD HH:mm:ss') : ''}
+                <div className="or-meta">
+                  <span className="or-meta-item"><span className="or-meta-key">Type</span>{it.task_type}</span>
+                  <span className="or-meta-item"><span className="or-meta-key">Schedule</span><code>{it.schedule}</code></span>
+                  {it.latest_run && (
+                    <span className="or-meta-item">
+                      <span className="or-meta-key">Latest run</span>
+                      <Tag color={statusColor(it.latest_run.status)}>{titleCase(it.latest_run.status)}</Tag>
+                      {it.latest_run.started_at ? dayjs(it.latest_run.started_at).format('YYYY-MM-DD HH:mm:ss') : ''}
                     </span>
                   )}
                 </div>
@@ -498,10 +506,10 @@ export default function Orchestrator(){
             </Popconfirm>
           </div>
         )}
-        <List dataSource={runs.filter(r => runsModalTask ? String(r.task || r.task_id || '') === String(runsModalTask.id) : true)} renderItem={(r:any)=>(
+        <List dataSource={runsModalTask ? modalRuns : []} renderItem={(r:any)=>(
           <List.Item>
             <List.Item.Meta
-              title={<span>{r.task_name ? `${r.task_name} · ` : ''}Run {r.id} - <Tag color={statusColor(r.status)}>{r.status || 'unknown'}</Tag></span>}
+              title={<span>{r.task_name ? `${r.task_name} · ` : ''}Run {r.id} - <Tag color={statusColor(r.status)}>{titleCase(r.status || 'unknown')}</Tag></span>}
               description={r.started_at ? `started: ${dayjs(r.started_at).format('YYYY-MM-DD HH:mm:ss')}` : ''}
             />
             <div style={{ display: 'flex', gap: 8 }}>

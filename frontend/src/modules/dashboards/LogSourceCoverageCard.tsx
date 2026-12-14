@@ -169,7 +169,7 @@ const LogSourceCoverageCard: React.FC<{ isStaff: boolean; platform?: MonitoringP
           {data && <ScanAge scannedAt={data.scanned_at} ageSeconds={data.scan_age_seconds} />}
           {isStaff && (
             <>
-              <RescanLogSourcesButton platform={platform} onScanned={() => load(true)} />
+              <RescanLogSourcesButton platform={platform} onScanned={() => load(true)} highlight={!!data && !data.initialized} />
               <Button size="small" icon={<SettingOutlined />} onClick={() => setDrawerOpen(true)}>
                 Configure
               </Button>

@@ -11,7 +11,9 @@ const RescanLogSourcesButton: React.FC<{
   onScanned: (result: LogSourceDiscovery) => void;
   timeRange?: SplunkCoverageTimeRange;
   onTimeRangeChange?: (value: SplunkCoverageTimeRange) => void;
-}> = ({ platform, onScanned, timeRange, onTimeRangeChange }) => {
+  /** Draw attention to the button (no scan has ever run). */
+  highlight?: boolean;
+}> = ({ platform, onScanned, timeRange, onTimeRangeChange, highlight }) => {
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -64,7 +66,7 @@ const RescanLogSourcesButton: React.FC<{
   };
 
   return <>
-    <Button size="small" icon={<ReloadOutlined />} loading={busy} onClick={start}>Rescan</Button>
+    <Button size="small" type={highlight ? 'primary' : 'default'} className={highlight ? 'rescan-attention' : undefined} icon={<ReloadOutlined />} loading={busy} onClick={start}>Rescan</Button>
     <Modal title="Scan Splunk log sources" forceRender open={open} onCancel={() => !busy && setOpen(false)}
       confirmLoading={busy} okText="Scan" okButtonProps={{ disabled: integrations.length === 0 }}
       onOk={() => form.submit()}>

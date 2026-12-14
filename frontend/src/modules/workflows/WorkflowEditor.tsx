@@ -360,7 +360,7 @@ const WorkflowEditor: React.FC<WorkflowEditorProps> = ({ workflowId, onBack, onS
   }, {} as Record<string, ActionInfo[]>);
 
   return (
-    <div style={{ padding: 24 }}>
+    <div>
       {/* Header */}
       <Card style={{ marginBottom: 16 }}>
         <Row justify="space-between" align="middle">

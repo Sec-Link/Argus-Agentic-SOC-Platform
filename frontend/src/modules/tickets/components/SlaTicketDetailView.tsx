@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dayjs from 'dayjs';
-import { Alert, Button, Card, Col, Descriptions, Divider, Empty, Form, Input, List, Modal, Row, Select, Space, Table, Tabs, Tag, Typography, message } from 'antd';
+import { formatDateTime } from 'utils/time';
+import { Alert, Button, Card, Col, Descriptions, Divider, Empty, Form, Input, List, Modal, Row, Select, Space, Table, Tabs, Tag, Tooltip, Typography, message } from 'antd';
+import { ArrowLeftOutlined } from '@ant-design/icons';
 import { Bot, Clock3, ListChecks, MessageCircleQuestion, Plus, ShieldCheck, Wrench } from 'lucide-react';
 import type { ColumnsType } from 'antd/es/table';
 import type { SlaTicketAttachment, SlaTicketDetail, SlaTicketHandleLog, SlaTicketLabel, SlaTicketWorkLog } from 'types';
@@ -18,6 +20,7 @@ import { fetchModelCatalog, type ModelCatalogEntry } from 'services/aiAssistant/
 import { buildTicketDetailContext } from '../aiContext';
 import { canContinueTicketChat, ticketChatHistoryForApi, type TicketChatCapabilities, type TicketChatScope } from '../ticketChatHistory';
 import layoutStyles from './TicketLayout.module.css';
+import { titleCase } from 'utils/text';
 
 type Props = {
   ticket: SlaTicketDetail;
@@ -74,7 +77,7 @@ const renderStatusTag = (s?: string) => {
   const renderSeverityTag = (p?: string, label?: string) => {
   const key = (p || 'unknown').toLowerCase();
   const cls = `sla-severity-tag sla-severity-${key}`;
-  return <Tag className={cls}>{label ?? p ?? 'unknown'}</Tag>;
+  return <Tag className={cls}>{titleCase(label ?? p ?? 'unknown')}</Tag>;
 };
 
 const maybe = (v: any) => (v === undefined || v === null || v === '' ? undefined : v);
@@ -348,7 +351,7 @@ function WarRoomView({
   );
 
   return (
-    <div style={{ padding: 16, background: 'transparent', minHeight: 520 }}>
+    <div style={{ background: 'transparent', minHeight: 520 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
         <Space wrap size={10}>
           <Typography.Text style={{ fontWeight: 700 }}>
@@ -391,7 +394,7 @@ function WarRoomView({
                 pagination={false}
                 columns={[
                   { title: 'File', dataIndex: 'file_name', key: 'file_name', ellipsis: true },
-                  { title: 'Uploaded', dataIndex: 'uploaded_time', key: 'uploaded_time', width: 200 },
+                  { title: 'Uploaded', dataIndex: 'uploaded_time', key: 'uploaded_time', width: 200, render: (v: string) => formatDateTime(v) },
                   {
                     title: 'Action',
                     key: 'action',
@@ -1086,7 +1089,7 @@ export default function SlaTicketDetailView(props: Props) {
 
   const attachmentColumns: ColumnsType<SlaTicketAttachment> = useMemo(() => ([
     { title: 'File', dataIndex: 'file_name', key: 'file_name', ellipsis: true },
-    { title: 'Uploaded', dataIndex: 'uploaded_time', key: 'uploaded_time', width: 180 },
+    { title: 'Uploaded', dataIndex: 'uploaded_time', key: 'uploaded_time', width: 180, render: (v: string) => formatDateTime(v) },
     {
       title: 'Action',
       key: 'action',
@@ -1158,7 +1161,7 @@ export default function SlaTicketDetailView(props: Props) {
     { title: 'Type', dataIndex: 'type', key: 'type', width: 120 },
     { title: 'Value', dataIndex: 'value', key: 'value', ellipsis: true },
     { title: 'Source', dataIndex: 'source', key: 'source', width: 150 },
-    { title: 'Observed At', dataIndex: 'created_at', key: 'created_at', width: 180 },
+    { title: 'Observed At', dataIndex: 'created_at', key: 'created_at', width: 180, render: (v: string) => formatDateTime(v) },
   ]), []);
 
   const indicators = useMemo(() => {
@@ -1912,7 +1915,7 @@ export default function SlaTicketDetailView(props: Props) {
                 </Card>
               ) : investigationPane === 'goals' ? (
                 <Card size="small" title="Goals · Deliverables and Acceptance">
-                  {activeInvestigation?.goals?.length ? <List dataSource={activeInvestigation.goals} renderItem={(goal) => <List.Item><List.Item.Meta title={<Space><Tag color={goal.status === 'met' ? 'green' : goal.status === 'blocked' ? 'red' : 'blue'}>{goal.status}</Tag><Typography.Text strong>{goal.title}</Typography.Text></Space>} description={goal.acceptance_criteria || 'Acceptance criteria pending'} /></List.Item>} /> : <Empty description="Planner has not defined goals yet." />}
+                  {activeInvestigation?.goals?.length ? <List dataSource={activeInvestigation.goals} renderItem={(goal) => <List.Item><List.Item.Meta title={<Space><Tag color={goal.status === 'met' ? 'green' : goal.status === 'blocked' ? 'red' : 'blue'}>{titleCase(goal.status)}</Tag><Typography.Text strong>{goal.title}</Typography.Text></Space>} description={goal.acceptance_criteria || 'Acceptance criteria pending'} /></List.Item>} /> : <Empty description="Planner has not defined goals yet." />}
                 </Card>
               ) : investigationPane === 'runtime' ? (
                 <div className={layoutStyles.ticketRuntimeBoard}>
@@ -1987,7 +1990,7 @@ export default function SlaTicketDetailView(props: Props) {
     {
       key: 'overview', label: 'Overview', children: <div className={layoutStyles.ticketRuntimeBoard}>
         <Card size="small" title="Goals · Deliverables and Acceptance">
-          {activeInvestigation?.goals?.length ? <List dataSource={activeInvestigation.goals} renderItem={(goal) => <List.Item><List.Item.Meta title={<Space><Tag color={goal.status === 'met' ? 'green' : goal.status === 'blocked' ? 'red' : 'blue'}>{goal.status}</Tag><Typography.Text strong>{goal.title}</Typography.Text></Space>} description={goal.acceptance_criteria || 'Acceptance criteria pending'} /></List.Item>} /> : <Empty description="Planner has not defined goals yet." />}
+          {activeInvestigation?.goals?.length ? <List dataSource={activeInvestigation.goals} renderItem={(goal) => <List.Item><List.Item.Meta title={<Space><Tag color={goal.status === 'met' ? 'green' : goal.status === 'blocked' ? 'red' : 'blue'}>{titleCase(goal.status)}</Tag><Typography.Text strong>{goal.title}</Typography.Text></Space>} description={goal.acceptance_criteria || 'Acceptance criteria pending'} /></List.Item>} /> : <Empty description="Planner has not defined goals yet." />}
         </Card>
         <Card size="small" title="Execution Agents">
           {investigationRunsByRole('worker').length ? <List dataSource={investigationRunsByRole('worker')} renderItem={(run, index) => <List.Item><List.Item.Meta title={`#${index + 1} ${run.title}`} description={`${run.status} · ${run.objective || 'No objective recorded'}`} /></List.Item>} /> : <Empty description="Planner has not dispatched Worker Intents yet." />}
@@ -2007,7 +2010,7 @@ export default function SlaTicketDetailView(props: Props) {
           {relatedAlertsLoading ? <Typography.Text type="secondary">Loading related alerts...</Typography.Text> : relatedAlerts.length ? (
             <List dataSource={relatedAlerts} renderItem={(row: any) => (
               <List.Item>
-                <List.Item.Meta title={<Space wrap><Typography.Text strong>{row.alert_id || row._id || 'Alert'}</Typography.Text>{row.severity ? <Tag>{row.severity}</Tag> : null}</Space>}
+                <List.Item.Meta title={<Space wrap><Typography.Text strong>{row.alert_id || row._id || 'Alert'}</Typography.Text>{row.severity ? <Tag>{titleCase(row.severity)}</Tag> : null}</Space>}
                   description={<><div>{row.description || row.message || row.title || '-'}</div><Typography.Text type="secondary">{formatTimestamp(row.timestamp || row['@timestamp'])}</Typography.Text></>} />
               </List.Item>
             )} />
@@ -2088,9 +2091,12 @@ export default function SlaTicketDetailView(props: Props) {
   ];
 
   return (
-    <div className={layoutStyles.detail} style={{ padding: 16 }}>
+    <div className={`${layoutStyles.detail} tickets-shell tickets-detail`}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
         <Space size={12} wrap data-tour="td-header">
+          <Tooltip title="Back to list">
+            <Button className="dt-back" icon={<ArrowLeftOutlined />} onClick={onBackToList} aria-label="Back to list" />
+          </Tooltip>
           <Typography.Title level={4} style={{ margin: 0 }}>
             {ticket.ticket_number}
           </Typography.Title>
@@ -2102,9 +2108,6 @@ export default function SlaTicketDetailView(props: Props) {
             {isPending ? 'In Progress' : 'Pending'}
           </Button>
           <Button onClick={onRefresh} loading={loading}>Refresh</Button>
-          <Button>Search</Button>
-          <Button>Settings</Button>
-          <Button onClick={onBackToList}>Back to List</Button>
         </Space>
       </div>
 
@@ -2127,7 +2130,7 @@ export default function SlaTicketDetailView(props: Props) {
             { key: 'findings', label: 'Findings', disabled: permissionPreview },
             { key: 'report', label: 'Report', disabled: permissionPreview },
             { key: 'war_room', label: 'War Room' },
-            { key: 'work_plan', label: 'Work Plan (1)' },
+            { key: 'work_plan', label: `Work Plan (${workplanItems.length})` },
             { key: 'evidence', label: `Evidence (${evidenceCount})` },
             { key: 'related', label: 'Related Incidents' },
           ]}
@@ -2177,8 +2180,33 @@ export default function SlaTicketDetailView(props: Props) {
         ) : activeTab !== 'incident' ? (
           <div style={{ paddingTop: 8 }}>
             {activeTab === 'work_plan' && (
-              <Card size="small" title="Work Plan (1)">
-                <Empty description="No work plan items yet" />
+              <Card size="small" title={`Work Plan (${workplanItems.length})`} loading={workplanLoading}>
+                {workplanItems.length ? (
+                  <List
+                    size="small"
+                    dataSource={workplanItems}
+                    renderItem={(item) => (
+                      <List.Item>
+                        <div style={{ width: '100%' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                            <Typography.Text strong>{item.workflow_name}</Typography.Text>
+                            <Tag color={item.status === 'completed' ? 'green' : item.status === 'failed' ? 'red' : 'blue'}>{titleCase(item.status)}</Tag>
+                          </div>
+                          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                            {item.trigger_source} · {formatTimestamp(item.created_at)}
+                          </Typography.Text>
+                          {item.error_message ? (
+                            <div style={{ marginTop: 4 }}>
+                              <Typography.Text type="danger" style={{ fontSize: 12 }}>{item.error_message}</Typography.Text>
+                            </div>
+                          ) : null}
+                        </div>
+                      </List.Item>
+                    )}
+                  />
+                ) : (
+                  <Empty description="No work plan items yet" />
+                )}
               </Card>
             )}
             {activeTab === 'evidence' && (
@@ -2232,13 +2260,13 @@ export default function SlaTicketDetailView(props: Props) {
                 <Descriptions size="small" column={1} bordered>
                   {caseDetailsItems.map((r) => (
                     <Descriptions.Item key={r.label} label={r.label}>
-                      {maybe(r.value) ?? <span style={{ color: 'rgba(0,0,0,0.35)' }}>-</span>}
+                      {maybe(r.value) ?? <span className="sla-muted-text">-</span>}
                     </Descriptions.Item>
                   ))}
                 </Descriptions>
               </Card>
               <Card size="small" title="Decision Actions" data-tour="td-decision">
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <div className="td-decision-grid">
                   <Button onClick={() => updateDecisionStatus('acknowledged')} disabled={!canAcknowledge}>Acknowledge</Button>
                   <Button type="primary" onClick={() => updateDecisionStatus('triaged')} disabled={!canTriaged}>Triaged</Button>
                   <Button onClick={() => updateDecisionStatus('contained')} disabled={!canContained}>Contained</Button>
@@ -2248,16 +2276,16 @@ export default function SlaTicketDetailView(props: Props) {
               <Card size="small" title="Resolution Summary">
                 <Descriptions size="small" column={1} bordered>
                   <Descriptions.Item label="Ticket Category">
-                    {ticket.event_category || <span style={{ color: 'rgba(0,0,0,0.35)' }}>-</span>}
+                    {ticket.event_category || <span className="sla-muted-text">-</span>}
                   </Descriptions.Item>
                   <Descriptions.Item label="Ticket Verdict">
-                    {ticket.event_result || <span style={{ color: 'rgba(0,0,0,0.35)' }}>-</span>}
+                    {ticket.event_result || <span className="sla-muted-text">-</span>}
                   </Descriptions.Item>
                 </Descriptions>
               </Card>
               <Card size="small" title="Labels">
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  <Space.Compact block>
+                  <div className="td-label-form">
                     <Input
                       placeholder="Label name"
                       value={newLabelName}
@@ -2270,8 +2298,8 @@ export default function SlaTicketDetailView(props: Props) {
                       onChange={(e) => setNewLabelValue(e.target.value)}
                       disabled={labelsSaving || loading}
                     />
-                    <Button type="primary" onClick={addLabel} loading={labelsSaving || loading}>Add</Button>
-                  </Space.Compact>
+                    <Button type="primary" block onClick={addLabel} loading={labelsSaving || loading}>Add</Button>
+                  </div>
 
                   {labelItems.length ? (
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -2297,50 +2325,36 @@ export default function SlaTicketDetailView(props: Props) {
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <Card>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div style={{ fontSize: 18, fontWeight: 600 }}>{incidentTitle}</div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{ color: '#666' }}>Score</span>
-                  <Tag color="gold">{String(aiHeader?.score ?? riskScore)}</Tag>
+            <Card className="td-incident-card">
+              <div className="td-incident-title">{incidentTitle}</div>
+              <div className="td-stats" role="group" aria-label="Risk overview">
+                <div className="td-stat">
+                  <span className="td-stat-label">Risk level</span>
+                  <span className="td-stat-value">
+                    {renderSeverityTag(
+                      aiHeader?.risk_level || ticket.priority,
+                      aiHeader?.risk_level || ticket.priority || 'RISK',
+                    )}
+                  </span>
+                </div>
+                <div className="td-stat">
+                  <span className="td-stat-label">AI confidence</span>
+                  <span className="td-stat-value">{aiHeader?.ai_confidence || '-'}</span>
+                </div>
+                <div className="td-stat">
+                  <span className="td-stat-label">Score</span>
+                  <span className="td-stat-value">{String(aiHeader?.score ?? riskScore)}</span>
                 </div>
               </div>
-              <div style={{ marginTop: 10, padding: 12, borderRadius: 8, background: '#fff7e6', border: '1px solid #ffd591' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                      <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M12 2c1.6 3.6 5 6.4 5 10.2 0 3.3-2.7 5.8-6 5.8s-6-2.5-6-5.8C5 8.3 8.5 5.3 12 2z" fill="#fa541c" />
-                        <path d="M10 10c.9 1.4 2.8 2.6 2.8 4.3 0 1.4-1.2 2.5-2.7 2.5S7.4 15.7 7.4 14.3C7.4 12.7 9 11.5 10 10z" fill="#ffd591" />
-                      </svg>
-                      {renderSeverityTag(
-                        aiHeader?.risk_level || ticket.priority,
-                        aiHeader?.risk_level || ticket.priority || 'RISK',
-                      )}
-                    </span>
-                    <span style={{ color: 'rgba(0,0,0,0.65)' }}>AI Confidence:</span>
-                    <Tag color="gold">{aiHeader?.ai_confidence || '-'}</Tag>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <span style={{ color: 'var(--access-secondary-text)' }}>Score</span>
-                    <Tag color="gold">{String(aiHeader?.score ?? riskScore)}</Tag>
-                  </div>
-                </div>
-                {aiHeader?.summary_title ? (
-                  <div style={{ marginTop: 6, color: 'var(--text-primary)', whiteSpace: 'pre-wrap', fontSize: 15 }}>
-                    {aiHeader.summary_title}
-                  </div>
-                ) : null}
-              </div>
-              <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginTop: 8, color: 'var(--text-primary)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span>Status:</span>
-                  {renderStatusTag(ticket.status)}
-                </div>
-                <div>Owner: {ownerName}</div>
-                <div>Platform: {aiHeader?.platform || ticket.event_platform || '-'}</div>
-                <div>Source: {aiHeader?.source || ticket.event_sources || '-'}</div>
-              </div>
+              {aiHeader?.summary_title ? (
+                <div className="td-risk-summary">{aiHeader.summary_title}</div>
+              ) : null}
+              <dl className="td-meta">
+                <div><dt>Status</dt><dd>{renderStatusTag(ticket.status)}</dd></div>
+                <div><dt>Owner</dt><dd>{ownerName}</dd></div>
+                <div><dt>Platform</dt><dd>{aiHeader?.platform || ticket.event_platform || '-'}</dd></div>
+                <div><dt>Source</dt><dd>{aiHeader?.source || ticket.event_sources || '-'}</dd></div>
+              </dl>
             </Card>
 
               <Card size="small" title="AI Summary" data-tour="td-summary">
@@ -2380,7 +2394,7 @@ export default function SlaTicketDetailView(props: Props) {
                           return (
                             <List.Item>
                               <div style={{ display: 'flex', gap: 12, width: '100%' }}>
-                                <Tag color="gold">{item.time}</Tag>
+                                <Tag color="gold" className="td-time-chip">{formatDateTime(item.time)}</Tag>
                                 <div style={{ flex: 1 }}>
                                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                                     <div style={{ whiteSpace: 'pre-wrap' }}>{short}</div>
@@ -2480,7 +2494,7 @@ export default function SlaTicketDetailView(props: Props) {
                         <div style={{ width: '100%' }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                             <Typography.Text strong>{item.workflow_name}</Typography.Text>
-                            <Tag color={item.status === 'completed' ? 'green' : item.status === 'failed' ? 'red' : 'blue'}>{item.status}</Tag>
+                            <Tag color={item.status === 'completed' ? 'green' : item.status === 'failed' ? 'red' : 'blue'}>{titleCase(item.status)}</Tag>
                           </div>
                           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                             {item.trigger_source} · {formatTimestamp(item.created_at)}

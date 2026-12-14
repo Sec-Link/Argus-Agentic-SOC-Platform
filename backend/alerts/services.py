@@ -42,21 +42,27 @@ except Exception:
 logger = logging.getLogger(__name__)
 
 # Alert list scope: return every cached alert within a time window (default the
-# past 90 days) rather than truncating by count. ALERT_LIST_MAX is only a safety
-# ceiling to guard against unbounded result sets. The frontend paginates the
-# returned set client-side.
-ALERT_LIST_WINDOW_DAYS = int(os.environ.get('ALERT_LIST_WINDOW_DAYS', '90'))
+# past 180 days, override with ALERT_LIST_WINDOW_DAYS) rather than truncating by
+# count. ALERT_LIST_MAX is only a safety ceiling to guard against unbounded
+# result sets. The frontend paginates the returned set client-side.
+ALERT_LIST_WINDOW_DAYS = int(os.environ.get('ALERT_LIST_WINDOW_DAYS', '180'))
 ALERT_LIST_MAX = int(os.environ.get('ALERT_LIST_MAX', '20000'))
 
 
-def _windowed_alerts_queryset():
-    """Active-index alerts within the configured time window, newest first."""
-    cutoff = timezone.now() - timedelta(days=ALERT_LIST_WINDOW_DAYS)
-    return (
-        _alerts_queryset_for_active_index()
-        .filter(timestamp__gte=cutoff)
-        .order_by('-timestamp')
-    )
+def _windowed_alerts_queryset(start: datetime | None = None, end: datetime | None = None, all_time: bool = False):
+    """Active-index alerts within a time range, newest first.
+
+    An explicit range (or all_time) overrides the default ALERT_LIST_WINDOW_DAYS window.
+    """
+    qs = _alerts_queryset_for_active_index()
+    if not all_time:
+        if start is None and end is None:
+            start = timezone.now() - timedelta(days=ALERT_LIST_WINDOW_DAYS)
+        if start is not None:
+            qs = qs.filter(timestamp__gte=start)
+        if end is not None:
+            qs = qs.filter(timestamp__lte=end)
+    return qs.order_by('-timestamp')
 
 
 SEVERITY_ALIASES = {
@@ -793,11 +799,14 @@ class AlertService:
         query: str = '',
         severity: str = '',
         ordering: str = '-timestamp',
+        start: datetime | None = None,
+        end: datetime | None = None,
+        all_time: bool = False,
     ) -> Dict:
         """Return one filtered DB page without materializing the complete alert window."""
         page = max(1, int(page or 1))
         page_size = max(1, min(int(page_size or 20), 100))
-        queryset = _windowed_alerts_queryset()
+        queryset = _windowed_alerts_queryset(start=start, end=end, all_time=all_time)
 
         query = str(query or '').strip()
         if query:

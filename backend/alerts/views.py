@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import time
+from datetime import timezone as dt_timezone
 from typing import Any
 from django.utils.dateparse import parse_datetime
 from django.utils import timezone
@@ -30,6 +31,17 @@ def _boolify(value: Any, *, default: bool = False) -> bool:
         return bool(value)
     return str(value).strip().lower() in {'1', 'true', 'yes', 'on'}
 
+def _parse_range_bound(raw):
+    """ISO-8601 query value -> aware datetime; blank means unbounded, malformed raises ValueError (-> 400)."""
+    value = str(raw or '').strip()
+    if not value:
+        return None
+    parsed = parse_datetime(value)
+    if parsed is None:
+        raise ValueError('Invalid time range.')
+    return timezone.make_aware(parsed, dt_timezone.utc) if timezone.is_naive(parsed) else parsed
+
+
 class AlertListView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -41,10 +53,13 @@ class AlertListView(APIView):
                 query=request.GET.get('q', ''),
                 severity=request.GET.get('severity', ''),
                 ordering=request.GET.get('ordering', '-timestamp'),
+                start=_parse_range_bound(request.GET.get('start_time')),
+                end=_parse_range_bound(request.GET.get('end_time')),
+                all_time=_boolify(request.GET.get('all_time')),
             )
             return Response(data)
         except (TypeError, ValueError):
-            return Response({'detail': 'Invalid pagination parameters.'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': 'Invalid pagination or time range parameters.'}, status=status.HTTP_400_BAD_REQUEST)
         except Exception as exc:
             logger.exception('Unable to paginate alerts: %s', exc)
             return Response({'detail': 'Unable to load alerts.'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)

@@ -1,11 +1,12 @@
 'use client';
 
 import React from 'react';
-import { Avatar, Button, Tag } from 'antd';
-import { CompassOutlined, MoonOutlined, SunOutlined } from '@ant-design/icons';
-import { usePageGuide } from './pageGuide';
+import { Avatar, Tag, Tooltip } from 'antd';
+import { LogOut, Moon, Sun, Undo2 } from 'lucide-react';
 
-export default function Header({
+/** Account block pinned to the bottom of the sidebar (guide, theme, profile, sign out). */
+export default function SidebarFooter({
+  collapsed,
   username,
   impersonation,
   isReadonly,
@@ -15,6 +16,7 @@ export default function Header({
   onClearImpersonation,
   onLogout,
 }: {
+  collapsed: boolean;
   username: string | null;
   impersonation: { userId: number; username: string; permissions: string[] } | null;
   isReadonly: boolean;
@@ -24,68 +26,39 @@ export default function Header({
   onClearImpersonation: () => void;
   onLogout: () => void;
 }) {
-  const startGuide = usePageGuide();
+  const tip = collapsed ? 'right' : 'top';
+  const iconBtn = (label: string, icon: React.ReactNode, onClick: () => void, extra = '') => (
+    <Tooltip title={label} placement={tip}>
+      <button type="button" className={`sb-icon-btn${extra}`} onClick={onClick} aria-label={label}>
+        {icon}
+      </button>
+    </Tooltip>
+  );
+  const name = username || 'User';
   return (
-    <div
-      style={{
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        background: 'var(--bg-header)',
-        padding: '0 24px',
-        borderBottom: 'none',
-        color: 'var(--text-primary)',
-        height: '100%',
-        transition: 'background-color 180ms ease, color 180ms ease',
-      }}
-    >
-      <div />
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        {startGuide ? (
-          <Button
-            type="default"
-            className="argus-header-btn"
-            icon={<CompassOutlined />}
-            onClick={startGuide}
-            style={{
-              background: 'var(--toggle-bg)',
-              borderColor: 'var(--toggle-border)',
-              color: 'var(--text-primary)',
-            }}
-            aria-label="Start page guide"
-          >
-            Guide
-          </Button>
-        ) : null}
-        <Button
-          type="default"
-          className="argus-header-btn"
-          icon={isDarkTheme ? <SunOutlined /> : <MoonOutlined />}
-          onClick={onToggleTheme}
-          style={{
-            background: 'var(--toggle-bg)',
-            borderColor: 'var(--toggle-border)',
-            color: 'var(--text-primary)',
-          }}
-          aria-label="Toggle dark mode"
-        >
-          {isDarkTheme ? 'Light' : 'Dark'}
-        </Button>
-        <Avatar
-          style={{ background: 'var(--avatar-bg)', color: 'var(--text-contrast)', fontWeight: 700, cursor: 'pointer' }}
-          onClick={onOpenProfile}
-        >
-          {(username && username[0]) ? String(username[0]).toUpperCase() : 'U'}
-        </Avatar>
-        <div style={{ color: 'var(--text-primary)', fontWeight: 600, cursor: 'pointer' }} onClick={onOpenProfile}>
-          {username || 'User'}
+    <div className={`sb-footer${collapsed ? ' is-collapsed' : ''}`}>
+      {(isReadonly || impersonation) && !collapsed ? (
+        <div className="sb-footer-tags">
+          {isReadonly ? <Tag color="blue">Readonly</Tag> : null}
+          {impersonation ? <Tag color="orange">Preview · {impersonation.username}</Tag> : null}
         </div>
-        {isReadonly ? <Tag color="blue">Readonly</Tag> : null}
-        {impersonation ? <Tag color="orange">Permission preview · {impersonation.username}</Tag> : null}
-        {impersonation ? <Button onClick={onClearImpersonation}>Exit preview</Button> : null}
-        <Button type="primary" onClick={onLogout} style={{ background: '#ff4d4f', border: 'none' }}>
-          Exit
-        </Button>
+      ) : null}
+      <div className="sb-footer-row">
+        <Tooltip title={collapsed ? name : undefined} placement="right">
+          <button type="button" className="sb-user" onClick={onOpenProfile} aria-label="Open profile">
+            <Avatar size={26} style={{ background: 'var(--avatar-bg)', color: 'var(--text-contrast)', fontWeight: 700, fontSize: 13 }}>
+              {name[0].toUpperCase()}
+            </Avatar>
+            {!collapsed ? <span className="sb-user-name">{name}</span> : null}
+          </button>
+        </Tooltip>
+        {impersonation ? iconBtn('Exit permission preview', <Undo2 size={16} strokeWidth={1.9} />, onClearImpersonation) : null}
+        {iconBtn(
+          isDarkTheme ? 'Switch to light mode' : 'Switch to dark mode',
+          isDarkTheme ? <Sun size={16} strokeWidth={1.9} /> : <Moon size={16} strokeWidth={1.9} />,
+          onToggleTheme,
+        )}
+        {iconBtn('Sign out', <LogOut size={16} strokeWidth={1.9} />, onLogout, ' is-danger')}
       </div>
     </div>
   );

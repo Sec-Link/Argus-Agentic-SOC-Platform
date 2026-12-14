@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Alert, Button, Card, Descriptions, Drawer, Space, Spin, Typography } from 'antd';
 import { fetchMonitorExecution, type ExecutionContent, type MonitorExecutionDetail, type MonitorKind } from 'services/aiAssistant/monitor';
 import { executionContentUnavailable, formatEstimatedCost, formatExecutionContent, monitorDetailErrorMessage } from './usageMonitor';
+import { formatDateTime } from 'utils/time';
 
 function ContentCard({ title, content }: { title: string; content: ExecutionContent }) {
   const text = formatExecutionContent(content);
@@ -51,8 +52,8 @@ export default function AiCallDetails({ kind, id, onClose }: { kind: MonitorKind
           <Descriptions.Item label="Agent">{execution.agent_name || '-'}</Descriptions.Item>
           <Descriptions.Item label="Status">{execution.status.replaceAll('_', ' ')}</Descriptions.Item>
           <Descriptions.Item label="Source">{execution.source || '-'}</Descriptions.Item>
-          <Descriptions.Item label="Started">{new Date(execution.start_time).toLocaleString()}</Descriptions.Item>
-          <Descriptions.Item label="Finished">{execution.end_time ? new Date(execution.end_time).toLocaleString() : '-'}</Descriptions.Item>
+          <Descriptions.Item label="Started">{formatDateTime(execution.start_time)}</Descriptions.Item>
+          <Descriptions.Item label="Finished">{execution.end_time ? formatDateTime(execution.end_time) : '-'}</Descriptions.Item>
           <Descriptions.Item label="Request reference">{execution.request_id || '-'}</Descriptions.Item>
           {'estimated_cost' in execution && <Descriptions.Item label="Estimated cost">{formatEstimatedCost(execution.estimated_cost, execution.currency)}</Descriptions.Item>}
           {'error_code' in execution && execution.error_code && <Descriptions.Item label="Error code">{execution.error_code}</Descriptions.Item>}

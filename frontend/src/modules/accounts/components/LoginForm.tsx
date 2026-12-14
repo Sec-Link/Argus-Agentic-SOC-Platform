@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Card, Space, Typography } from 'antd';
+import LoginWave from './LoginWave';
 import LoginSwitcher, { LoginMode } from './LoginSwitcher';
 import InternalLoginForm from './InternalLoginForm';
 import ExternalOtpForm from './ExternalOtpForm';
@@ -30,6 +31,7 @@ const LoginForm: React.FC<Props> = ({ onLogin }) => {
       <div className="login-cyber-bg-grid" />
       <div className="login-cyber-glow login-cyber-glow-a" />
       <div className="login-cyber-glow login-cyber-glow-b" />
+      <LoginWave />
       <Card className="login-cyber-card" role="region" aria-label="Authentication panel">
         <Space direction="vertical" style={{ width: '100%' }} size={16}>
           <div className="login-brand-wrap">
@@ -37,7 +39,7 @@ const LoginForm: React.FC<Props> = ({ onLogin }) => {
           </div>
           <Typography.Title level={3} style={{ textAlign: 'center', margin: 0, color: '#d8e8ff', lineHeight: 1.35 }}>
             <span className="argus-brand-wordmark argus-brand-wordmark-login argus-brand-wordmark-login-accent">Argus</span>{' '}
-            <span style={{ fontWeight: 400, letterSpacing: '0.04em' }}>Agentic SOC Platform</span>
+            <span className="login-title-text">Agentic SOC Platform</span>
           </Typography.Title>
           <LoginSwitcher mode={mode} onChange={setMode} />
 

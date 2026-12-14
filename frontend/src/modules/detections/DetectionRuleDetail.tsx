@@ -1,5 +1,6 @@
 import React from "react";
-import { Button, Card, Checkbox, Input, Popconfirm, Segmented, Select, Space, Tag, Tooltip, Typography } from "antd";
+import { ArrowLeftOutlined } from "@ant-design/icons";
+import { Button, Card, Checkbox, Input, Popconfirm, Segmented, Select, Space, Tabs, Tag, Tooltip, Typography } from "antd";
 import SplunkRulePanel from './SplunkRulePanel';
 import ClickStackRulePanel from './ClickStackRulePanel';
 
@@ -8,6 +9,7 @@ import {
   applyIndexPatternsToEsql,
   parseIndexPatterns,
 } from "./utils";
+import { titleCase } from 'utils/text';
 
 type ConnectorRow = { id: string; name: string; connector_type_id?: string };
 type KibanaMetadata = { published?: boolean; remote_id?: string; rule_id?: string; enabled?: boolean; name?: string; updated_at?: string };
@@ -150,6 +152,7 @@ function TagsCard({ tags, onSave, unpublished }: { tags: string[]; onSave: (tags
 
 export default function DetectionRuleDetail(props: Props) {
   const [target, setTarget] = React.useState('elastic');
+  const [section, setSection] = React.useState('detection');
   const meta = props.detail.meta || {};
   const compiled = props.detail.compiled || {};
   const logSourceParts = [meta.product, meta.service, meta.category].filter((value) => String(value || "").trim());
@@ -196,7 +199,9 @@ export default function DetectionRuleDetail(props: Props) {
   return (
     <Card>
       <div style={{ display: "flex", justifyContent: "space-between", flexWrap: 'wrap', gap: 12, marginBottom: 14 }}>
-        <Button onClick={props.onBack}>Back to List</Button>
+        <Tooltip title="Back to list">
+          <Button className="dt-back" icon={<ArrowLeftOutlined />} onClick={props.onBack} aria-label="Back to list" />
+        </Tooltip>
         <Space wrap>
           <Segmented data-tour="dt-target" value={target} onChange={value => setTarget(String(value))}
             options={[{ value: 'elastic', label: 'Elastic' }, { value: 'splunk', label: 'Splunk' }, { value: 'clickstack', label: 'ClickStack' }]} />
@@ -208,10 +213,10 @@ export default function DetectionRuleDetail(props: Props) {
         </Space>
       </div>
 
-      <Typography.Title level={2} style={{ marginTop: 0, overflowWrap: 'anywhere' }}>{meta.title || props.detail.id}</Typography.Title>
+      <h2 className="dt-rule-title">{meta.title || props.detail.id}</h2>
       <Space style={{ marginBottom: 10 }}>
-        <Tag color="red">{meta.level || "medium"}</Tag>
-        <Tag color="orange">{meta.status || "draft"}</Tag>
+        <Tag color="red">{titleCase(meta.level || "medium")}</Tag>
+        <Tag color="orange">{titleCase(meta.status || "draft")}</Tag>
         <Typography.Text type="secondary">v{props.detail.version || 1}</Typography.Text>
       </Space>
       <Typography.Paragraph type="secondary">{meta.description || "No description"}</Typography.Paragraph>
@@ -224,221 +229,24 @@ export default function DetectionRuleDetail(props: Props) {
 
       {target === 'splunk' ? <SplunkRulePanel key={props.detail.id} rule={props.detail} versions={props.versions} onChanged={props.onSplunkChanged} />
         : target === 'clickstack' ? <ClickStackRulePanel key={props.detail.id} rule={props.detail} versions={props.versions} onChanged={props.onClickStackChanged} /> : <>
-      <Card
-        data-tour="dt-kibana"
-        size="small"
-        title="Kibana Detection Rule"
-        style={{ marginBottom: 16 }}
-        extra={
-          props.kibanaMetadata.published ? (
-            <Tag color={props.kibanaMetadata.enabled ? "green" : "gold"}>{props.kibanaMetadata.enabled ? "Enabled" : "Published but Disabled"}</Tag>
-          ) : (
-            <Tag>Not Published</Tag>
-          )
-        }
-      >
-        <Space wrap>
-          <Typography.Text type="secondary">Sigma Rule ID: {props.kibanaMetadata.rule_id || "-"}</Typography.Text>
-          <Typography.Text type="secondary">Kibana Rule ID: {props.kibanaMetadata.remote_id || "-"}</Typography.Text>
-          <Button size="small" loading={props.rulePreviewLoading} onClick={props.onPreview}>Rule Preview</Button>
-          <Button size="small" disabled={!props.kibanaMetadata.published || Boolean(props.kibanaMetadata.enabled)} onClick={() => props.onSyncKibanaEnabled(true)}>Enable</Button>
-          <Button size="small" disabled={!props.kibanaMetadata.published || !Boolean(props.kibanaMetadata.enabled)} onClick={() => props.onSyncKibanaEnabled(false)}>Disable</Button>
-          <Popconfirm title="Delete the detection rule from Kibana?" okText="Delete" cancelText="Cancel" onConfirm={props.onDeleteKibanaRule}>
-            <Button size="small" danger disabled={!props.kibanaMetadata.published}>Delete Kibana Rule</Button>
-          </Popconfirm>
+      <Tabs
+        className="dt-sections"
+        activeKey={section}
+        onChange={setSection}
+        items={[
+          {
+            key: "detection",
+            label: "Detection",
+            children: (
+              <>
+      <div className="dt-detect-bar">
+        <Space>
+          <Button type={props.detailTab === "sigma" ? "primary" : "default"} onClick={() => props.onSetDetailTab("sigma")}>Sigma</Button>
+          <Button type={props.detailTab === "esql" ? "primary" : "default"} onClick={() => props.onSetDetailTab("esql")}>{queryLabel}</Button>
+          <Button type={props.detailTab === "version" ? "primary" : "default"} onClick={() => props.onSetDetailTab("version")}>Versions</Button>
         </Space>
-      </Card>
-
-      <Card
-        data-tour="dt-risk"
-        size="small"
-        title="Risk Object Fields"
-        style={{ marginBottom: 16 }}
-        extra={
-          <Space size={8}>
-            {props.riskFields.length === 0 && props.globalRiskFields.length > 0 && (
-              <Tooltip title={`Using global defaults: ${props.globalRiskFields.map((f) => f.field).join(', ')}`}>
-                <Tag color="blue">Global default</Tag>
-              </Tooltip>
-            )}
-            <Button
-              size="small"
-              type={props.riskEnabled ? "primary" : "default"}
-              onClick={() => props.onSetRiskEnabled(!props.riskEnabled)}
-            >
-              {props.riskEnabled ? "RBA ON" : "RBA OFF"}
-            </Button>
-            <Button size="small" onClick={props.onSaveRiskConfig}>Save</Button>
-          </Space>
-        }
-      >
-        {(() => {
-          const TYPE_MAP: Record<string, string> = Object.fromEntries(ECS_PRESETS.map((p) => [p.field, p.type]));
-          const GROUP_LABELS: Record<string, string> = {
-            host: 'Host', user: 'User', ip: 'Network', other: 'Process / File / Other', hash: 'File',
-          };
-          const groupedOptions = [
-            { label: 'Host',    options: ECS_PRESETS.filter((p) => p.type === 'host').map((p) => ({ value: p.field, label: p.field })) },
-            { label: 'User',    options: ECS_PRESETS.filter((p) => p.type === 'user').map((p) => ({ value: p.field, label: p.field })) },
-            { label: 'Network', options: ECS_PRESETS.filter((p) => ['source.ip','source.port','destination.ip','destination.port'].includes(p.field)).map((p) => ({ value: p.field, label: p.field })) },
-            { label: 'Process', options: ECS_PRESETS.filter((p) => p.field.startsWith('process.')).map((p) => ({ value: p.field, label: p.field })) },
-            { label: 'File',    options: ECS_PRESETS.filter((p) => p.field.startsWith('file.')).map((p) => ({ value: p.field, label: p.field })) },
-          ];
-
-          return (
-            <Space direction="vertical" style={{ width: '100%' }} size={10}>
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                Select ECS fields to extract as risk objects when alerts are ingested. Type to search or enter a custom field path.
-              </Typography.Text>
-
-              <Select
-                mode="tags"
-                showSearch
-                style={{ width: '100%' }}
-                placeholder="Select or type ECS fields, e.g. source.ip, user.name, kubernetes.pod.name"
-                value={props.riskFields.map((f) => f.field)}
-                options={groupedOptions}
-                tokenSeparators={[',']}
-                onChange={(values: string[]) => {
-                  props.onSetRiskFields(
-                    values.map((v) => ({ field: v, type: TYPE_MAP[v] || 'other' }))
-                  );
-                }}
-                tagRender={({ value, closable, onClose }) => {
-                  const t = TYPE_MAP[value as string] || 'other';
-                  const color = t === 'ip' ? 'blue' : t === 'user' ? 'purple' : t === 'host' ? 'cyan' : t === 'hash' ? 'orange' : 'default';
-                  return (
-                    <Tag color={color} closable={closable} onClose={onClose} style={{ fontFamily: 'monospace', fontSize: 11, marginRight: 4 }}>
-                      {value}
-                    </Tag>
-                  );
-                }}
-              />
-
-              {/* Field Aliases */}
-              <div style={{ borderTop: '1px solid var(--colorBorderSecondary, rgba(148,163,184,0.16))', paddingTop: 10 }}>
-                <Space style={{ marginBottom: 6 }}>
-                  <Typography.Text strong style={{ fontSize: 12 }}>Field Aliases</Typography.Text>
-                  <Typography.Text type="secondary" style={{ fontSize: 11 }}>
-                    Map source log fields → ECS fields when the ECS path is absent in alerts
-                  </Typography.Text>
-                </Space>
-                <Space direction="vertical" style={{ width: '100%' }} size={4}>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr auto', gap: '4px 8px', alignItems: 'center', fontSize: 11, color: 'var(--colorTextSecondary)' }}>
-                    <span>Source field (in alert)</span><span /><span>ECS field (risk target)</span><span />
-                  </div>
-                  {props.riskAliases.map((a, idx) => (
-                    <div key={idx} style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr auto', gap: '4px 8px', alignItems: 'center' }}>
-                      <Input
-                        size="small"
-                        placeholder="src_ip"
-                        value={a.source}
-                        style={{ fontFamily: 'monospace', fontSize: 12 }}
-                        onChange={(e) => {
-                          const next = [...props.riskAliases];
-                          next[idx] = { ...a, source: e.target.value };
-                          props.onSetRiskAliases(next);
-                        }}
-                      />
-                      <Typography.Text type="secondary" style={{ fontSize: 12 }}>→</Typography.Text>
-                      <Select
-                        size="small"
-                        showSearch
-                        placeholder="source.ip"
-                        value={a.ecs || undefined}
-                        style={{ width: '100%', fontSize: 12 }}
-                        options={[
-                          ...PRESET_FIELDS.map((f) => ({ value: f, label: f })),
-                        ]}
-                        onChange={(v) => {
-                          const next = [...props.riskAliases];
-                          next[idx] = { ...a, ecs: v };
-                          props.onSetRiskAliases(next);
-                        }}
-                        dropdownRender={(menu) => (
-                          <>
-                            {menu}
-                            <div style={{ padding: '4px 8px', borderTop: '1px solid #eee' }}>
-                              <Input
-                                size="small"
-                                placeholder="Custom ECS path"
-                                onPressEnter={(e) => {
-                                  const val = (e.target as HTMLInputElement).value.trim();
-                                  if (val) {
-                                    const next = [...props.riskAliases];
-                                    next[idx] = { ...a, ecs: val };
-                                    props.onSetRiskAliases(next);
-                                  }
-                                }}
-                              />
-                            </div>
-                          </>
-                        )}
-                      />
-                      <Button
-                        size="small"
-                        danger
-                        onClick={() => props.onSetRiskAliases(props.riskAliases.filter((_, i) => i !== idx))}
-                      >
-                        ×
-                      </Button>
-                    </div>
-                  ))}
-                  <Button
-                    size="small"
-                    onClick={() => props.onSetRiskAliases([...props.riskAliases, { source: '', ecs: '' }])}
-                  >
-                    + Add Alias
-                  </Button>
-                </Space>
-              </div>
-            </Space>
-          );
-        })()}
-      </Card>
-
-      <Card
-        size="small"
-        title="Cron Job / Schedule"
-        style={{ marginBottom: 16 }}
-        extra={<Button size="small" onClick={props.onSaveSchedule}>Save</Button>}
-      >
-        <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
-          Configure how often Kibana executes this detection and how far back each run searches. Kibana Detection uses interval scheduling instead of a five-field cron expression.
-        </Typography.Paragraph>
-        <Space wrap align="end">
-          <Space direction="vertical" size={4}>
-            <Typography.Text strong>Run every</Typography.Text>
-            <Select
-              value={props.scheduleInterval}
-              onChange={props.onSetScheduleInterval}
-              style={{ width: 180 }}
-              options={["1m", "5m", "10m", "15m", "30m", "1h"].map((value) => ({ value, label: value }))}
-            />
-          </Space>
-          <Space direction="vertical" size={4}>
-            <Typography.Text strong>Lookback</Typography.Text>
-            <Input
-              value={props.scheduleFrom}
-              onChange={(event) => props.onSetScheduleFrom(event.target.value)}
-              placeholder="now-16m"
-              style={{ width: 180 }}
-            />
-          </Space>
-          <Typography.Text type="secondary">Recommended: run every 1m with a lookback slightly longer than the 15m risk window.</Typography.Text>
-        </Space>
-      </Card>
-
-      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
-        <Typography.Title level={3} style={{ margin: 0 }}>Detection</Typography.Title>
-        <Typography.Text type="secondary">{meta.detection_preview ? "Detection fields ready" : "0 detection fields"}</Typography.Text>
+        <Typography.Text type="secondary" className="dt-detect-status">{meta.detection_preview ? "Detection fields ready" : "0 detection fields"}</Typography.Text>
       </div>
-
-      <Space style={{ marginBottom: 10 }}>
-        <Button type={props.detailTab === "sigma" ? "primary" : "default"} onClick={() => props.onSetDetailTab("sigma")}>Sigma</Button>
-        <Button type={props.detailTab === "esql" ? "primary" : "default"} onClick={() => props.onSetDetailTab("esql")}>{queryLabel}</Button>
-        <Button type={props.detailTab === "version" ? "primary" : "default"} onClick={() => props.onSetDetailTab("version")}>Versions</Button>
-      </Space>
 
       {compiled.error ? (
         <Card size="small" style={{ marginBottom: 12 }}>
@@ -595,6 +403,232 @@ export default function DetectionRuleDetail(props: Props) {
           {tabText}
         </pre>
       ) : null}
+              </>
+            ),
+          },
+          {
+            key: "risk",
+            label: "Risk objects",
+            children: (
+              <>
+      <Card
+        data-tour="dt-risk"
+        size="small"
+        title="Risk Object Fields"
+        style={{ marginBottom: 16 }}
+        extra={
+          <Space size={8}>
+            {props.riskFields.length === 0 && props.globalRiskFields.length > 0 && (
+              <Tooltip title={`Using global defaults: ${props.globalRiskFields.map((f) => f.field).join(', ')}`}>
+                <Tag color="blue">Global default</Tag>
+              </Tooltip>
+            )}
+            <Button
+              size="small"
+              type={props.riskEnabled ? "primary" : "default"}
+              onClick={() => props.onSetRiskEnabled(!props.riskEnabled)}
+            >
+              {props.riskEnabled ? "RBA ON" : "RBA OFF"}
+            </Button>
+            <Button size="small" onClick={props.onSaveRiskConfig}>Save</Button>
+          </Space>
+        }
+      >
+        {(() => {
+          const TYPE_MAP: Record<string, string> = Object.fromEntries(ECS_PRESETS.map((p) => [p.field, p.type]));
+          const GROUP_LABELS: Record<string, string> = {
+            host: 'Host', user: 'User', ip: 'Network', other: 'Process / File / Other', hash: 'File',
+          };
+          const groupedOptions = [
+            { label: 'Host',    options: ECS_PRESETS.filter((p) => p.type === 'host').map((p) => ({ value: p.field, label: p.field })) },
+            { label: 'User',    options: ECS_PRESETS.filter((p) => p.type === 'user').map((p) => ({ value: p.field, label: p.field })) },
+            { label: 'Network', options: ECS_PRESETS.filter((p) => ['source.ip','source.port','destination.ip','destination.port'].includes(p.field)).map((p) => ({ value: p.field, label: p.field })) },
+            { label: 'Process', options: ECS_PRESETS.filter((p) => p.field.startsWith('process.')).map((p) => ({ value: p.field, label: p.field })) },
+            { label: 'File',    options: ECS_PRESETS.filter((p) => p.field.startsWith('file.')).map((p) => ({ value: p.field, label: p.field })) },
+          ];
+
+          return (
+            <Space direction="vertical" style={{ width: '100%' }} size={10}>
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                Select ECS fields to extract as risk objects when alerts are ingested. Type to search or enter a custom field path.
+              </Typography.Text>
+
+              <Select
+                mode="tags"
+                showSearch
+                style={{ width: '100%' }}
+                placeholder="Select or type ECS fields, e.g. source.ip, user.name, kubernetes.pod.name"
+                value={props.riskFields.map((f) => f.field)}
+                options={groupedOptions}
+                tokenSeparators={[',']}
+                onChange={(values: string[]) => {
+                  props.onSetRiskFields(
+                    values.map((v) => ({ field: v, type: TYPE_MAP[v] || 'other' }))
+                  );
+                }}
+                tagRender={({ value, closable, onClose }) => {
+                  const t = TYPE_MAP[value as string] || 'other';
+                  const color = t === 'ip' ? 'blue' : t === 'user' ? 'purple' : t === 'host' ? 'cyan' : t === 'hash' ? 'orange' : 'default';
+                  return (
+                    <Tag color={color} closable={closable} onClose={onClose} style={{ fontFamily: 'monospace', fontSize: 11, marginRight: 4 }}>
+                      {value}
+                    </Tag>
+                  );
+                }}
+              />
+
+              {/* Field Aliases */}
+              <div style={{ borderTop: '1px solid var(--colorBorderSecondary, rgba(148,163,184,0.16))', paddingTop: 10 }}>
+                <Space style={{ marginBottom: 6 }}>
+                  <Typography.Text strong style={{ fontSize: 12 }}>Field Aliases</Typography.Text>
+                  <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+                    Map source log fields → ECS fields when the ECS path is absent in alerts
+                  </Typography.Text>
+                </Space>
+                <Space direction="vertical" style={{ width: '100%' }} size={4}>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr auto', gap: '4px 8px', alignItems: 'center', fontSize: 11, color: 'var(--colorTextSecondary)' }}>
+                    <span>Source field (in alert)</span><span /><span>ECS field (risk target)</span><span />
+                  </div>
+                  {props.riskAliases.map((a, idx) => (
+                    <div key={idx} style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr auto', gap: '4px 8px', alignItems: 'center' }}>
+                      <Input
+                        size="small"
+                        placeholder="src_ip"
+                        value={a.source}
+                        style={{ fontFamily: 'monospace', fontSize: 12 }}
+                        onChange={(e) => {
+                          const next = [...props.riskAliases];
+                          next[idx] = { ...a, source: e.target.value };
+                          props.onSetRiskAliases(next);
+                        }}
+                      />
+                      <Typography.Text type="secondary" style={{ fontSize: 12 }}>→</Typography.Text>
+                      <Select
+                        size="small"
+                        showSearch
+                        placeholder="source.ip"
+                        value={a.ecs || undefined}
+                        style={{ width: '100%', fontSize: 12 }}
+                        options={[
+                          ...PRESET_FIELDS.map((f) => ({ value: f, label: f })),
+                        ]}
+                        onChange={(v) => {
+                          const next = [...props.riskAliases];
+                          next[idx] = { ...a, ecs: v };
+                          props.onSetRiskAliases(next);
+                        }}
+                        dropdownRender={(menu) => (
+                          <>
+                            {menu}
+                            <div style={{ padding: '4px 8px', borderTop: '1px solid #eee' }}>
+                              <Input
+                                size="small"
+                                placeholder="Custom ECS path"
+                                onPressEnter={(e) => {
+                                  const val = (e.target as HTMLInputElement).value.trim();
+                                  if (val) {
+                                    const next = [...props.riskAliases];
+                                    next[idx] = { ...a, ecs: val };
+                                    props.onSetRiskAliases(next);
+                                  }
+                                }}
+                              />
+                            </div>
+                          </>
+                        )}
+                      />
+                      <Button
+                        size="small"
+                        danger
+                        onClick={() => props.onSetRiskAliases(props.riskAliases.filter((_, i) => i !== idx))}
+                      >
+                        ×
+                      </Button>
+                    </div>
+                  ))}
+                  <Button
+                    size="small"
+                    onClick={() => props.onSetRiskAliases([...props.riskAliases, { source: '', ecs: '' }])}
+                  >
+                    + Add Alias
+                  </Button>
+                </Space>
+              </div>
+            </Space>
+          );
+        })()}
+      </Card>
+
+              </>
+            ),
+          },
+          {
+            key: "publish",
+            label: "Publish & schedule",
+            children: (
+              <>
+      <Card
+        data-tour="dt-kibana"
+        size="small"
+        title="Kibana Detection Rule"
+        style={{ marginBottom: 16 }}
+        extra={
+          props.kibanaMetadata.published ? (
+            <Tag color={props.kibanaMetadata.enabled ? "green" : "gold"}>{props.kibanaMetadata.enabled ? "Enabled" : "Published but Disabled"}</Tag>
+          ) : (
+            <Tag>Not Published</Tag>
+          )
+        }
+      >
+        <Space wrap>
+          <Typography.Text type="secondary">Sigma Rule ID: {props.kibanaMetadata.rule_id || "-"}</Typography.Text>
+          <Typography.Text type="secondary">Kibana Rule ID: {props.kibanaMetadata.remote_id || "-"}</Typography.Text>
+          <Button size="small" loading={props.rulePreviewLoading} onClick={props.onPreview}>Rule Preview</Button>
+          <Button size="small" disabled={!props.kibanaMetadata.published || Boolean(props.kibanaMetadata.enabled)} onClick={() => props.onSyncKibanaEnabled(true)}>Enable</Button>
+          <Button size="small" disabled={!props.kibanaMetadata.published || !Boolean(props.kibanaMetadata.enabled)} onClick={() => props.onSyncKibanaEnabled(false)}>Disable</Button>
+          <Popconfirm title="Delete the detection rule from Kibana?" okText="Delete" cancelText="Cancel" onConfirm={props.onDeleteKibanaRule}>
+            <Button size="small" danger disabled={!props.kibanaMetadata.published}>Delete Kibana Rule</Button>
+          </Popconfirm>
+        </Space>
+      </Card>
+
+      <Card
+        size="small"
+        title="Cron Job / Schedule"
+        style={{ marginBottom: 16 }}
+        extra={<Button size="small" onClick={props.onSaveSchedule}>Save</Button>}
+      >
+        <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
+          Configure how often Kibana executes this detection and how far back each run searches. Kibana Detection uses interval scheduling instead of a five-field cron expression.
+        </Typography.Paragraph>
+        <Space wrap align="end">
+          <Space direction="vertical" size={4}>
+            <Typography.Text strong>Run every</Typography.Text>
+            <Select
+              value={props.scheduleInterval}
+              onChange={props.onSetScheduleInterval}
+              style={{ width: 180 }}
+              options={["1m", "5m", "10m", "15m", "30m", "1h"].map((value) => ({ value, label: value }))}
+            />
+          </Space>
+          <Space direction="vertical" size={4}>
+            <Typography.Text strong>Lookback</Typography.Text>
+            <Input
+              value={props.scheduleFrom}
+              onChange={(event) => props.onSetScheduleFrom(event.target.value)}
+              placeholder="now-16m"
+              style={{ width: 180 }}
+            />
+          </Space>
+          <Typography.Text type="secondary">Recommended: run every 1m with a lookback slightly longer than the 15m risk window.</Typography.Text>
+        </Space>
+      </Card>
+
+              </>
+            ),
+          },
+        ]}
+      />
       </>}
     </Card>
   );

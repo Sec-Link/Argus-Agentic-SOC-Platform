@@ -11,6 +11,7 @@ from .serializers import TaskSerializer, TaskRunSerializer, TaskRequestLogSerial
 from .models import TaskRequestLog
 from integrations.views import sync_es_to_db
 from integrations.models import Integration
+from django.db.models import F, OuterRef, Subquery
 from django.utils import timezone
 
 
@@ -35,6 +36,18 @@ class TaskViewSet(viewsets.ModelViewSet):
     queryset = Task.objects.all().order_by('-created_at')
     serializer_class = TaskSerializer
     DEST_TABLE = "alerts_alert"
+
+    def get_queryset(self):
+        # Latest run per task is resolved in SQL so it never depends on a capped, shared run list.
+        newest = TaskRun.objects.filter(task=OuterRef('pk')).order_by(
+            F('started_at').desc(nulls_last=True), F('finished_at').desc(nulls_last=True)
+        )
+        return super().get_queryset().annotate(
+            latest_run_id=Subquery(newest.values('id')[:1]),
+            latest_run_status=Subquery(newest.values('status')[:1]),
+            latest_run_started_at=Subquery(newest.values('started_at')[:1]),
+            latest_run_finished_at=Subquery(newest.values('finished_at')[:1]),
+        )
 
     def _normalize_config(self, config):
         cfg = dict(config or {})
@@ -206,6 +219,14 @@ class TaskRunViewSet(mixins.DestroyModelMixin, viewsets.ReadOnlyModelViewSet):
         elif include_deleted not in {'1', 'true', 'yes'}:
             qs = qs.filter(task__isnull=False)
             qs = qs.exclude(task__name__startswith='[deleted] ')
+        # Optional cap for list calls (newest first); the UI polls this endpoint, so it must stay bounded.
+        if self.action == 'list':
+            try:
+                limit = int(self.request.query_params.get('limit') or 0)
+            except ValueError:
+                limit = 0
+            if limit > 0:
+                qs = qs.select_related('task')[:min(limit, 1000)]
         return qs
 
     @action(detail=False, methods=['delete'], url_path='clear')

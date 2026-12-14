@@ -488,13 +488,6 @@ export default function ReportGenerator() {
 
   return (
     <main className={`soc-report-page theme-${themeMode}`}>
-      <div className="soc-report-heading">
-        <div>
-          <span className="soc-report-eyebrow">REPORT DESIGNER</span>
-          <h1>Security report workspace</h1>
-          <p>Compose a reusable Markdown template with live SOC metrics and your organization branding.</p>
-        </div>
-      </div>
       <div className="soc-report-toolbar">
         <Space wrap data-tour="rp-range">
           <Segmented<TimeRange> options={[{ label: '24 Hours', value: '24h' }, { label: '7 Days', value: '7d' }, { label: '30 Days', value: '30d' }, { label: 'All Time', value: 'all' }]} value={range} onChange={(value) => { setRange(value); void generate(value); }} />

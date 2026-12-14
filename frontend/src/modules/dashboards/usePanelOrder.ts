@@ -18,7 +18,8 @@ export const usePanelOrder = (storageKey: string, defaults: string[], groupOf: (
   const [order, setOrder] = useState<string[]>(() => (typeof window === 'undefined' ? defaults : read(storageKey, defaults)));
   const [editing, setEditing] = useState(false);
   const [dragging, setDragging] = useState<string | null>(null);
-  const [over, setOver] = useState<string | null>(null);
+  // Where the dragged panel would land: next to `id`, on its `before` or `after` side, laid out `h` (row) or `v` (stack).
+  const [over, setOver] = useState<{ id: string; side: 'before' | 'after'; axis: 'h' | 'v' } | null>(null);
 
   const persist = useCallback(
     (next: string[]) => {
@@ -32,15 +33,33 @@ export const usePanelOrder = (storageKey: string, defaults: string[], groupOf: (
     [storageKey],
   );
 
+  // Insert `from` right before or after `to`, exactly where the glowing line was shown.
   const move = useCallback(
-    (from: string, to: string) => {
+    (from: string, to: string, side: 'before' | 'after') => {
       if (from === to) return;
       const next = order.filter((id) => id !== from);
-      next.splice(next.indexOf(to) + (order.indexOf(from) < order.indexOf(to) ? 1 : 0), 0, from);
+      const at = next.indexOf(to);
+      if (at < 0) return;
+      next.splice(side === 'before' ? at : at + 1, 0, from);
+      if (next.every((id, i) => id === order[i])) return;
       persist(next);
     },
     [order, persist],
   );
+
+  // Side-by-side panels (narrower than their row) are ordered left/right; full-width ones top/bottom.
+  // Dragging a panel of another kind (a wide panel over a small card, or the reverse) always stacks above/below: the line spans the target's top or bottom edge.
+  const placement = (e: React.DragEvent, targetId: string) => {
+    const el = e.currentTarget as HTMLElement;
+    const rect = el.getBoundingClientRect();
+    const parentWidth = el.parentElement?.getBoundingClientRect().width || rect.width;
+    const mixed = !!dragging && groupOf(dragging) !== groupOf(targetId);
+    const axis: 'h' | 'v' = !mixed && rect.width < parentWidth * 0.75 ? 'h' : 'v';
+    const side: 'before' | 'after' = axis === 'h'
+      ? (e.clientX < rect.left + rect.width / 2 ? 'before' : 'after')
+      : (e.clientY < rect.top + rect.height / 2 ? 'before' : 'after');
+    return { side, axis };
+  };
 
   const reset = useCallback(() => {
     persist(defaults);
@@ -50,7 +69,9 @@ export const usePanelOrder = (storageKey: string, defaults: string[], groupOf: (
   const panelProps = useCallback(
     (id: string) => ({
       draggable: editing,
-      className: editing ? `panel-editing${over === id && dragging !== id ? ' panel-drop-target' : ''}${dragging === id ? ' panel-dragging' : ''}` : undefined,
+      className: editing
+        ? `panel-editing${over?.id === id && dragging !== id ? ` panel-drop-${over.side} panel-drop-${over.axis}` : ''}${dragging === id ? ' panel-dragging' : ''}`
+        : undefined,
       onDragStart: (e: React.DragEvent) => {
         if (!editing) return;
         e.dataTransfer.effectAllowed = 'move';
@@ -58,14 +79,21 @@ export const usePanelOrder = (storageKey: string, defaults: string[], groupOf: (
         setDragging(id);
       },
       onDragOver: (e: React.DragEvent) => {
-        if (!editing || !dragging || groupOf(dragging) !== groupOf(id)) return;
+        if (!editing || !dragging) return;
         e.preventDefault();
-        setOver(id);
+        e.dataTransfer.dropEffect = 'move';
+        if (dragging === id) {
+          setOver(null);
+          return;
+        }
+        const next = { id, ...placement(e, id) };
+        setOver((prev) => (prev && prev.id === next.id && prev.side === next.side && prev.axis === next.axis ? prev : next));
       },
       onDrop: (e: React.DragEvent) => {
-        if (!editing || !dragging || groupOf(dragging) !== groupOf(id)) return;
+        if (!editing || !dragging) return;
         e.preventDefault();
-        move(dragging, id);
+        const { side } = placement(e, id);
+        move(dragging, id, side);
         setDragging(null);
         setOver(null);
       },
@@ -74,7 +102,7 @@ export const usePanelOrder = (storageKey: string, defaults: string[], groupOf: (
         setOver(null);
       },
     }),
-    [dragging, editing, groupOf, move, over],
+    [dragging, editing, groupOf, move, over], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   const isDefault = useMemo(() => order.every((id, i) => id === defaults[i]), [order, defaults]);

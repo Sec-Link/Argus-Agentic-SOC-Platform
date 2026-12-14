@@ -1,3 +1,4 @@
+import { formatDateTime } from 'utils/time';
 import React, { useEffect, useState } from 'react';
 import { Alert, App, Button, Descriptions, Empty, Form, Input, InputNumber, Popconfirm, Select, Space, Spin, Table, Tabs, Tag } from 'antd';
 import { Code, RefreshCw, Save, Trash2, Upload } from 'lucide-react';
@@ -8,6 +9,7 @@ import {
   runClickStackRulePublication, saveClickStackRulePublication,
   type ClickStackRuleConfig, type ClickStackRulePublication, type DetectionRuleDetail,
 } from 'services/detections';
+import { titleCase } from 'utils/text';
 
 type Values = Omit<ClickStackRuleConfig, 'field_mapping'>;
 const defaults: Values = { source_id: '', webhook_id: '', interval: '5m', threshold_type: 'above', threshold: 1 };
@@ -118,7 +120,7 @@ export default function ClickStackRulePanel({ rule, versions, onChanged }: {
       <Space wrap style={{ marginBottom: 16 }}>
         <Select aria-label="ClickStack publisher" value={integrationId || undefined} disabled={Boolean(busy)} onChange={value => { setError(''); setIntegrationId(value); }}
           style={{ width: 280, maxWidth: '100%' }} options={integrations.map(row => ({ value: row.id, label: row.name }))} />
-        <Tag>{publication?.status || 'Not configured'}</Tag>
+        <Tag>{titleCase(publication?.status || 'Not configured')}</Tag>
         {publication?.published_version && <Tag>Published v{publication.published_version}</Tag>}
         {publication && (publication.config_changed || publication.rule_changed) && <Tag color="gold">Unpublished changes</Tag>}
         <Button icon={<RefreshCw size={16} />} disabled={disabled || discovering || !integrationId} loading={discovering}
@@ -165,7 +167,7 @@ export default function ClickStackRulePanel({ rule, versions, onChanged }: {
         { key: 'sigma', label: 'Sigma', children: <Input.TextArea aria-label="ClickStack Sigma rule" readOnly rows={12} value={rule.yaml} style={{ fontFamily: 'monospace' }} /> },
         { key: 'versions', label: 'Versions', children: <Table rowKey="version" size="small" dataSource={versions} pagination={{ pageSize: 10 }} columns={[
           { title: 'Version', dataIndex: 'version' }, { title: 'Change', dataIndex: 'change_type' },
-          { title: 'Author', dataIndex: 'changed_by' }, { title: 'Time', dataIndex: 'created_at' },
+          { title: 'Author', dataIndex: 'changed_by' }, { title: 'Time', dataIndex: 'created_at', render: (v: string) => formatDateTime(v) },
         ]} /> },
       ]} />
     </>}

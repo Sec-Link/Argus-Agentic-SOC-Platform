@@ -1,6 +1,7 @@
 ﻿import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Alert, Card, Col, Row, Select, Space, Tabs, Transfer, Button, message, Tag, Tooltip, Popconfirm, Badge, Input, Modal, List, Typography, Switch } from 'antd'
 import { PlusCircleOutlined, DeleteOutlined, FilterOutlined } from '@ant-design/icons'
+import FloatingInput from 'components/ui/FloatingInput'
 import { createGroup, createUser, deleteGroup, deleteUser, getGroupPermissions, getRbacMe, getUser, getUserPermissions, listGroups, listPermissions, listUsers, resetUserPassword, updateGroup, updateGroupPermissions, updateUser, updateUserGroups, updateUserPermissions } from 'services/accounts'
 import { useAccessSelection } from './useAccessSelection'
 
@@ -121,6 +122,7 @@ const Permissions: React.FC = () => {
   const [userPageSize, setUserPageSize] = useState<number>(10)
   const [createUserOpen, setCreateUserOpen] = useState(false)
   const [resetPasswordOpen, setResetPasswordOpen] = useState(false)
+  const [resetErrors, setResetErrors] = useState<{ new_password?: string[]; confirm_password?: string[]; general?: string }>({})
   const [resetPasswordDraft, setResetPasswordDraft] = useState({
     new_password: '',
     confirm_password: '',
@@ -338,13 +340,14 @@ const Permissions: React.FC = () => {
   const canEditUser = userReady && canWrite && !saving
   const canEditGroup = groupReady && canWrite && !saving
 
-  const write = async (action: string, operation: () => Promise<void>, refreshDirectory = true) => {
+  const write = async (action: string, operation: () => Promise<void>, refreshDirectory = true, onError?: (error: any) => boolean) => {
     if (!canWrite || !directoryReady || writeLock.current) return
     writeLock.current = true
     setSavingAction(action)
     try {
       await operation()
     } catch (error: any) {
+      if (onError?.(error)) return
       const data = error?.response?.data
       const fieldErrors = data && typeof data === 'object'
         ? Object.values(data).flat().filter((value) => typeof value === 'string')
@@ -496,11 +499,25 @@ const Permissions: React.FC = () => {
       return
     }
     return write('resetPassword', async () => {
+      setResetErrors({})
       await resetUserPassword(selectedUserId, { new_password: newPassword, confirm_password: confirmPassword })
       setResetPasswordOpen(false)
       setResetPasswordDraft({ new_password: '', confirm_password: '' })
       message.success('Password reset')
-    }, false)
+    }, false, (error) => {
+      // Show the server's validation messages next to the fields, inside the dialog that stays open.
+      const data = error?.response?.data
+      const toList = (value: unknown): string[] => (Array.isArray(value) ? value.filter((m): m is string => typeof m === 'string') : typeof value === 'string' ? [value] : [])
+      const next = { new_password: toList(data?.new_password), confirm_password: toList(data?.confirm_password) }
+      if (!next.new_password.length && !next.confirm_password.length) {
+        const general = toList(data?.detail)[0] || toList(data?.non_field_errors)[0] || toList(data?.message)[0]
+        if (!general) return false
+        setResetErrors({ general })
+        return true
+      }
+      setResetErrors(next)
+      return true
+    })
   }
 
   useEffect(() => {
@@ -589,102 +606,100 @@ const Permissions: React.FC = () => {
                             key: 'profile',
                             label: 'Profile',
                             children: (
-                              <Space direction="vertical" style={{ width: '100%' }} size={10}>
-                                <Row gutter={10}>
-                                  <Col span={12}>
-                                    <Input
-                                      placeholder="Username"
-                                      disabled={!canEditUser}
-                                      value={userDraft.username}
-                                      onChange={(e) => setUserDraft((prev) => ({ ...prev, username: e.target.value }))}
-                                    />
-                                  </Col>
-                                  <Col span={12}>
-                                    <Input
-                                      placeholder="Email"
-                                      disabled={!canEditUser}
-                                      value={userDraft.email}
-                                      onChange={(e) => setUserDraft((prev) => ({ ...prev, email: e.target.value }))}
-                                    />
-                                  </Col>
-                                </Row>
-                                <Row gutter={10}>
-                                  <Col span={12}>
-                                    <Input
-                                      placeholder="First name"
-                                      disabled={!canEditUser}
-                                      value={userDraft.first_name}
-                                      onChange={(e) => setUserDraft((prev) => ({ ...prev, first_name: e.target.value }))}
-                                    />
-                                  </Col>
-                                  <Col span={12}>
-                                    <Input
-                                      placeholder="Last name"
-                                      disabled={!canEditUser}
-                                      value={userDraft.last_name}
-                                      onChange={(e) => setUserDraft((prev) => ({ ...prev, last_name: e.target.value }))}
-                                    />
-                                  </Col>
-                                </Row>
-                                <Space wrap>
-                                  <Space>
-                                    <Typography.Text type="secondary">Active</Typography.Text>
+                              <div className="perm-profile">
+                                <div className="perm-grid">
+                                  <FloatingInput
+                                    label="Username"
+                                    disabled={!canEditUser}
+                                    value={userDraft.username}
+                                    onChange={(e) => setUserDraft((prev) => ({ ...prev, username: e.target.value }))}
+                                  />
+                                  <FloatingInput
+                                    label="Email"
+                                    disabled={!canEditUser}
+                                    value={userDraft.email}
+                                    onChange={(e) => setUserDraft((prev) => ({ ...prev, email: e.target.value }))}
+                                  />
+                                  <FloatingInput
+                                    label="First name"
+                                    disabled={!canEditUser}
+                                    value={userDraft.first_name}
+                                    onChange={(e) => setUserDraft((prev) => ({ ...prev, first_name: e.target.value }))}
+                                  />
+                                  <FloatingInput
+                                    label="Last name"
+                                    disabled={!canEditUser}
+                                    value={userDraft.last_name}
+                                    onChange={(e) => setUserDraft((prev) => ({ ...prev, last_name: e.target.value }))}
+                                  />
+                                </div>
+
+                                <div className="perm-switches" role="group" aria-label="Account flags">
+                                  <label className="perm-switch">
+                                    <span><strong>Active</strong><small>Can sign in</small></span>
                                     <Switch
                                       disabled={!canEditUser}
                                       checked={userDraft.is_active}
                                       onChange={(v) => setUserDraft((prev) => ({ ...prev, is_active: v }))}
                                     />
-                                  </Space>
-                                  <Space>
-                                    <Typography.Text type="secondary">Staff</Typography.Text>
+                                  </label>
+                                  <label className="perm-switch">
+                                    <span><strong>Staff</strong><small>Admin access</small></span>
                                     <Switch
                                       disabled={!canEditUser}
                                       checked={userDraft.is_staff}
                                       onChange={(v) => setUserDraft((prev) => ({ ...prev, is_staff: v }))}
                                     />
-                                  </Space>
-                                  <Space>
-                                    <Typography.Text type="secondary">Superuser</Typography.Text>
+                                  </label>
+                                  <label className="perm-switch">
+                                    <span><strong>Superuser</strong><small>Full access</small></span>
                                     <Switch
                                       disabled={!canEditUser}
                                       checked={userDraft.is_superuser}
                                       onChange={(v) => setUserDraft((prev) => ({ ...prev, is_superuser: v }))}
                                     />
-                                  </Space>
-                                </Space>
-                                <Select
-                                  mode="multiple"
-                                  placeholder="User groups"
-                                  disabled={!canEditUser}
-                                  value={userDraft.groups}
-                                  onChange={(next) => setUserDraft((prev) => ({ ...prev, groups: next as number[] }))}
-                                  style={{ width: '100%' }}
-                                  options={groups.map((g) => ({ label: g.name, value: g.id }))}
-                                />
-                                <Space wrap>
-                                  <Button type="primary" onClick={handleUpdateUser} disabled={!canEditUser} loading={savingAction === 'user'}>
-                                    Save changes
-                                  </Button>
-                                  <Button
-                                    onClick={() => {
-                                      setResetPasswordDraft({ new_password: '', confirm_password: '' })
-                                      setResetPasswordOpen(true)
-                                    }}
+                                  </label>
+                                </div>
+
+                                <div className="perm-field">
+                                  <div className="perm-field-label">Groups</div>
+                                  <Select
+                                    mode="multiple"
+                                    placeholder="Select groups"
                                     disabled={!canEditUser}
-                                  >
-                                    Reset password
-                                  </Button>
-                                  <Button
-                                    type="primary"
-                                    onClick={setViewAsUser}
-                                    disabled={
-                                      !userReady || saving ||
-                                      (!!currentUsername &&
-                                        users.find((u) => u.public_id === selectedUserId)?.username === currentUsername)
-                                    }
-                                  >
-                                    Preview permissions
-                                  </Button>
+                                    value={userDraft.groups}
+                                    onChange={(next) => setUserDraft((prev) => ({ ...prev, groups: next as number[] }))}
+                                    style={{ width: '100%' }}
+                                    options={groups.map((g) => ({ label: g.name, value: g.id }))}
+                                  />
+                                </div>
+
+                                <div className="perm-actions">
+                                  <Space wrap>
+                                    <Button type="primary" onClick={handleUpdateUser} disabled={!canEditUser} loading={savingAction === 'user'}>
+                                      Save changes
+                                    </Button>
+                                    <Button
+                                      onClick={() => {
+                                        setResetPasswordDraft({ new_password: '', confirm_password: '' })
+                                        setResetErrors({})
+                                        setResetPasswordOpen(true)
+                                      }}
+                                      disabled={!canEditUser}
+                                    >
+                                      Reset password
+                                    </Button>
+                                    <Button
+                                      onClick={setViewAsUser}
+                                      disabled={
+                                        !userReady || saving ||
+                                        (!!currentUsername &&
+                                          users.find((u) => u.public_id === selectedUserId)?.username === currentUsername)
+                                      }
+                                    >
+                                      Preview permissions
+                                    </Button>
+                                  </Space>
                                   <Popconfirm
                                     disabled={!canEditUser}
                                     title="Delete this user?"
@@ -696,8 +711,8 @@ const Permissions: React.FC = () => {
                                       Delete user
                                     </Button>
                                   </Popconfirm>
-                                </Space>
-                              </Space>
+                                </div>
+                              </div>
                             ),
                           },
                           {
@@ -1023,18 +1038,29 @@ const Permissions: React.FC = () => {
         okText="Reset"
         confirmLoading={savingAction === 'resetPassword'}
       >
-        <Space direction="vertical" style={{ width: '100%' }}>
-          <Typography.Text type="secondary">New password</Typography.Text>
-          <Input.Password
+        <div className="perm-reset">
+          {resetErrors.general ? <Alert type="error" showIcon message={resetErrors.general} style={{ marginBottom: 14 }} /> : null}
+          <FloatingInput
+            password
+            label="New password"
+            autoComplete="new-password"
             value={resetPasswordDraft.new_password}
-            onChange={(e) => setResetPasswordDraft((prev) => ({ ...prev, new_password: e.target.value }))}
+            onChange={(e) => { setResetPasswordDraft((prev) => ({ ...prev, new_password: e.target.value })); setResetErrors((p) => ({ ...p, new_password: [] })) }}
+            error={resetErrors.new_password?.length
+              ? (resetErrors.new_password.length === 1 ? resetErrors.new_password[0] : <ul>{resetErrors.new_password.map((m) => <li key={m}>{m}</li>)}</ul>)
+              : undefined}
+            hint="At least 8 characters, not too common, not similar to the username."
           />
-          <Typography.Text type="secondary">Confirm password</Typography.Text>
-          <Input.Password
+          <div style={{ height: 14 }} />
+          <FloatingInput
+            password
+            label="Confirm password"
+            autoComplete="new-password"
             value={resetPasswordDraft.confirm_password}
-            onChange={(e) => setResetPasswordDraft((prev) => ({ ...prev, confirm_password: e.target.value }))}
+            onChange={(e) => { setResetPasswordDraft((prev) => ({ ...prev, confirm_password: e.target.value })); setResetErrors((p) => ({ ...p, confirm_password: [] })) }}
+            error={resetErrors.confirm_password?.length ? resetErrors.confirm_password.join(' ') : undefined}
           />
-        </Space>
+        </div>
       </Modal>
       <Modal
         title="Create user"

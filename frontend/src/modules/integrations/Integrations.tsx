@@ -78,7 +78,7 @@ const CONNECTOR_DEFAULTS: Record<ConnectorKind, ElasticFormData> = {
 
 const GUIDE_STEPS: GuideStep[] = [
   {
-    selector: '[data-tour="in-intro"]',
+    selector: '[data-tour="page-header"]',
     title: '1. Connect your SIEM',
     description: 'This page manages the connectors that bring data and detection rules in and out of the platform.',
     placement: 'bottom',
@@ -465,13 +465,13 @@ const Integrations: React.FC = () => {
   const integrationCards: IntegrationCardConfig[] = [
     {
       key: 'clickstack-publisher', title: 'ClickStack / HyperDX', subtitle: 'Rule Publisher', description: 'HyperDX External API v2',
-      icon: <Database size={46} color="#db456c" />, isInstalled: Boolean(clickstackItems.length),
+      icon: <Database size={32} color="#db456c" />, isInstalled: Boolean(clickstackItems.length),
       onConfigure: () => { setClickstackId(clickstackItems[0]?.id || 'new'); setClickstackOpen(true); },
       onUninstall: clickstackItem?.id ? () => handleDelete(clickstackItem) : undefined,
     },
     {
       key: 'clickhouse', title: 'ClickHouse', subtitle: 'Alert Data Connector', description: 'ClickHouse HTTP API',
-      icon: <Database size={46} color="#f4d338" />, isInstalled: Boolean(clickhouseItems.length),
+      icon: <Database size={32} color="#f4d338" />, isInstalled: Boolean(clickhouseItems.length),
       onConfigure: () => { setClickhouseId(clickhouseItems[0]?.id || 'new'); setClickhouseOpen(true); },
       onUninstall: clickhouseItem?.id ? () => handleDelete(clickhouseItem) : undefined,
     },
@@ -520,14 +520,14 @@ const Integrations: React.FC = () => {
   const renderIntegrationCard = (card: IntegrationCardConfig) => {
     const badgeStyle: React.CSSProperties = card.isInstalled
       ? {
-          background: '#ecfdf3',
-          border: '1px solid #86efac',
-          color: '#166534',
+          background: 'rgba(34, 197, 94, 0.12)',
+          border: '1px solid rgba(34, 197, 94, 0.5)',
+          color: '#16a34a',
         }
       : {
-          background: '#f8fafc',
-          border: '1px solid #cbd5e1',
-          color: '#475569',
+          background: 'rgba(127, 127, 127, 0.12)',
+          border: '1px solid rgba(127, 127, 127, 0.35)',
+          color: 'var(--ui-muted, #64748b)',
         };
 
     return (
@@ -538,10 +538,9 @@ const Integrations: React.FC = () => {
         onClick={card.onConfigure}
         style={{
           width: '100%',
-          maxWidth: 440,
-          minHeight: 276,
+          minHeight: 216,
           position: 'relative',
-          borderRadius: 8,
+          borderRadius: 16,
           border: '1px solid rgba(100,116,139,0.58)',
           background: 'rgba(15,23,42,0.46)',
           boxShadow: '0 1px 0 rgba(148,163,184,0.12) inset',
@@ -550,7 +549,7 @@ const Integrations: React.FC = () => {
         styles={{
           body: {
             height: '100%',
-            padding: 24,
+            padding: 20,
             display: 'flex',
             flexDirection: 'column',
           },
@@ -592,9 +591,9 @@ const Integrations: React.FC = () => {
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, paddingRight: 96 }}>
           <div
             style={{
-              width: 78,
-              height: 78,
-              borderRadius: 8,
+              width: 56,
+              height: 56,
+              borderRadius: 14,
               border: '1px solid rgba(148,163,184,0.34)',
               background: 'rgba(2,6,23,0.32)',
               display: 'flex',
@@ -603,12 +602,12 @@ const Integrations: React.FC = () => {
               flexShrink: 0,
             }}
           >
-            {card.icon || <img src={card.logo} alt={`${card.title} logo`} style={{ width: 54, height: 54, objectFit: 'contain' }} />}
+            {card.icon || <img src={card.logo} alt={`${card.title} logo`} style={{ width: 38, height: 38, objectFit: 'contain' }} />}
           </div>
         </div>
 
         <div style={{ marginTop: 16 }}>
-          <Title level={4} style={{ margin: 0, fontSize: 22, lineHeight: 1.2 }}>
+          <Title level={4} style={{ margin: 0, fontSize: 18, lineHeight: 1.25 }}>
             {card.title}
           </Title>
           <Text type="secondary" style={{ display: 'block', marginTop: 4 }}>
@@ -616,14 +615,14 @@ const Integrations: React.FC = () => {
           </Text>
         </div>
 
-        <Text style={{ display: 'block', marginTop: 12, lineHeight: 1.55, color: 'var(--text-secondary)' }}>
+        <Text style={{ display: 'block', marginTop: 10, fontSize: 13, lineHeight: 1.55, color: 'var(--text-secondary)' }}>
           {card.description}
         </Text>
 
         <div style={{ flex: 1 }} />
 
         {/* Conditional lifecycle actions: installed cards can be configured and uninstalled; available cards only start setup. */}
-        <Space style={{ marginTop: 18 }} data-tour="in-actions">
+        <Space style={{ marginTop: 14 }} data-tour="in-actions">
           <Button type="primary" onClick={(e) => { e.stopPropagation(); card.onConfigure(); }}>
             {card.isInstalled ? 'Configure' : 'Setup Integration'}
           </Button>
@@ -638,8 +637,8 @@ const Integrations: React.FC = () => {
   };
 
   return (
-    <div style={{ padding: 12 }}>
-      <Card title="Integrations">
+    <div>
+      <Card>
         {isReadonly && (
           <Alert
             type="info"
@@ -650,19 +649,14 @@ const Integrations: React.FC = () => {
           />
         )}
 
-        <Text type="secondary" data-tour="in-intro">
-          Manage and configure your SIEM data ingestion pipelines and connectors.
-        </Text>
-
         <div
           data-tour="in-grid"
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 440px))',
-            gap: 20,
-            marginTop: 10,
+            gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))',
+            gap: 16,
+            marginTop: 14,
             alignItems: 'stretch',
-            justifyContent: 'start',
           }}
         >
           {integrationCards.map(renderIntegrationCard)}

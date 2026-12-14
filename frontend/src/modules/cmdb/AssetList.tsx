@@ -256,7 +256,7 @@ export default function AssetList() {
       key: 'hostname',
       sorter: true,
       width: 150,
-      render: (val: string | null) => val || <span style={{color:'#999'}}>—</span>,
+      render: (val: string | null) => val || <span style={{color:'var(--ui-muted, #999)'}}>—</span>,
     },
     {
       title: 'IP Address',
@@ -341,7 +341,7 @@ export default function AssetList() {
   const { columns: resizableColumns, components: resizableComponents } = useResizableColumns(tableColumns);
 
   return (
-    <div style={{ padding: 20 }}>
+    <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
         <Space>
           <Button
@@ -443,9 +443,9 @@ export default function AssetList() {
             <Input.TextArea rows={2} />
           </Form.Item>
 
-          <div style={{ marginTop: 16, borderTop: '1px solid #f0f0f0', paddingTop: 16 }}>
+          <div style={{ marginTop: 16, borderTop: '1px solid var(--ui-card-border, rgba(127,127,127,0.2))', paddingTop: 16 }}>
              <h4>Custom Attributes</h4>
-             {columnsDef.length === 0 && <p style={{color: '#999'}}>No custom columns defined. Use table settings to add columns.</p>}
+             {columnsDef.length === 0 && <p style={{color: 'var(--ui-muted, #999)'}}>No custom columns defined. Use table settings to add columns.</p>}
              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
                {columnsDef.map(col => (
                  <Form.Item key={col.id} name={col.name} label={col.label} rules={[{ required: col.is_required }]}>
@@ -497,7 +497,7 @@ export default function AssetList() {
               <div>
                 <strong>{col.label}</strong> ({col.data_type})
                 <br />
-                <span style={{ fontSize: 12, color: '#999' }}>{col.name}</span>
+                <span style={{ fontSize: 12, color: 'var(--ui-muted, #999)' }}>{col.name}</span>
               </div>
               <Button type="text" danger icon={<DeleteOutlined />} onClick={() => handleDeleteColumn(col.id)} />
             </div>

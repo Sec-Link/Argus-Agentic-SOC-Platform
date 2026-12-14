@@ -2,9 +2,8 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { App, Badge, Button, Card, Checkbox, Collapse, Input, Modal, Select, Space, Statistic, Switch, Table, Tag, Tabs, Tooltip, Typography } from "antd";
+import { App, Button, Card, Collapse, Input, Modal, Select, Space, Statistic, Switch, Table, Tag, Tabs, Typography } from "antd";
 import { readSigmaTags, writeSigmaTags } from "./sigmaTags";
-import type { ColumnsType } from "antd/es/table";
 
 import {
   createDetectionDeployment,
@@ -79,112 +78,13 @@ type MappingDraft = {
   event_category: string;
 };
 
-const ECS_PRESETS_GLOBAL = [
-  { field: 'host.name', type: 'host' }, { field: 'host.id', type: 'host' },
-  { field: 'user.name', type: 'user' }, { field: 'user.id', type: 'user' },
-  { field: 'source.ip', type: 'ip' }, { field: 'source.port', type: 'other' },
-  { field: 'destination.ip', type: 'ip' }, { field: 'destination.port', type: 'other' },
-  { field: 'process.name', type: 'other' }, { field: 'process.pid', type: 'other' },
-  { field: 'process.command_line', type: 'other' }, { field: 'process.parent.name', type: 'other' },
-  { field: 'file.name', type: 'other' }, { field: 'file.hash.sha256', type: 'hash' },
-];
-const PRESET_FIELD_NAMES = ECS_PRESETS_GLOBAL.map((p) => p.field);
-
 type RiskFieldConfig = { field: string; type: string };
-
-function GlobalRiskConfigPanel({
-  globalRiskFields,
-  saving,
-  onSave,
-}: {
-  globalRiskFields: RiskFieldConfig[];
-  saving: boolean;
-  onSave: (fields: RiskFieldConfig[]) => Promise<void>;
-}) {
-  const [draft, setDraft] = React.useState<RiskFieldConfig[]>(globalRiskFields);
-  React.useEffect(() => { setDraft(globalRiskFields); }, [globalRiskFields]);
-
-  const checkedFields = draft.map((f) => f.field);
-  const customFields = draft.filter((f) => !PRESET_FIELD_NAMES.includes(f.field));
-  const customText = customFields.map((f) => f.field).join('\n');
-
-  const toggle = (preset: RiskFieldConfig, checked: boolean) => {
-    if (checked) setDraft((prev) => [...prev.filter((f) => f.field !== preset.field), preset]);
-    else setDraft((prev) => prev.filter((f) => f.field !== preset.field));
-  };
-
-  const groups = [
-    { label: 'Host',    items: ECS_PRESETS_GLOBAL.filter((p) => p.type === 'host') },
-    { label: 'User',    items: ECS_PRESETS_GLOBAL.filter((p) => p.type === 'user') },
-    { label: 'Network', items: ECS_PRESETS_GLOBAL.filter((p) => p.field.startsWith('source.') || p.field.startsWith('destination.')) },
-    { label: 'Process', items: ECS_PRESETS_GLOBAL.filter((p) => p.field.startsWith('process.')) },
-    { label: 'File',    items: ECS_PRESETS_GLOBAL.filter((p) => p.field.startsWith('file.')) },
-  ];
-
-  return (
-    <div style={{ maxWidth: 800 }}>
-      <Typography.Paragraph type="secondary">
-        Global default risk object fields applied to all detection rules unless a rule has its own override.
-        Fields must exist in the ELK alert payload written by the Kibana action.
-      </Typography.Paragraph>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px 24px', marginBottom: 16 }}>
-        {groups.map((g) => (
-          <div key={g.label}>
-            <Typography.Text strong style={{ fontSize: 12, display: 'block', marginBottom: 4 }}>{g.label}</Typography.Text>
-            {g.items.map((preset) => (
-              <div key={preset.field}>
-                <Checkbox
-                  checked={checkedFields.includes(preset.field)}
-                  onChange={(e) => toggle(preset, e.target.checked)}
-                  style={{ fontSize: 12 }}
-                >
-                  {preset.field}
-                </Checkbox>
-              </div>
-            ))}
-          </div>
-        ))}
-      </div>
-      <div style={{ marginBottom: 12 }}>
-        <Typography.Text strong style={{ fontSize: 12 }}>Custom fields</Typography.Text>
-        <Typography.Text type="secondary" style={{ fontSize: 11, marginLeft: 8 }}>one per line</Typography.Text>
-        <Input.TextArea
-          rows={3}
-          value={customText}
-          placeholder="event.action"
-          style={{ marginTop: 4, fontFamily: 'monospace', fontSize: 12 }}
-          onChange={(e) => {
-            const newCustom: RiskFieldConfig[] = e.target.value
-              .split('\n').map((l) => l.trim()).filter((l) => l && !PRESET_FIELD_NAMES.includes(l))
-              .map((l) => ({ field: l, type: 'other' }));
-            setDraft([...draft.filter((f) => PRESET_FIELD_NAMES.includes(f.field)), ...newCustom]);
-          }}
-        />
-      </div>
-      {draft.length > 0 && (
-        <div style={{ marginBottom: 12 }}>
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            Selected ({draft.length}):{' '}
-            {draft.map((f) => (
-              <Tag key={f.field} color={f.type === 'ip' ? 'blue' : f.type === 'user' ? 'purple' : f.type === 'host' ? 'cyan' : 'default'} style={{ fontSize: 11 }}>
-                {f.field}
-              </Tag>
-            ))}
-          </Typography.Text>
-        </div>
-      )}
-      <Button type="primary" size="small" loading={saving} onClick={() => onSave(draft)}>
-        Save Global Config
-      </Button>
-    </div>
-  );
-}
 
 const GUIDE_STEPS: GuideStep[] = [
   {
     selector: '[data-node-key="rules"]',
     title: "1. Rule Library",
-    description: "Detection rules are written in Sigma and published to Kibana or Splunk. Use the tabs to move between the Rule Library, Field Mappings, Publish History and Notable Events.",
+    description: "Detection rules are written in Sigma and published to Kibana or Splunk. Use the tabs to move between the Rule Library, Field Mappings and Publish History.",
     placement: "bottom",
   },
   {
@@ -224,16 +124,16 @@ const GUIDE_STEPS: GuideStep[] = [
     placement: "bottom",
   },
   {
-    selector: '[data-tour="dt-kibana"]',
-    title: "8. Manage the Kibana rule",
-    description: "After publishing, enable or disable the rule in Kibana, preview it, or delete it from Kibana here.",
-    placement: "top",
+    selector: '[data-node-key="risk"]',
+    title: "9. Risk object fields",
+    description: "In the Risk objects tab, choose which ECS fields become risk objects when this rule's alerts are ingested, and map source fields to ECS aliases. Click Save to keep changes.",
+    placement: "bottom",
   },
   {
-    selector: '[data-tour="dt-risk"]',
-    title: "9. Risk object fields",
-    description: "Choose which ECS fields become risk objects when this rule's alerts are ingested, and map source fields to ECS aliases. Click Save to keep changes.",
-    placement: "top",
+    selector: '[data-node-key="publish"]',
+    title: "8. Manage the Kibana rule",
+    description: "The Publish & schedule tab holds the Kibana rule (enable, disable, preview, delete) and how often it runs.",
+    placement: "bottom",
   },
   {
     selector: '[data-tour="dt-splunk-actions"]',
@@ -327,23 +227,6 @@ export default function Detections({ initialRuleId }: { initialRuleId?: string }
   const [riskAliases, setRiskAliases] = useState<RiskAliasConfig[]>([]);
   const [riskEnabled, setRiskEnabled] = useState(true);
   const [globalRiskFields, setGlobalRiskFields] = useState<RiskFieldConfig[]>([]);
-  const [globalRiskSaving, setGlobalRiskSaving] = useState(false);
-
-  // --- Notable Events ---
-  type NotableEvent = {
-    id: number;
-    risk_object: string;
-    risk_object_type: string;
-    score_at_trigger: number;
-    threshold_used: number;
-    contributing_event_count: number;
-    status: string;
-    triggered_at: string;
-    resolved_at: string | null;
-    resolved_by: string;
-  };
-  const [notableEvents, setNotableEvents] = useState<NotableEvent[]>([]);
-  const [notableLoading, setNotableLoading] = useState(false);
 
   const downloadJson = (fileName: string, data: any) => {
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json;charset=utf-8" });
@@ -473,26 +356,6 @@ export default function Detections({ initialRuleId }: { initialRuleId?: string }
     } catch { /* non-fatal */ }
   }, []);
 
-  const saveGlobalRiskConfig = async (fields: RiskFieldConfig[]) => {
-    setGlobalRiskSaving(true);
-    try {
-      const res = await fetch('/api/v1/risk/global-config/', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Token ${localStorage.getItem('siem_access_token') || ''}`,
-        },
-        body: JSON.stringify({ risk_object_fields: fields }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setGlobalRiskFields(Array.isArray(data.risk_object_fields) ? data.risk_object_fields : []);
-        message.success('Global risk config saved');
-      }
-    } catch { message.error('Failed to save global risk config'); }
-    finally { setGlobalRiskSaving(false); }
-  };
-
   const loadRiskConfig = useCallback(async (ruleUuid: string) => {
     try {
       const res = await fetch(`/api/v1/risk/rule-config/?rule_uuid=${encodeURIComponent(ruleUuid)}`, {
@@ -522,33 +385,6 @@ export default function Detections({ initialRuleId }: { initialRuleId?: string }
       message.success('Risk object configuration saved');
     } catch {
       message.error('Failed to save risk configuration');
-    }
-  };
-
-  const loadNotableEvents = useCallback(async () => {
-    setNotableLoading(true);
-    try {
-      const res = await fetch('/api/v1/risk/notable/', {
-        headers: { Authorization: `Token ${localStorage.getItem('siem_access_token') || ''}` },
-      });
-      if (res.ok) setNotableEvents(await res.json());
-    } catch {
-      setNotableEvents([]);
-    } finally {
-      setNotableLoading(false);
-    }
-  }, []);
-
-  const resolveNotableEvent = async (id: number) => {
-    try {
-      await fetch(`/api/v1/risk/notable/${id}/resolve/`, {
-        method: 'POST',
-        headers: { Authorization: `Token ${localStorage.getItem('siem_access_token') || ''}` },
-      });
-      message.success('Notable event resolved');
-      loadNotableEvents();
-    } catch {
-      message.error('Failed to resolve notable event');
     }
   };
 
@@ -1273,7 +1109,9 @@ export default function Detections({ initialRuleId }: { initialRuleId?: string }
       {guide}
       <Tabs
         activeKey={topTab}
-        onChange={(key) => { setTopTab(key); if (key === 'notable') loadNotableEvents(); }}
+        onChange={(key) => setTopTab(key)}
+        // Clicking "Rule Library" while a rule is open goes back to the list (antd does not fire onChange for the active tab).
+        onTabClick={(key) => { if (key === "rules" && selectedId) router.push(DETECTION_BASE); }}
         items={[
           {
             key: "rules",
@@ -1458,105 +1296,6 @@ export default function Detections({ initialRuleId }: { initialRuleId?: string }
             key: "deployments",
             label: "Publish History",
             children: <DetectionDeployments rows={deployments} onRefresh={loadDeployments} />,
-          },
-          {
-            key: "notable",
-            label: (
-              <span>
-                Notable Events
-                {notableEvents.filter((e) => e.status === 'open').length > 0 && (
-                  <Badge
-                    count={notableEvents.filter((e) => e.status === 'open').length}
-                    size="small"
-                    style={{ marginLeft: 6 }}
-                  />
-                )}
-              </span>
-            ),
-            children: (
-              <div>
-                <div style={{ marginBottom: 12, display: 'flex', gap: 8 }}>
-                  <Button onClick={loadNotableEvents} loading={notableLoading} size="small">
-                    Refresh
-                  </Button>
-                  <Typography.Text type="secondary" style={{ lineHeight: '24px', fontSize: 12 }}>
-                    Entities whose 24h risk score exceeded 100 points
-                  </Typography.Text>
-                </div>
-                <Table<NotableEvent>
-                  size="small"
-                  loading={notableLoading}
-                  dataSource={notableEvents}
-                  rowKey="id"
-                  pagination={{ pageSize: 20, size: 'small' }}
-                  columns={[
-                    {
-                      title: 'Entity',
-                      key: 'entity',
-                      render: (_, r) => (
-                        <Space size={4}>
-                          <Tag color={r.risk_object_type === 'ip' ? 'blue' : r.risk_object_type === 'user' ? 'purple' : 'default'}>
-                            {r.risk_object_type}
-                          </Tag>
-                          <Typography.Text copyable style={{ fontSize: 13 }}>{r.risk_object}</Typography.Text>
-                        </Space>
-                      ),
-                    },
-                    {
-                      title: 'Score',
-                      dataIndex: 'score_at_trigger',
-                      render: (v) => <span style={{ color: '#f5222d', fontWeight: 600 }}>{v.toFixed(1)}</span>,
-                      sorter: (a, b) => a.score_at_trigger - b.score_at_trigger,
-                    },
-                    {
-                      title: 'Events',
-                      dataIndex: 'contributing_event_count',
-                      render: (v) => v,
-                    },
-                    {
-                      title: 'Status',
-                      dataIndex: 'status',
-                      render: (v) => (
-                        <Tag color={v === 'open' ? 'red' : v === 'in_review' ? 'orange' : 'green'}>{v}</Tag>
-                      ),
-                    },
-                    {
-                      title: 'Triggered',
-                      dataIndex: 'triggered_at',
-                      render: (v) => new Date(v).toLocaleString(),
-                      sorter: (a, b) => new Date(a.triggered_at).getTime() - new Date(b.triggered_at).getTime(),
-                    },
-                    {
-                      title: 'Action',
-                      key: 'action',
-                      render: (_, r) =>
-                        r.status !== 'resolved' ? (
-                          <Button size="small" onClick={() => resolveNotableEvent(r.id)}>
-                            Resolve
-                          </Button>
-                        ) : (
-                          <Tooltip title={`Resolved by ${r.resolved_by}`}>
-                            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                              {r.resolved_at ? new Date(r.resolved_at).toLocaleDateString() : '—'}
-                            </Typography.Text>
-                          </Tooltip>
-                        ),
-                    },
-                  ] as ColumnsType<NotableEvent>}
-                />
-              </div>
-            ),
-          },
-          {
-            key: 'risk-config',
-            label: 'Risk Config',
-            children: (
-              <GlobalRiskConfigPanel
-                globalRiskFields={globalRiskFields}
-                saving={globalRiskSaving}
-                onSave={saveGlobalRiskConfig}
-              />
-            ),
           },
         ]}
       />

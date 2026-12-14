@@ -30,12 +30,11 @@ html, body {
   vertical-align: baseline;
 }
 
-/* Login hero wordmark: pin the landing-page brand to the dashboard's cyan security accent. */
+/* Login hero wordmark: exactly the sidebar's dark-theme wordmark (same mint colour and glow), so the brand reads the same before and after sign-in. */
 .argus-brand-wordmark-login-accent {
-  color: #7fe7ff;
-  text-shadow:
-    0 0 6px rgba(127, 231, 255, 0.22),
-    0 0 18px rgba(90, 210, 255, 0.12);
+  /* Default is the dim state (still readable); LoginWave lights it up to #a8fff0 + glow as the wave passes. */
+  color: rgb(78, 140, 150);
+  text-shadow: none;
 }
 
 .theme-light {
@@ -1236,7 +1235,7 @@ html, body {
     repeating-linear-gradient(-60deg, rgba(120, 170, 255, 0.07) 0 1px, transparent 1px 26px),
     repeating-linear-gradient(0deg, rgba(8, 16, 32, 0.88) 0 2px, rgba(8, 16, 32, 0.88) 2px, transparent 3px, transparent 6px);
   opacity: 0.72;
-  animation: htbGridDrift 22s linear infinite;
+  animation: htbGridDrift 22s ease-in-out infinite alternate;
 }
 
 .login-cyber-bg-grid {
@@ -1254,7 +1253,7 @@ html, body {
   border-radius: 999px;
   filter: blur(34px);
   opacity: 0.26;
-  animation: htbGlowPulse 6s ease-in-out infinite;
+  will-change: transform;
 }
 
 .login-cyber-glow-a {
@@ -1263,6 +1262,7 @@ html, body {
   left: 8%;
   top: 10%;
   background: rgba(122, 171, 255, 0.9);
+  animation: argusGlowWanderA 47s ease-in-out infinite;
 }
 
 .login-cyber-glow-b {
@@ -1271,7 +1271,16 @@ html, body {
   right: 6%;
   bottom: 6%;
   background: rgba(82, 147, 255, 0.82);
-  animation-delay: 1s;
+  animation: argusGlowWanderB 61s ease-in-out infinite;
+}
+
+/* Canvas layer (LoginWave.tsx): dot field with a wave travelling top-left -> bottom-right. */
+.login-cyber-wave {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
 .login-cyber-card {
@@ -1479,6 +1488,31 @@ html, body {
 @keyframes htbNoisePulse {
   0%, 100% { opacity: 0.18; transform: scale(1); }
   50% { opacity: 0.27; transform: scale(1.03); }
+}
+
+/* Slow, irregular drift for the two soft glows: different path and period each,
+   so they never fall into a repeating rhythm. Transform-only. */
+@keyframes argusGlowWanderA {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  17%  { transform: translate3d(38vw, 12vh, 0) scale(1.15); }
+  34%  { transform: translate3d(22vw, 52vh, 0) scale(0.9); }
+  53%  { transform: translate3d(62vw, 38vh, 0) scale(1.2); }
+  71%  { transform: translate3d(14vw, 24vh, 0) scale(1); }
+  88%  { transform: translate3d(46vw, 66vh, 0) scale(1.1); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes argusGlowWanderB {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  21%  { transform: translate3d(-34vw, -18vh, 0) scale(0.92); }
+  38%  { transform: translate3d(-58vw, -46vh, 0) scale(1.18); }
+  57%  { transform: translate3d(-20vw, -62vh, 0) scale(1); }
+  76%  { transform: translate3d(-48vw, -12vh, 0) scale(1.12); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-cyber-glow { animation: none !important; }
 }
 
 @keyframes htbGlowPulse {
@@ -2152,6 +2186,70 @@ html, body {
   flex: 0 0 auto;
 }
 
+/* Time range trigger + popover: same control language as the dashboard time picker */
+.alerts-time-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(127, 127, 127, 0.3);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  flex: 0 0 auto;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.alerts-time-trigger:hover,
+.alerts-time-trigger.is-open {
+  border-color: #1a6ef5;
+  box-shadow: 0 0 0 3px rgba(26, 110, 245, 0.12);
+}
+.theme-dark .alerts-time-trigger:hover,
+.theme-dark .alerts-time-trigger.is-open {
+  border-color: #5eead4;
+  box-shadow: 0 0 0 3px rgba(94, 234, 212, 0.14);
+}
+.alerts-time-trigger-label {
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.alerts-time-trigger-caret {
+  opacity: 0.6;
+  font-size: 11px;
+}
+.alerts-time-popover {
+  width: 320px;
+}
+.alerts-time-popover-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-weight: 650;
+}
+.alerts-time-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.alerts-time-preset-grid .ant-btn,
+.alerts-time-custom .ant-btn {
+  border-radius: 10px;
+  font-weight: 500;
+}
+.alerts-time-custom {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(127, 127, 127, 0.2);
+}
+
 /* Resizable header handle (react-resizable) — applies to any AntD table
    using the shared ResizableTitle header cell. */
 .ant-table-thead th.react-resizable {
@@ -2291,9 +2389,41 @@ html, body {
 }
 .panel-editing > * { pointer-events: none; }
 .panel-editing.panel-dragging { opacity: 0.45; cursor: grabbing; }
-.panel-editing.panel-drop-target {
-  outline: 2px solid var(--menu-selected-edge, #1677ff);
-  background: var(--menu-selected-bg, rgba(22, 119, 255, 0.08));
+/* Drop position: a glowing line on the edge where the panel will land (left/right for side-by-side, top/bottom for stacked) */
+.panel-editing.panel-drop-before::before,
+.panel-editing.panel-drop-after::after {
+  content: '';
+  position: absolute;
+  z-index: 5;
+  border-radius: 999px;
+  background: var(--menu-selected-edge, #3b82f6);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25), 0 0 14px 3px var(--menu-selected-edge, rgba(59, 130, 246, 0.7));
+  pointer-events: none;
+  animation: dropLinePulse 900ms ease-in-out infinite;
+}
+.panel-editing.panel-drop-v.panel-drop-before::before,
+.panel-editing.panel-drop-v.panel-drop-after::after {
+  left: 0;
+  right: 0;
+  height: 4px;
+}
+.panel-editing.panel-drop-v.panel-drop-before::before { top: -10px; }
+.panel-editing.panel-drop-v.panel-drop-after::after { bottom: -10px; }
+.panel-editing.panel-drop-h.panel-drop-before::before,
+.panel-editing.panel-drop-h.panel-drop-after::after {
+  top: 0;
+  bottom: 0;
+  width: 4px;
+}
+.panel-editing.panel-drop-h.panel-drop-before::before { left: -12px; }
+.panel-editing.panel-drop-h.panel-drop-after::after { right: -12px; }
+@keyframes dropLinePulse {
+  0%, 100% { opacity: 0.75; }
+  50% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel-editing.panel-drop-before::before,
+  .panel-editing.panel-drop-after::after { animation: none; }
 }
 
 /* Coverage KPI row: one even row on wide screens, wraps on narrow ones. */
@@ -2315,10 +2445,386 @@ html, body {
   white-space: nowrap;
 }
 
+/* ───────── Argus UI foundation (all pages inside #argus-page-content) ─────────
+   One shared look for controls, cards, tables, tabs, tags and overlays. It is placed BEFORE the page-specific blocks
+   (Dashboard, Alerts, Tickets, Reports, AI settings, Profile, Login), so on equal specificity those still win.
+   Specificity (0,2,0) beats antd's runtime `:where(.css-x).ant-*`. The workflow canvas (.react-flow) is left alone.
+   Semantic colours (severity / status / classification tags) are never set here. */
+.argus-page {
+  --ui-surface: linear-gradient(180deg, #ffffff 0%, #f9fbff 100%);
+  --ui-ctrl-bg: #ffffff;
+  --ui-border: rgba(13, 31, 60, 0.14);
+  --ui-border-hover: rgba(13, 31, 60, 0.3);
+  --ui-card-border: rgba(26, 110, 245, 0.12);
+  --ui-shadow: 0 1px 2px rgba(13, 31, 60, 0.04), 0 10px 28px -14px rgba(13, 31, 60, 0.16);
+  --ui-text: #0d1f3c;
+  --ui-muted: #5b6b86;
+  --ui-accent: #1a6ef5;
+  --ui-ring: rgba(26, 110, 245, 0.16);
+  --ui-row-hover: rgba(26, 110, 245, 0.05);
+  font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.theme-dark .argus-page {
+  --ui-surface: linear-gradient(180deg, #131c2e 0%, #0f1727 100%);
+  --ui-ctrl-bg: #0f1727;
+  --ui-border: rgba(148, 163, 184, 0.24);
+  --ui-border-hover: rgba(148, 163, 184, 0.46);
+  --ui-card-border: rgba(103, 232, 249, 0.14);
+  --ui-shadow: 0 0 0 1px rgba(24, 46, 86, 0.6) inset, 0 14px 32px -14px rgba(0, 0, 0, 0.6);
+  --ui-text: #e8eefc;
+  --ui-muted: #94a3b8;
+  --ui-accent: #5eead4;
+  --ui-ring: rgba(94, 234, 212, 0.18);
+  --ui-row-hover: rgba(94, 234, 212, 0.06);
+}
+
+/* Modals and drawers are portalled outside #argus-page-content (and outside .theme-dark), so they get the same controls
+   with theme-neutral tokens: mid-grey borders read on both light and dark surfaces. */
+.ant-modal-wrap,
+.ant-drawer {
+  --ui-ctrl-bg: transparent;
+  --ui-border: rgba(127, 127, 127, 0.34);
+  --ui-border-hover: rgba(127, 127, 127, 0.55);
+  --ui-card-border: rgba(127, 127, 127, 0.22);
+  --ui-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  --ui-muted: rgba(127, 127, 127, 0.95);
+  --ui-accent: #3b82f6;
+  --ui-ring: rgba(59, 130, 246, 0.22);
+  --ui-row-hover: rgba(127, 127, 127, 0.08);
+  font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+}
+
+/* Buttons: default / primary / danger. Text, link, icon-only and small buttons keep their own sizing. */
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-btn:not(.ant-btn-text):not(.ant-btn-link):not(.ant-btn-icon-only):not(.ant-btn-sm):not(.react-flow *):not(.float-field *) {
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  font-weight: 500;
+  box-shadow: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease, background-color 160ms ease;
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-btn.ant-btn-sm:not(.ant-btn-text):not(.ant-btn-link):not(.ant-btn-icon-only):not(.react-flow *):not(.float-field *) {
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-btn-icon-only:not(.ant-btn-circle):not(.react-flow *):not(.float-field *) {
+  border-radius: 12px;
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-btn-icon-only:not(.ant-btn-circle):not(.ant-btn-text):not(.ant-btn-link):not(.react-flow *):not(.float-field *) {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-table .ant-btn.ant-btn-sm:not(.ant-btn-text):not(.ant-btn-link):not(.ant-btn-icon-only):not(.react-flow *):not(.float-field *) {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-table .ant-btn:not(.ant-btn-text):not(.ant-btn-link):not(.ant-btn-icon-only):not(.ant-btn-sm):not(.react-flow *):not(.float-field *) {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-btn:not(.ant-btn-text):not(.ant-btn-link):not(.ant-btn-primary):not(.ant-btn-dangerous):not(:disabled):hover:not(.react-flow *):not(.float-field *) {
+  border-color: var(--ui-accent);
+  box-shadow: 0 0 0 3px var(--ui-ring);
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-btn-primary:not(:disabled):not(.react-flow *):not(.float-field *) {
+  font-weight: 600;
+  box-shadow: 0 8px 18px -10px rgba(26, 110, 245, 0.7);
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-btn:not(:disabled):active:not(.react-flow *):not(.float-field *) {
+  transform: translateY(1px);
+}
+
+/* Inputs, selects, pickers: one height / radius / border / focus ring */
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-input:not(textarea):not(.react-flow *):not(.float-field *),
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-input-affix-wrapper:not(.react-flow *):not(.float-field *),
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-input-number:not(.react-flow *):not(.float-field *),
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-picker:not(.react-flow *):not(.float-field *) {
+  min-height: 34px;
+  border-radius: 12px;
+  border-color: var(--ui-border);
+  font-size: 13.5px;
+  box-shadow: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) textarea.ant-input:not(.react-flow *):not(.float-field *) {
+  border-radius: 12px;
+  border-color: var(--ui-border);
+  font-size: 13.5px;
+  box-shadow: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-select:not(.ant-select-customize-input) .ant-select-selector:not(.react-flow *):not(.float-field *) {
+  min-height: 34px;
+  border-radius: 12px;
+  border-color: var(--ui-border);
+  font-size: 13.5px;
+  box-shadow: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-select-single:not(.ant-select-customize-input) .ant-select-selector:not(.react-flow *):not(.float-field *) {
+  height: 34px;
+  padding: 0 12px;
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-select-single .ant-select-selection-item,
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-select-single .ant-select-selection-placeholder {
+  line-height: 32px;
+}
+/* Multiple selects keep antd's own padding: placeholder and caret are positioned against it */
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-select-multiple:not(.ant-select-customize-input) .ant-select-selector:not(.react-flow *):not(.float-field *) {
+  padding: 1px 4px;
+  align-items: center;
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-input:not(textarea):not(:disabled):hover:not(.react-flow *):not(.float-field *),
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-input-affix-wrapper:not(.ant-input-affix-wrapper-disabled):hover:not(.react-flow *):not(.float-field *),
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-input-number:not(.ant-input-number-disabled):hover:not(.react-flow *):not(.float-field *),
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-picker:not(.ant-picker-disabled):hover:not(.react-flow *):not(.float-field *),
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) textarea.ant-input:not(:disabled):hover:not(.react-flow *):not(.float-field *),
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-select:not(.ant-select-disabled):hover .ant-select-selector:not(.react-flow *):not(.float-field *) {
+  border-color: var(--ui-accent);
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-input:focus:not(.react-flow *):not(.float-field *),
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-input-affix-wrapper-focused:not(.react-flow *):not(.float-field *),
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-input-number-focused:not(.react-flow *):not(.float-field *),
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-picker-focused:not(.react-flow *):not(.float-field *),
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-select-focused .ant-select-selector:not(.react-flow *):not(.float-field *) {
+  border-color: var(--ui-accent) !important;
+  box-shadow: 0 0 0 3px var(--ui-ring) !important;
+}
+/* An input inside an affix wrapper (allowClear / prefix / suffix) is only the text area: the wrapper draws the box */
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-input-affix-wrapper > input.ant-input:not(.react-flow *):not(.float-field *) {
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-input-group-addon:not(.react-flow *):not(.float-field *) {
+  border-color: var(--ui-border);
+}
+
+/* Segmented: quiet pill with a raised selected item */
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-segmented:not(.react-flow *):not(.float-field *) {
+  padding: 3px;
+  border-radius: 12px;
+  border: 1px solid var(--ui-border);
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-segmented-item,
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-segmented-thumb {
+  border-radius: 9px;
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-segmented-item-label {
+  font-weight: 500;
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-segmented-item-selected,
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-segmented-thumb {
+  box-shadow: 0 1px 2px rgba(13, 31, 60, 0.14), 0 0 0 1px var(--ui-card-border);
+}
+
+/* Cards */
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-card:not(.react-flow *):not(.float-field *) {
+  border: 1px solid var(--ui-card-border);
+  border-radius: 16px;
+  box-shadow: var(--ui-shadow);
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-card > .ant-card-head:not(.react-flow *):not(.float-field *) {
+  border-bottom: 1px solid var(--ui-card-border);
+  border-radius: 16px 16px 0 0;
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-card.ant-card-small .ant-card-head-title:not(.react-flow *):not(.float-field *) {
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-card:not(.ant-card-small) .ant-card-head-title:not(.react-flow *):not(.float-field *) {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+/* Tables: muted uppercase header, hairline rows, soft hover, rounded pagination */
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-table-thead > tr > th:not(.react-flow *):not(.float-field *) {
+  color: var(--ui-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: transparent !important;
+  border-bottom: 1px solid var(--ui-card-border) !important;
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-table-thead > tr > th:not(.react-flow *):not(.float-field *)::before {
+  background-color: var(--ui-card-border) !important;
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-table-tbody > tr > td:not(.react-flow *):not(.float-field *) {
+  border-bottom: 1px solid var(--ui-card-border);
+  transition: background-color 140ms ease;
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-table-tbody > tr:hover > td:not(.react-flow *):not(.float-field *) {
+  background: var(--ui-row-hover) !important;
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-table-wrapper .ant-table-container:not(.react-flow *):not(.float-field *) {
+  border-radius: 12px;
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-pagination .ant-pagination-item,
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-pagination .ant-pagination-prev .ant-pagination-item-link,
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-pagination .ant-pagination-next .ant-pagination-item-link {
+  border-radius: 10px;
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-pagination .ant-pagination-total-text {
+  color: var(--ui-muted);
+}
+
+/* Tabs */
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-tabs-tab:not(.react-flow *):not(.float-field *) {
+  font-size: 13.5px;
+  font-weight: 500;
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-tabs-ink-bar:not(.react-flow *):not(.float-field *) {
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+}
+
+/* Tags are pills (colours come from the tag's own class / `color` prop); alerts and overlays are rounded */
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-tag:not(.react-flow *):not(.float-field *) {
+  border-radius: 999px;
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-alert:not(.react-flow *):not(.float-field *) {
+  border-radius: 12px;
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-descriptions-bordered .ant-descriptions-view:not(.react-flow *):not(.float-field *) {
+  border-radius: 12px;
+  overflow: hidden;
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-collapse:not(.react-flow *):not(.float-field *) {
+  border-radius: 14px;
+}
+
+/* Control corrections: the rules above round every corner; compound controls must stay square where they join,
+   and small / large sizes must keep their own heights. */
+/* Input groups (addonBefore/After, Input.Search): square the corners that touch an addon */
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-input-group > .ant-input-group-addon:first-child ~ .ant-input,
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-input-group > .ant-input-group-addon:first-child ~ .ant-input-affix-wrapper {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-input-group > .ant-input:has(~ .ant-input-group-addon),
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-input-group > .ant-input-affix-wrapper:has(~ .ant-input-group-addon) {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-input-group-addon:first-child {
+  border-radius: 12px 0 0 12px;
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-input-group-addon:last-child {
+  border-radius: 0 12px 12px 0;
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-input-search .ant-input-search-button {
+  height: 34px;
+  border-radius: 0 12px 12px 0;
+}
+/* Space.Compact: only the outer corners are round */
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-space-compact.ant-space-compact > .ant-space-compact-item:not(.ant-space-compact-first-item),
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-space-compact.ant-space-compact > .ant-space-compact-item:not(.ant-space-compact-first-item) .ant-select-selector {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-space-compact.ant-space-compact > .ant-space-compact-item:not(.ant-space-compact-last-item),
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-space-compact.ant-space-compact > .ant-space-compact-item:not(.ant-space-compact-last-item) .ant-select-selector {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+/* One control height: small / large props no longer change it (table rows keep a compact 28px) */
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-input.ant-input-sm:not(textarea),
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-input.ant-input-lg:not(textarea),
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-input-affix-wrapper.ant-input-affix-wrapper-sm,
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-input-affix-wrapper.ant-input-affix-wrapper-lg,
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-input-number.ant-input-number-sm,
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-input-number.ant-input-number-lg,
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-picker.ant-picker-small,
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-picker.ant-picker-large {
+  min-height: 34px !important;
+  border-radius: 12px !important;
+  font-size: 13.5px !important;
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-select.ant-select-sm .ant-select-selector,
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-select.ant-select-lg .ant-select-selector {
+  min-height: 34px !important;
+  border-radius: 12px !important;
+  padding: 0 12px !important;
+  font-size: 13.5px !important;
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-select.ant-select-sm.ant-select-single .ant-select-selector,
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-select.ant-select-lg.ant-select-single .ant-select-selector {
+  height: 34px !important;
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-select.ant-select-sm.ant-select-single .ant-select-selection-item,
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-select.ant-select-sm.ant-select-single .ant-select-selection-placeholder,
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-select.ant-select-lg.ant-select-single .ant-select-selection-item,
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-select.ant-select-lg.ant-select-single .ant-select-selection-placeholder {
+  line-height: 32px !important;
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-select.ant-select-sm.ant-select-multiple .ant-select-selector,
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-select.ant-select-lg.ant-select-multiple .ant-select-selector {
+  height: auto !important;
+  padding: 0 4px !important;
+}
+/* Compact groups built from inputs / buttons use their own *-compact-item classes */
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) :is(.ant-input-compact-item, .ant-btn-compact-item, .ant-picker-compact-item, .ant-select-compact-item):not(:is(.ant-input-compact-first-item, .ant-btn-compact-first-item, .ant-picker-compact-first-item, .ant-select-compact-first-item)),
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-select-compact-item:not(.ant-select-compact-first-item) .ant-select-selector {
+  border-top-left-radius: 0 !important;
+  border-bottom-left-radius: 0 !important;
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) :is(.ant-input-compact-item, .ant-btn-compact-item, .ant-picker-compact-item, .ant-select-compact-item):not(:is(.ant-input-compact-last-item, .ant-btn-compact-last-item, .ant-picker-compact-last-item, .ant-select-compact-last-item)),
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-select-compact-item:not(.ant-select-compact-last-item) .ant-select-selector {
+  border-top-right-radius: 0 !important;
+  border-bottom-right-radius: 0 !important;
+}
+/* Table rows: compact controls */
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-table :is(.ant-input, .ant-input-affix-wrapper, .ant-picker, .ant-input-number).ant-input-sm,
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-table .ant-select-sm .ant-select-selector {
+  min-height: 28px !important;
+}
+
+/* Overlays are portalled outside #argus-page-content, so they target the antd classes directly and stay theme-neutral. */
+.ant-modal .ant-modal-content {
+  border-radius: 16px;
+}
+.ant-modal .ant-modal-title {
+  font-weight: 650;
+}
+.ant-drawer .ant-drawer-header-title .ant-drawer-title {
+  font-weight: 650;
+}
+.ant-dropdown .ant-dropdown-menu,
+.ant-select-dropdown,
+.ant-picker-dropdown .ant-picker-panel-container,
+.ant-popover .ant-popover-inner {
+  border-radius: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .argus-page .ant-btn,
+  .argus-page .ant-input,
+  .argus-page .ant-select-selector {
+    transition: none;
+  }
+}
+
 /* ───────── Dashboard visual polish (scoped to .dashboard-home-shell) ───────── */
 .dashboard-home-shell {
   --dh-radius: 16px;
-  --dh-ctrl-h: 38px;
+  --dh-ctrl-h: 34px;
   --dh-ctrl-radius: 12px;
   --dh-border: rgba(26, 110, 245, 0.12);
   --dh-surface: linear-gradient(180deg, #ffffff 0%, #f9fbff 100%);
@@ -2417,14 +2923,6 @@ html, body {
   letter-spacing: 0.005em;
   color: var(--dh-value);
 }
-.dashboard-home-shell .dashboard-section-stack .ant-card:not(.dashboard-kpi-card) > .ant-card-head .ant-card-head-title::before {
-  content: '';
-  width: 4px;
-  height: 16px;
-  border-radius: 4px;
-  background: linear-gradient(180deg, var(--dh-accent), rgba(124, 111, 224, 0.85));
-  flex-shrink: 0;
-}
 .dashboard-home-shell .dashboard-section-stack .ant-card-extra .ant-btn-text {
   color: var(--dh-label);
   opacity: 0.7;
@@ -2466,11 +2964,10 @@ html, body {
   padding: 6px 20px 0;
 }
 .dashboard-home-shell .dashboard-kpi-card .ant-card-head-title {
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  color: var(--dh-label);
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: 0.005em;
+  color: var(--dh-value);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2501,7 +2998,7 @@ html, body {
 
 /* Header buttons share the dashboard control language */
 .argus-header-btn.ant-btn {
-  height: 38px;
+  height: 34px;
   padding: 0 14px;
   border-radius: 12px;
   font-weight: 500;
@@ -2693,3 +3190,2368 @@ html, body {
   .argus-tour .argus-tour-progress i,
   .argus-tour .ant-tour-buttons .ant-btn { transition: none; }
 }
+
+/* ───────── Login: same type and control language as the dashboard (colors unchanged) ───────── */
+.login-cyber-card {
+  font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+.login-cyber-card .login-title-text {
+  font-weight: 500;
+  letter-spacing: 0.005em;
+}
+.login-cyber-card .ant-form-item-label > label {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+.login-cyber-card .ant-input,
+.login-cyber-card .ant-input-affix-wrapper {
+  font-size: 14px;
+}
+.login-cyber-card .ant-input-affix-wrapper {
+  height: 42px;
+  padding: 0 14px;
+  border-radius: 12px;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.login-cyber-card .ant-input-affix-wrapper .ant-input {
+  height: auto;
+  background: transparent !important;
+}
+.login-cyber-card .ant-input-affix-wrapper:hover,
+.login-cyber-card .ant-input-affix-wrapper-focused {
+  border-color: #4c9dff !important;
+  box-shadow: 0 0 0 3px rgba(76, 157, 255, 0.16);
+}
+.login-cyber-card .ant-segmented {
+  padding: 4px;
+  border-radius: 12px;
+}
+.login-cyber-card .ant-segmented-item,
+.login-cyber-card .ant-segmented-thumb {
+  border-radius: 9px;
+}
+.login-cyber-card .ant-segmented-item-label {
+  min-height: 34px;
+  line-height: 34px;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.login-cyber-card .ant-btn-primary {
+  height: 42px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 10px 22px -10px rgba(58, 117, 242, 0.7);
+  transition: box-shadow 160ms ease, transform 160ms ease, filter 160ms ease;
+}
+.login-cyber-card .ant-btn-primary:not(:disabled):hover {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 14px 26px -10px rgba(58, 117, 242, 0.8);
+}
+.login-cyber-card .ant-btn-primary:not(:disabled):active {
+  transform: translateY(0);
+}
+
+/* ───────── Floating-label input (components/ui/FloatingInput.tsx) ───────── */
+.float-field {
+  --ff-bg: #ffffff;
+  --ff-border: rgba(13, 31, 60, 0.16);
+  --ff-border-hover: rgba(13, 31, 60, 0.32);
+  --ff-text: #0d1f3c;
+  --ff-label: #6b7a94;
+  --ff-accent: #1a6ef5;
+  --ff-ring: rgba(26, 110, 245, 0.16);
+  --ff-error: #e5484d;
+  --ff-error-ring: rgba(229, 72, 77, 0.16);
+  position: relative;
+  min-width: 0;
+}
+.theme-dark .float-field {
+  --ff-bg: #0f1727;
+  --ff-border: rgba(148, 163, 184, 0.24);
+  --ff-border-hover: rgba(148, 163, 184, 0.46);
+  --ff-text: #e8eefc;
+  --ff-label: #94a3b8;
+  --ff-accent: #5eead4;
+  --ff-ring: rgba(94, 234, 212, 0.18);
+  --ff-error: #ff7b80;
+  --ff-error-ring: rgba(255, 123, 128, 0.2);
+}
+.float-field .ant-input,
+.float-field .ant-input-affix-wrapper {
+  height: 52px;
+  border-radius: 12px;
+  font-size: 14px;
+  color: var(--ff-text);
+  background: var(--ff-bg);
+  border-color: var(--ff-border);
+  box-shadow: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+.float-field .ant-input {
+  padding: 20px 14px 6px;
+}
+.float-field .ant-input-affix-wrapper {
+  padding: 0 12px 0 0;
+  align-items: stretch;
+}
+.float-field .ant-input-affix-wrapper > .ant-input {
+  height: 100%;
+  padding: 20px 0 6px 14px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+/* Bullets sit low in the line box; lift hidden passwords 2px so they line up with the visual centre of plain text. */
+.float-field .ant-input-affix-wrapper > input.ant-input[type="password"] {
+  padding: 18px 0 8px 14px;
+}
+.float-field .ant-input-suffix {
+  align-self: center;
+  color: var(--ff-label);
+}
+.float-field .ant-input:hover,
+.float-field .ant-input-affix-wrapper:hover {
+  border-color: var(--ff-border-hover);
+  background: var(--ff-bg);
+}
+.float-field.is-focused .ant-input,
+.float-field.is-focused .ant-input-affix-wrapper,
+.float-field .ant-input:focus,
+.float-field .ant-input-affix-wrapper-focused {
+  border-color: var(--ff-accent);
+  box-shadow: 0 0 0 3px var(--ff-ring);
+  background: var(--ff-bg);
+}
+.float-field.has-error .ant-input,
+.float-field.has-error .ant-input-affix-wrapper {
+  border-color: var(--ff-error);
+}
+.float-field.has-error.is-focused .ant-input,
+.float-field.has-error.is-focused .ant-input-affix-wrapper {
+  box-shadow: 0 0 0 3px var(--ff-error-ring);
+}
+.float-field.is-disabled .ant-input,
+.float-field.is-disabled .ant-input-affix-wrapper {
+  opacity: 0.62;
+  cursor: not-allowed;
+}
+.float-field-label {
+  position: absolute;
+  left: 15px;
+  top: 17px;
+  font-size: 14px;
+  line-height: 1.2;
+  color: var(--ff-label);
+  pointer-events: none;
+  /* antd raises a focused/hovered affix wrapper (password) with z-index:1; stay above it or the label vanishes on focus. */
+  z-index: 2;
+  transform-origin: left top;
+  transition: transform 180ms cubic-bezier(0.2, 0.7, 0.2, 1), color 160ms ease;
+  white-space: nowrap;
+}
+.float-field.is-focused .float-field-label,
+.float-field.is-filled .float-field-label,
+.float-field:has(input:-webkit-autofill) .float-field-label {
+  transform: translateY(-9px) scale(0.78);
+}
+.float-field.is-focused .float-field-label {
+  color: var(--ff-accent);
+}
+.float-field.has-error .float-field-label {
+  color: var(--ff-error);
+}
+.float-field-error,
+.float-field-hint {
+  margin: 6px 4px 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  animation: floatFieldMsg 200ms ease-out;
+}
+.float-field-error {
+  color: var(--ff-error);
+}
+.float-field-error ul {
+  margin: 0;
+  padding-left: 16px;
+}
+.float-field-hint {
+  color: var(--ff-label);
+}
+.float-field.has-error .ant-input,
+.float-field.has-error .ant-input-affix-wrapper {
+  animation: floatFieldNudge 220ms ease-out;
+}
+@keyframes floatFieldMsg {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes floatFieldNudge {
+  0%, 100% { transform: translateX(0); }
+  30% { transform: translateX(-3px); }
+  65% { transform: translateX(3px); }
+}
+
+/* ───────── My Profile: settings-style page ───────── */
+.profile-shell {
+  --pf-surface: linear-gradient(180deg, #ffffff 0%, #f9fbff 100%);
+  --pf-border: rgba(26, 110, 245, 0.12);
+  --pf-shadow: 0 1px 2px rgba(13, 31, 60, 0.04), 0 10px 28px -14px rgba(13, 31, 60, 0.16);
+  --pf-title: #0d1f3c;
+  --pf-muted: #5b6b86;
+  --pf-accent: #1a6ef5;
+  --pf-ok: #1f9d63;
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 8px 0 32px;
+}
+.theme-dark .profile-shell {
+  --pf-surface: linear-gradient(180deg, #131c2e 0%, #0f1727 100%);
+  --pf-border: rgba(103, 232, 249, 0.14);
+  --pf-shadow: 0 0 0 1px rgba(24, 46, 86, 0.6) inset, 0 14px 32px -14px rgba(0, 0, 0, 0.6);
+  --pf-title: #e8eefc;
+  --pf-muted: #94a3b8;
+  --pf-accent: #5eead4;
+  --pf-ok: #4ade80;
+}
+.profile-main {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.profile-card {
+  background: var(--pf-surface);
+  border: 1px solid var(--pf-border);
+  border-radius: 16px;
+  box-shadow: var(--pf-shadow);
+  padding: 24px 26px;
+  animation: profileCardIn 320ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+@keyframes profileCardIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.profile-account {
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+}
+.profile-avatar.ant-avatar {
+  background: linear-gradient(135deg, var(--pf-accent), #7c6fe0);
+  color: #fff;
+  font-size: 28px;
+  font-weight: 650;
+  margin-bottom: 8px;
+  box-shadow: 0 8px 22px -8px rgba(26, 110, 245, 0.6);
+}
+.profile-account-name {
+  font-size: 18px;
+  font-weight: 650;
+  color: var(--pf-title);
+  word-break: break-all;
+}
+.profile-account-email {
+  font-size: 13px;
+  color: var(--pf-muted);
+  word-break: break-all;
+}
+.profile-role.ant-tag {
+  margin: 10px 0 0;
+  padding: 2px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: rgba(26, 110, 245, 0.1);
+  color: var(--pf-accent);
+}
+.profile-role-superuser.ant-tag {
+  background: rgba(124, 111, 224, 0.14);
+  color: #7c6fe0;
+}
+.theme-dark .profile-role-superuser.ant-tag {
+  color: #b9afff;
+}
+.profile-role-read-only.ant-tag {
+  background: rgba(245, 158, 11, 0.14);
+  color: #d97706;
+}
+.profile-account-note {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--pf-border);
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--pf-muted);
+}
+.profile-card-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  color: var(--pf-title);
+}
+.profile-card-head p {
+  margin: 4px 0 18px;
+  font-size: 13px;
+  color: var(--pf-muted);
+}
+.profile-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.profile-span-2 {
+  grid-column: 1 / -1;
+}
+.profile-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--pf-border);
+}
+.profile-card .ant-btn {
+  height: 34px;
+  border-radius: 12px;
+  padding: 0 18px;
+  font-weight: 600;
+}
+.profile-card .ant-btn-primary:not(:disabled) {
+  box-shadow: 0 8px 18px -10px rgba(26, 110, 245, 0.7);
+}
+.profile-save.is-saved.ant-btn-primary {
+  background: var(--pf-ok);
+  border-color: var(--pf-ok);
+}
+.profile-dirty,
+.profile-foot-hint {
+  font-size: 12.5px;
+  color: var(--pf-muted);
+}
+.profile-dirty {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  opacity: 0;
+  transform: translateX(-4px);
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+.profile-dirty::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f59e0b;
+}
+.profile-dirty.is-visible {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+/* Password strength + requirement chips */
+.password-meter {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  opacity: 0;
+  max-height: 0;
+  overflow: hidden;
+  transition: opacity 200ms ease, max-height 200ms ease;
+}
+.password-meter.is-visible {
+  opacity: 1;
+  max-height: 24px;
+}
+.password-meter-track {
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(127, 127, 127, 0.2);
+  overflow: hidden;
+}
+.password-meter-bar {
+  height: 100%;
+  border-radius: 999px;
+  background: #ef4444;
+  transition: width 260ms cubic-bezier(0.2, 0.7, 0.2, 1), background-color 200ms ease;
+}
+.password-meter-bar.level-2 { background: #f59e0b; }
+.password-meter-bar.level-3 { background: #3b82f6; }
+.password-meter-bar.level-4 { background: #22c55e; }
+.password-meter-label {
+  min-width: 44px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #ef4444;
+  text-align: right;
+}
+.password-meter-label.level-2 { color: #f59e0b; }
+.password-meter-label.level-3 { color: #3b82f6; }
+.password-meter-label.level-4 { color: #22c55e; }
+.password-chips {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.password-chips li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--pf-border);
+  font-size: 12.5px;
+  color: var(--pf-muted);
+  transition: color 180ms ease, border-color 180ms ease, background-color 180ms ease;
+}
+.password-chips li.is-ok {
+  color: var(--pf-ok);
+  border-color: color-mix(in srgb, var(--pf-ok) 45%, transparent);
+  background: color-mix(in srgb, var(--pf-ok) 10%, transparent);
+}
+.password-chips li.is-ok .anticon {
+  animation: passwordTick 260ms cubic-bezier(0.2, 0.9, 0.3, 1.4);
+}
+@keyframes passwordTick {
+  0% { transform: scale(0.5); }
+  100% { transform: scale(1); }
+}
+
+@media (max-width: 900px) {
+  .profile-shell {
+    grid-template-columns: 1fr;
+  }
+  .profile-account {
+    position: static;
+  }
+}
+@media (max-width: 560px) {
+  .profile-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .profile-card,
+  .float-field-error,
+  .float-field-hint,
+  .float-field.has-error .ant-input,
+  .float-field.has-error .ant-input-affix-wrapper,
+  .password-chips li.is-ok .anticon {
+    animation: none;
+  }
+  .float-field-label,
+  .password-meter,
+  .password-meter-bar,
+  .profile-dirty {
+    transition: none;
+  }
+}
+
+/* ───────── Alerts: same type and control language as the dashboard (severity + risk-object colors untouched) ───────── */
+.alerts-shell {
+  --al-surface: linear-gradient(180deg, #ffffff 0%, #f9fbff 100%);
+  --al-ctrl-bg: #ffffff;
+  --al-border: rgba(13, 31, 60, 0.14);
+  --al-border-hover: rgba(13, 31, 60, 0.3);
+  --al-card-border: rgba(26, 110, 245, 0.12);
+  --al-shadow: 0 1px 2px rgba(13, 31, 60, 0.04), 0 10px 28px -14px rgba(13, 31, 60, 0.16);
+  --al-text: #0d1f3c;
+  --al-muted: #5b6b86;
+  --al-accent: #1a6ef5;
+  --al-ring: rgba(26, 110, 245, 0.16);
+  --al-row-hover: rgba(26, 110, 245, 0.05);
+  font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.theme-dark .alerts-shell {
+  --al-surface: linear-gradient(180deg, #131c2e 0%, #0f1727 100%);
+  --al-ctrl-bg: #0f1727;
+  --al-border: rgba(148, 163, 184, 0.24);
+  --al-border-hover: rgba(148, 163, 184, 0.46);
+  --al-card-border: rgba(103, 232, 249, 0.14);
+  --al-shadow: 0 0 0 1px rgba(24, 46, 86, 0.6) inset, 0 14px 32px -14px rgba(0, 0, 0, 0.6);
+  --al-text: #e8eefc;
+  --al-muted: #94a3b8;
+  --al-accent: #5eead4;
+  --al-ring: rgba(94, 234, 212, 0.18);
+  --al-row-hover: rgba(94, 234, 212, 0.06);
+}
+
+/* Toolbar controls: one height, radius, border, focus ring */
+.alerts-shell .alerts-toolbar {
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.alerts-shell .alerts-search.ant-input-affix-wrapper,
+.alerts-shell .alerts-severity-select .ant-select-selector,
+.alerts-shell .alerts-toolbar .ant-btn,
+.alerts-shell .alerts-time-trigger {
+  height: 34px;
+  border-radius: 12px;
+  border: 1px solid var(--al-border);
+  background: var(--al-ctrl-bg);
+  color: var(--al-text);
+  font-size: 13.5px;
+  box-shadow: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+.alerts-shell .alerts-search.ant-input-affix-wrapper {
+  padding: 0 12px;
+}
+.alerts-shell .alerts-search .ant-input {
+  background: transparent;
+  font-size: 13.5px;
+  color: var(--al-text);
+}
+.alerts-shell .alerts-search .ant-input::placeholder,
+.alerts-shell .alerts-severity-select .ant-select-selection-placeholder {
+  color: var(--al-muted);
+}
+.alerts-shell .alerts-severity-select .ant-select-selector {
+  padding: 0 12px;
+  align-items: center;
+}
+.alerts-shell .alerts-severity-select .ant-select-selection-item,
+.alerts-shell .alerts-severity-select .ant-select-selection-placeholder {
+  line-height: 32px;
+  font-weight: 500;
+}
+.alerts-shell .alerts-severity-select.ant-select-focused .ant-select-selector,
+.alerts-shell .alerts-search.ant-input-affix-wrapper-focused {
+  border-color: var(--al-accent);
+  box-shadow: 0 0 0 3px var(--al-ring);
+}
+.alerts-shell .alerts-search.ant-input-affix-wrapper:hover,
+.alerts-shell .alerts-severity-select:hover .ant-select-selector,
+.alerts-shell .alerts-toolbar .ant-btn:hover,
+.alerts-shell .alerts-time-trigger:hover,
+.alerts-shell .alerts-time-trigger.is-open {
+  border-color: var(--al-accent);
+  color: var(--al-text);
+  box-shadow: 0 0 0 3px var(--al-ring);
+}
+.alerts-shell .alerts-toolbar .ant-btn {
+  padding: 0 14px;
+  font-weight: 500;
+}
+.alerts-shell .alerts-toolbar .ant-btn:active {
+  transform: translateY(1px);
+}
+
+/* Table card */
+.alerts-shell .alerts-table-wrap {
+  border: 1px solid var(--al-card-border);
+  border-radius: 16px;
+  background: var(--al-surface);
+  box-shadow: var(--al-shadow);
+  overflow: hidden;
+  animation: alertsCardIn 280ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes alertsCardIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.alerts-shell .alerts-resizable-table .ant-table {
+  background: transparent;
+  font-size: 13.5px;
+}
+.alerts-shell .alerts-resizable-table .ant-table-thead > tr > th {
+  background: transparent;
+  color: var(--al-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--al-card-border);
+}
+.alerts-shell .alerts-resizable-table .ant-table-thead > tr > th::before {
+  background-color: var(--al-card-border) !important;
+}
+.alerts-shell .alerts-resizable-table .ant-table-tbody > tr > td {
+  border-bottom: 1px solid var(--al-card-border);
+  transition: background-color 140ms ease;
+}
+.alerts-shell .alerts-resizable-table .ant-table-tbody > tr:last-child > td {
+  border-bottom: 0;
+}
+.alerts-shell .alerts-resizable-table .ant-table-tbody > tr:hover > td {
+  background: var(--al-row-hover) !important;
+}
+.alerts-shell .alert-msg-title {
+  color: var(--al-text);
+  font-weight: 500;
+}
+.alerts-shell .alert-id-text {
+  font-size: 12.5px;
+  color: var(--al-text);
+}
+.alerts-shell .alerts-resizable-table td:nth-child(3) {
+  color: var(--al-muted);
+  font-variant-numeric: tabular-nums;
+}
+.alerts-shell .alert-rule-link {
+  font-weight: 500;
+}
+.alerts-shell .ant-pagination {
+  margin: 14px 16px !important;
+}
+.alerts-shell .ant-pagination .ant-pagination-item,
+.alerts-shell .ant-pagination .ant-pagination-prev .ant-pagination-item-link,
+.alerts-shell .ant-pagination .ant-pagination-next .ant-pagination-item-link {
+  border-radius: 10px;
+}
+.alerts-shell .ant-pagination .ant-pagination-total-text {
+  color: var(--al-muted);
+}
+
+/* ───────── Alert details dialog (portalled, so it uses theme-neutral tones) ───────── */
+.alert-detail-modal .ant-modal-content {
+  border-radius: 16px;
+  padding: 22px 24px;
+  font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+}
+.alert-detail-modal .ant-modal-header {
+  margin-bottom: 14px;
+}
+.alert-detail-modal .ant-modal-title {
+  font-size: 17px;
+  font-weight: 650;
+}
+.alert-detail-modal .ant-modal-footer .ant-btn {
+  height: 34px;
+  border-radius: 12px;
+  padding: 0 20px;
+  font-weight: 600;
+}
+.alert-detail {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.alert-detail-hero {
+  display: grid;
+  gap: 12px;
+  padding: 0 0 16px;
+  border-bottom: 1px solid rgba(127, 127, 127, 0.2);
+}
+.alert-detail-hero-tags {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.alert-detail-hero-tags .ant-tag {
+  margin: 0;
+}
+.alert-detail-time {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+.alert-detail-id {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.alert-detail-id code {
+  min-width: 0;
+  padding: 3px 9px;
+  border-radius: 8px;
+  background: rgba(127, 127, 127, 0.14);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12.5px;
+  word-break: break-all;
+}
+.alert-detail-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.62;
+}
+.alert-detail-block > .alert-detail-label {
+  margin-bottom: 6px;
+}
+.alert-detail-text {
+  font-size: 14.5px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+.alert-detail-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 16px;
+  padding: 16px 0;
+  border-top: 1px solid rgba(127, 127, 127, 0.2);
+  border-bottom: 1px solid rgba(127, 127, 127, 0.2);
+}
+.alert-detail-meta > div {
+  min-width: 0;
+}
+.alert-detail-value {
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.alert-detail-value.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 13px;
+}
+.alert-detail-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.alert-detail-risk.ant-tag {
+  margin: 0;
+  max-width: 100%;
+  white-space: normal;
+  word-break: break-all;
+  line-height: 1.5;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+.alert-detail-rawhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.alert-detail-raw {
+  margin: 0;
+  max-height: 300px;
+  overflow: auto;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(127, 127, 127, 0.25);
+  background: rgba(0, 0, 0, 0.18);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(127, 127, 127, 0.5) transparent;
+}
+@media (prefers-reduced-motion: reduce) {
+  .alerts-shell .alerts-table-wrap { animation: none; }
+}
+
+/* ───────── Reports workspace: same type and control language as the dashboard ─────────
+   Layout, the Markdown preview and the PDF/print styles are untouched (they live in pages/ReportGenerator.tsx);
+   only the chrome around them (heading, toolbar, cards, setup panel) is restyled. `main.` raises specificity
+   above the component's own styled-jsx rules. */
+main.soc-report-page {
+  --rp-surface: linear-gradient(180deg, #ffffff 0%, #f9fbff 100%);
+  --rp-ctrl-bg: #ffffff;
+  --rp-border: rgba(13, 31, 60, 0.14);
+  --rp-card-border: rgba(26, 110, 245, 0.12);
+  --rp-shadow: 0 1px 2px rgba(13, 31, 60, 0.04), 0 10px 28px -14px rgba(13, 31, 60, 0.16);
+  --rp-text: #0d1f3c;
+  --rp-muted: #5b6b86;
+  --rp-accent: #1a6ef5;
+  --rp-ring: rgba(26, 110, 245, 0.16);
+  --rp-chip-bg: #f6f8fc;
+  background: transparent;
+}
+main.soc-report-page.theme-dark {
+  --rp-surface: linear-gradient(180deg, #131c2e 0%, #0f1727 100%);
+  --rp-ctrl-bg: #0f1727;
+  --rp-border: rgba(148, 163, 184, 0.24);
+  --rp-card-border: rgba(103, 232, 249, 0.14);
+  --rp-shadow: 0 0 0 1px rgba(24, 46, 86, 0.6) inset, 0 14px 32px -14px rgba(0, 0, 0, 0.6);
+  --rp-text: #e8eefc;
+  --rp-muted: #94a3b8;
+  --rp-accent: #5eead4;
+  --rp-ring: rgba(94, 234, 212, 0.18);
+  --rp-chip-bg: #0d1423;
+  background: transparent;
+}
+main.soc-report-page .soc-report-heading,
+main.soc-report-page .soc-report-toolbar,
+main.soc-report-page .setup-card,
+main.soc-report-page .template-panel-rail,
+main.soc-report-page .soc-report-card .ant-card-head {
+  font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+main.soc-report-page .soc-report-eyebrow {
+  color: var(--rp-accent);
+  font-size: 11px;
+  letter-spacing: 0.18em;
+}
+main.soc-report-page .soc-report-heading h1 {
+  color: var(--rp-text);
+  font-size: 28px;
+  letter-spacing: -0.02em;
+}
+main.soc-report-page .soc-report-heading p {
+  color: var(--rp-muted);
+  font-size: 13.5px;
+}
+
+/* Toolbar controls */
+main.soc-report-page .soc-report-toolbar .ant-btn {
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  font-weight: 500;
+  border-color: var(--rp-border);
+  background: var(--rp-ctrl-bg);
+  color: var(--rp-text);
+  box-shadow: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+main.soc-report-page .soc-report-toolbar .ant-btn:hover {
+  border-color: var(--rp-accent);
+  color: var(--rp-text);
+  box-shadow: 0 0 0 3px var(--rp-ring);
+}
+main.soc-report-page .soc-report-toolbar .ant-btn:active {
+  transform: translateY(1px);
+}
+main.soc-report-page .soc-report-toolbar .ant-btn-primary {
+  border-color: transparent;
+  background: var(--rp-accent);
+  color: #fff;
+  font-weight: 600;
+  box-shadow: 0 8px 18px -10px rgba(26, 110, 245, 0.7);
+}
+main.soc-report-page.theme-dark .soc-report-toolbar .ant-btn-primary {
+  color: #05241f;
+}
+main.soc-report-page .soc-report-toolbar .ant-btn-primary:hover {
+  color: #fff;
+  filter: brightness(1.06);
+}
+main.soc-report-page.theme-dark .soc-report-toolbar .ant-btn-primary:hover {
+  color: #05241f;
+}
+main.soc-report-page .soc-report-toolbar .ant-segmented {
+  height: 34px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--rp-chip-bg);
+  border: 1px solid var(--rp-border);
+  color: var(--rp-muted);
+}
+main.soc-report-page .soc-report-toolbar .ant-segmented-item,
+main.soc-report-page .soc-report-toolbar .ant-segmented-thumb {
+  border-radius: 9px;
+}
+main.soc-report-page .soc-report-toolbar .ant-segmented-item-label {
+  min-height: 30px;
+  line-height: 30px;
+  font-size: 13px;
+  font-weight: 500;
+}
+main.soc-report-page .soc-report-toolbar .ant-segmented-item-selected {
+  background: var(--rp-ctrl-bg);
+  color: var(--rp-text);
+  box-shadow: 0 1px 2px rgba(13, 31, 60, 0.12), 0 0 0 1px var(--rp-card-border);
+}
+main.soc-report-page .soc-report-toolbar .ant-segmented-thumb {
+  background: var(--rp-ctrl-bg);
+}
+
+/* Cards */
+main.soc-report-page .soc-report-card,
+main.soc-report-page .template-panel-rail {
+  border: 1px solid var(--rp-card-border);
+  border-radius: 16px;
+  background: var(--rp-surface);
+  box-shadow: var(--rp-shadow);
+}
+main.soc-report-page .soc-report-card {
+  animation: rpCardIn 300ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+main.soc-report-page .editor-card { animation-delay: 60ms; }
+main.soc-report-page .preview-card { animation-delay: 120ms; }
+@keyframes rpCardIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+main.soc-report-page .soc-report-card .ant-card-head {
+  color: var(--rp-text);
+  background: transparent;
+  border-bottom: 1px solid var(--rp-card-border);
+}
+main.soc-report-page .soc-report-card .ant-card-head-title {
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: 0.005em;
+}
+main.soc-report-page .scroll-link-label {
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--rp-card-border);
+  color: var(--rp-muted);
+}
+
+/* Template data panel */
+main.soc-report-page .report-section-label,
+main.soc-report-page .placeholder-group-title {
+  color: var(--rp-muted);
+}
+main.soc-report-page .template-data-layout .placeholder-library {
+  border-top-color: var(--rp-card-border);
+}
+main.soc-report-page .setup-card .ant-input,
+main.soc-report-page .setup-card .ant-input-affix-wrapper {
+  height: 34px;
+  border-radius: 12px;
+  border-color: var(--rp-border);
+  background: var(--rp-ctrl-bg);
+  color: var(--rp-text);
+  font-size: 13.5px;
+  box-shadow: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+main.soc-report-page .setup-card .ant-input-group-wrapper .ant-input-affix-wrapper {
+  border-radius: 12px 0 0 12px;
+}
+main.soc-report-page .setup-card .ant-input-search-button {
+  height: 34px;
+  border-radius: 0 12px 12px 0;
+}
+main.soc-report-page .setup-card .ant-input:hover,
+main.soc-report-page .setup-card .ant-input-affix-wrapper:hover {
+  border-color: var(--rp-accent);
+}
+main.soc-report-page .setup-card .ant-input:focus,
+main.soc-report-page .setup-card .ant-input-affix-wrapper-focused {
+  border-color: var(--rp-accent);
+  box-shadow: 0 0 0 3px var(--rp-ring);
+}
+main.soc-report-page .setup-card .ant-btn:not(.ant-btn-text) {
+  border-radius: 10px;
+}
+main.soc-report-page .report-logo-preview {
+  border-color: var(--rp-card-border);
+  border-radius: 14px;
+}
+main.soc-report-page .placeholder-item {
+  border-color: var(--rp-card-border);
+  border-radius: 12px;
+  background: var(--rp-chip-bg);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+main.soc-report-page .placeholder-item:hover {
+  border-color: var(--rp-accent);
+  box-shadow: 0 0 0 3px var(--rp-ring);
+}
+main.soc-report-page .placeholder-item-copy code {
+  color: var(--rp-accent);
+}
+main.soc-report-page .placeholder-item-copy span,
+main.soc-report-page .report-field-help {
+  color: var(--rp-muted);
+}
+main.soc-report-page .template-panel-toggle.ant-btn:hover {
+  color: var(--rp-accent) !important;
+  background: var(--rp-ring) !important;
+}
+main.soc-report-page .template-panel-rail-label {
+  color: var(--rp-muted);
+}
+@media (prefers-reduced-motion: reduce) {
+  main.soc-report-page .soc-report-card { animation: none; }
+}
+
+/* ───────── Tickets (Incidents list): same type and control language as the dashboard ─────────
+   Severity / status tags, chart colors and the page layout are untouched. */
+.tickets-shell {
+  --tk-surface: linear-gradient(180deg, #ffffff 0%, #f9fbff 100%);
+  --tk-ctrl-bg: #ffffff;
+  --tk-border: rgba(13, 31, 60, 0.14);
+  --tk-card-border: rgba(26, 110, 245, 0.12);
+  --tk-shadow: 0 1px 2px rgba(13, 31, 60, 0.04), 0 10px 28px -14px rgba(13, 31, 60, 0.16);
+  --tk-text: #0d1f3c;
+  --tk-muted: #5b6b86;
+  --tk-accent: #1a6ef5;
+  --tk-ring: rgba(26, 110, 245, 0.16);
+  --tk-row-hover: rgba(26, 110, 245, 0.05);
+  font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.theme-dark .tickets-shell {
+  --tk-surface: linear-gradient(180deg, #131c2e 0%, #0f1727 100%);
+  --tk-ctrl-bg: #0f1727;
+  --tk-border: rgba(148, 163, 184, 0.24);
+  --tk-card-border: rgba(103, 232, 249, 0.14);
+  --tk-shadow: 0 0 0 1px rgba(24, 46, 86, 0.6) inset, 0 14px 32px -14px rgba(0, 0, 0, 0.6);
+  --tk-text: #e8eefc;
+  --tk-muted: #94a3b8;
+  --tk-accent: #5eead4;
+  --tk-ring: rgba(94, 234, 212, 0.18);
+  --tk-row-hover: rgba(94, 234, 212, 0.06);
+}
+.tickets-shell .ant-typography h3.ant-typography,
+.tickets-shell h3.ant-typography {
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+/* Controls: one height / radius / border / focus ring */
+.tickets-shell .incident-workspace-controls {
+  gap: 12px;
+  margin-top: 14px;
+  margin-bottom: 4px;
+}
+.tickets-shell .incident-filter-bar {
+  gap: 10px;
+}
+.tickets-shell .ant-select:not(.ant-select-customize-input) .ant-select-selector,
+.tickets-shell .incident-control-right .ant-input-affix-wrapper {
+  min-height: 34px;
+  border-radius: 12px;
+  border: 1px solid var(--tk-border);
+  background: var(--tk-ctrl-bg);
+  color: var(--tk-text);
+  font-size: 13.5px;
+  box-shadow: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.tickets-shell .ant-select-single:not(.ant-select-customize-input) .ant-select-selector {
+  padding: 2px 12px;
+  align-items: center;
+}
+/* Multiple selects keep antd's own padding: the placeholder and the caret are positioned against it */
+.tickets-shell .ant-select-multiple .ant-select-selector {
+  padding: 1px 4px;
+  align-items: center;
+}
+.tickets-shell .ant-select-single:not(.ant-select-customize-input) .ant-select-selector {
+  height: 34px;
+}
+.tickets-shell .ant-select-selection-placeholder {
+  color: var(--tk-muted);
+}
+.tickets-shell .ant-select:not(.ant-select-disabled):hover .ant-select-selector,
+.tickets-shell .incident-control-right .ant-input-affix-wrapper:hover {
+  border-color: var(--tk-accent);
+}
+.tickets-shell .ant-select-focused .ant-select-selector,
+.tickets-shell .incident-control-right .ant-input-affix-wrapper-focused {
+  border-color: var(--tk-accent) !important;
+  box-shadow: 0 0 0 3px var(--tk-ring) !important;
+}
+.tickets-shell .incident-control-right .ant-input-search .ant-input-affix-wrapper {
+  border-radius: 12px 0 0 12px;
+}
+.tickets-shell .incident-control-right .ant-input-search .ant-input-search-button {
+  height: 34px;
+  border-radius: 0 12px 12px 0;
+  border-color: var(--tk-border);
+  background: var(--tk-ctrl-bg);
+  color: var(--tk-muted);
+}
+.tickets-shell .incident-filter-bar > .ant-btn,
+.tickets-shell > div:first-child .ant-btn {
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  font-weight: 500;
+  box-shadow: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+.tickets-shell .incident-filter-bar > .ant-btn:not(:disabled):hover,
+.tickets-shell > div:first-child .ant-btn:not(.ant-btn-primary):hover {
+  border-color: var(--tk-accent);
+  box-shadow: 0 0 0 3px var(--tk-ring);
+}
+.tickets-shell > div:first-child .ant-btn-primary {
+  font-weight: 600;
+  box-shadow: 0 8px 18px -10px rgba(26, 110, 245, 0.7);
+}
+.tickets-shell > div:first-child .ant-btn:active {
+  transform: translateY(1px);
+}
+.tickets-shell .incident-filter-bar > a {
+  font-size: 13px;
+  font-weight: 500;
+}
+.tickets-shell .sla-refresh-label {
+  font-size: 13px;
+  color: var(--tk-muted);
+}
+.tickets-shell .ant-segmented {
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--tk-ctrl-bg);
+  border: 1px solid var(--tk-border);
+}
+.tickets-shell .ant-segmented-item,
+.tickets-shell .ant-segmented-thumb {
+  border-radius: 9px;
+}
+.tickets-shell .ant-segmented-item-label {
+  min-height: 28px;
+  line-height: 28px;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.tickets-shell .ant-segmented-item-selected,
+.tickets-shell .ant-segmented-thumb {
+  background: var(--tk-surface);
+  box-shadow: 0 1px 2px rgba(13, 31, 60, 0.14), 0 0 0 1px var(--tk-card-border);
+  color: var(--tk-text);
+}
+
+/* Chart cards */
+.tickets-shell .ant-card.ant-card-small {
+  border: 1px solid var(--tk-card-border);
+  border-radius: 16px;
+  background: var(--tk-surface);
+  box-shadow: var(--tk-shadow);
+  animation: tkCardIn 300ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.tickets-shell .ant-card.ant-card-small > .ant-card-head {
+  min-height: 44px;
+  padding: 0 16px;
+  border-bottom: 0;
+}
+.tickets-shell .ant-card.ant-card-small .ant-card-head-title {
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--tk-muted);
+}
+@keyframes tkCardIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Batch actions: tinted pills instead of hard-coloured outlines (disabled until rows are selected) */
+.tickets-shell .tk-batch-bar {
+  padding: 12px 0;
+}
+.tickets-shell .tk-batch-btn.ant-btn {
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: none;
+  transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+.tickets-shell .tk-batch-btn.ant-btn:not(:disabled):active {
+  transform: translateY(1px);
+}
+.tickets-shell .tk-batch-assign.ant-btn:not(:disabled),
+.tickets-shell .tk-batch-export.ant-btn:not(:disabled) {
+  color: #1d4ed8;
+  border-color: rgba(59, 130, 246, 0.45);
+  background: rgba(59, 130, 246, 0.1);
+}
+.theme-dark .tickets-shell .tk-batch-assign.ant-btn:not(:disabled),
+.theme-dark .tickets-shell .tk-batch-export.ant-btn:not(:disabled) {
+  color: #93c5fd;
+}
+.tickets-shell .tk-batch-edit.ant-btn:not(:disabled) {
+  color: var(--tk-text);
+  border-color: var(--tk-border);
+  background: var(--tk-ctrl-bg);
+}
+.tickets-shell .tk-batch-close.ant-btn:not(:disabled) {
+  color: #b45309;
+  border-color: rgba(245, 158, 11, 0.5);
+  background: rgba(245, 158, 11, 0.1);
+}
+.theme-dark .tickets-shell .tk-batch-close.ant-btn:not(:disabled) {
+  color: #fbbf24;
+}
+.tickets-shell .tk-batch-delete.ant-btn:not(:disabled) {
+  color: #be123c;
+  border-color: rgba(244, 63, 94, 0.5);
+  background: rgba(244, 63, 94, 0.1);
+}
+.theme-dark .tickets-shell .tk-batch-delete.ant-btn:not(:disabled) {
+  color: #fb7185;
+}
+.tickets-shell .tk-batch-btn.ant-btn:not(:disabled):hover {
+  filter: brightness(1.08);
+}
+
+/* Table */
+.tickets-shell [data-tour="tk-table"] {
+  border: 1px solid var(--tk-card-border);
+  border-radius: 16px;
+  background: var(--tk-surface);
+  box-shadow: var(--tk-shadow);
+  overflow: hidden;
+}
+.tickets-shell [data-tour="tk-table"] .ant-table {
+  background: transparent;
+  font-size: 13.5px;
+}
+.tickets-shell [data-tour="tk-table"] .ant-table-thead > tr > th {
+  background: transparent !important;
+  color: var(--tk-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--tk-card-border) !important;
+}
+.tickets-shell [data-tour="tk-table"] .ant-table-thead > tr > th::before {
+  background-color: var(--tk-card-border) !important;
+}
+.tickets-shell [data-tour="tk-table"] .ant-table-tbody > tr > td {
+  border-bottom: 1px solid var(--tk-card-border);
+  transition: background-color 140ms ease;
+}
+.tickets-shell [data-tour="tk-table"] .ant-table-tbody > tr:last-child > td {
+  border-bottom: 0;
+}
+.tickets-shell [data-tour="tk-table"] .ant-table-tbody > tr:hover > td {
+  background: var(--tk-row-hover) !important;
+}
+.tickets-shell [data-tour="tk-table"] .ant-table-tbody > tr > td a {
+  font-weight: 500;
+}
+.tickets-shell [data-tour="tk-table"] .ant-pagination {
+  margin: 14px 16px !important;
+}
+.tickets-shell [data-tour="tk-table"] .ant-pagination .ant-pagination-item,
+.tickets-shell [data-tour="tk-table"] .ant-pagination .ant-pagination-prev .ant-pagination-item-link,
+.tickets-shell [data-tour="tk-table"] .ant-pagination .ant-pagination-next .ant-pagination-item-link {
+  border-radius: 10px;
+}
+.tickets-shell .sla-summary-ticket-card.ant-card {
+  border-radius: 16px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tickets-shell .ant-card.ant-card-small { animation: none; }
+}
+
+/* ───────── AI Assistant settings: same type and control language as the dashboard ───────── */
+.ai-settings-shell {
+  --ai-surface: linear-gradient(180deg, #ffffff 0%, #f9fbff 100%);
+  --ai-ctrl-bg: #ffffff;
+  --ai-border: rgba(13, 31, 60, 0.14);
+  --ai-card-border: rgba(26, 110, 245, 0.12);
+  --ai-shadow: 0 1px 2px rgba(13, 31, 60, 0.04), 0 10px 28px -14px rgba(13, 31, 60, 0.16);
+  --ai-text: #0d1f3c;
+  --ai-muted: #5b6b86;
+  --ai-accent: #1a6ef5;
+  --ai-ring: rgba(26, 110, 245, 0.16);
+  font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.theme-dark .ai-settings-shell {
+  --ai-surface: linear-gradient(180deg, #131c2e 0%, #0f1727 100%);
+  --ai-ctrl-bg: #0f1727;
+  --ai-border: rgba(148, 163, 184, 0.24);
+  --ai-card-border: rgba(103, 232, 249, 0.14);
+  --ai-shadow: 0 0 0 1px rgba(24, 46, 86, 0.6) inset, 0 14px 32px -14px rgba(0, 0, 0, 0.6);
+  --ai-text: #e8eefc;
+  --ai-muted: #94a3b8;
+  --ai-accent: #5eead4;
+  --ai-ring: rgba(94, 234, 212, 0.18);
+}
+.ai-settings-shell > h3.ant-typography {
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.ai-settings-shell > .ant-typography-secondary {
+  max-width: 760px;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+/* Tabs as a quiet segmented row */
+.ai-settings-shell .ant-tabs-nav {
+  margin-bottom: 18px;
+}
+.ai-settings-shell .ant-tabs-tab {
+  padding: 10px 6px;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.ai-settings-shell .ant-tabs-tab + .ant-tabs-tab {
+  margin-left: 22px;
+}
+.ai-settings-shell .ant-tabs-ink-bar {
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+}
+/* Cards */
+.ai-settings-shell .ant-card {
+  border: 1px solid var(--ai-card-border);
+  border-radius: 16px;
+  background: var(--ai-surface);
+  box-shadow: var(--ai-shadow);
+}
+.ai-settings-shell .ant-card > .ant-card-head {
+  min-height: 52px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--ai-card-border);
+}
+.ai-settings-shell .ant-card-head-title {
+  font-size: 14.5px;
+  font-weight: 650;
+}
+.ai-settings-shell .ant-card > .ant-card-body {
+  padding: 20px;
+}
+/* Controls */
+.ai-settings-shell .ant-input,
+.ai-settings-shell .ant-input-affix-wrapper,
+.ai-settings-shell .ant-input-number,
+.ai-settings-shell .ant-select:not(.ant-select-customize-input) .ant-select-selector {
+  border-radius: 12px;
+  border-color: var(--ai-border);
+  background: var(--ai-ctrl-bg);
+  font-size: 13.5px;
+  box-shadow: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.ai-settings-shell .ant-input:not(textarea),
+.ai-settings-shell .ant-input-affix-wrapper,
+.ai-settings-shell .ant-input-number {
+  min-height: 34px;
+}
+.ai-settings-shell .ant-select-single:not(.ant-select-customize-input) .ant-select-selector {
+  height: 34px;
+}
+.ai-settings-shell .ant-select-multiple .ant-select-selector {
+  min-height: 34px;
+}
+.ai-settings-shell .ant-input:hover,
+.ai-settings-shell .ant-input-affix-wrapper:hover,
+.ai-settings-shell .ant-input-number:hover,
+.ai-settings-shell .ant-select:not(.ant-select-disabled):hover .ant-select-selector {
+  border-color: var(--ai-accent);
+}
+.ai-settings-shell .ant-input:focus,
+.ai-settings-shell .ant-input-affix-wrapper-focused,
+.ai-settings-shell .ant-input-number-focused,
+.ai-settings-shell .ant-select-focused .ant-select-selector {
+  border-color: var(--ai-accent) !important;
+  box-shadow: 0 0 0 3px var(--ai-ring) !important;
+}
+.ai-settings-shell .ant-btn:not(.ant-btn-text):not(.ant-btn-link):not(.ant-btn-sm) {
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  font-weight: 500;
+  box-shadow: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+.ai-settings-shell .ant-btn.ant-btn-sm:not(.ant-btn-text):not(.ant-btn-link) {
+  border-radius: 10px;
+  font-weight: 500;
+}
+.ai-settings-shell .ant-btn:not(.ant-btn-text):not(.ant-btn-link):not(.ant-btn-primary):not(:disabled):hover {
+  border-color: var(--ai-accent);
+  box-shadow: 0 0 0 3px var(--ai-ring);
+}
+.ai-settings-shell .ant-btn-primary:not(:disabled) {
+  font-weight: 600;
+  box-shadow: 0 8px 18px -10px rgba(26, 110, 245, 0.7);
+}
+.ai-settings-shell .ant-btn:active {
+  transform: translateY(1px);
+}
+/* Tables */
+.ai-settings-shell .ant-table {
+  background: transparent;
+  font-size: 13.5px;
+}
+.ai-settings-shell .ant-table-thead > tr > th {
+  background: transparent !important;
+  color: var(--ai-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--ai-card-border) !important;
+}
+.ai-settings-shell .ant-table-thead > tr > th::before {
+  background-color: var(--ai-card-border) !important;
+}
+.ai-settings-shell .ant-table-tbody > tr > td {
+  border-bottom: 1px solid var(--ai-card-border);
+}
+.ai-settings-shell .ant-table-tbody > tr:last-child > td {
+  border-bottom: 0;
+}
+.ai-settings-shell .ant-alert {
+  border-radius: 12px;
+}
+.ai-settings-shell .ant-tag {
+  border-radius: 999px;
+}
+
+/* ───────── Ticket detail: same type and control language as the dashboard ─────────
+   Severity / status tags and the data shown are untouched; tokens come from `.tickets-shell`. */
+.tickets-detail .ant-typography h4.ant-typography,
+.tickets-detail h4.ant-typography {
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.tickets-detail [data-tour="td-actions"] .ant-btn {
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  font-weight: 500;
+  border-color: var(--tk-border);
+  background: var(--tk-ctrl-bg);
+  box-shadow: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+.tickets-detail [data-tour="td-actions"] .ant-btn:not(:disabled):hover {
+  border-color: var(--tk-accent);
+  box-shadow: 0 0 0 3px var(--tk-ring);
+}
+.tickets-detail [data-tour="td-actions"] .ant-btn:active {
+  transform: translateY(1px);
+}
+/* Main tabs */
+.tickets-detail > [data-tour="td-tabs"] > .ant-tabs > .ant-tabs-nav {
+  margin-bottom: 16px;
+}
+.tickets-detail .ant-tabs-tab {
+  padding: 10px 4px;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.tickets-detail .ant-tabs-tab + .ant-tabs-tab {
+  margin-left: 24px;
+}
+.tickets-detail .ant-tabs-ink-bar {
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+}
+/* Cards */
+.tickets-detail .ant-card {
+  border: 1px solid var(--tk-card-border);
+  border-radius: 16px;
+  background: var(--tk-surface);
+  box-shadow: var(--tk-shadow);
+}
+.tickets-detail .ant-card.ant-card-small > .ant-card-head {
+  min-height: 46px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--tk-card-border);
+}
+.tickets-detail .ant-card.ant-card-small .ant-card-head-title {
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--tk-muted);
+}
+.tickets-detail .ant-card.ant-card-small > .ant-card-body {
+  padding: 16px 18px;
+}
+/* Key / value tables in the narrow left column: stack label over value instead of a cramped 2-column grid */
+.tickets-detail .ant-descriptions-bordered .ant-descriptions-view {
+  border: 1px solid var(--tk-card-border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.tickets-detail .ant-descriptions-bordered .ant-descriptions-view table,
+.tickets-detail .ant-descriptions-bordered .ant-descriptions-view tbody,
+.tickets-detail .ant-descriptions-bordered .ant-descriptions-row {
+  display: block;
+  width: 100%;
+}
+.tickets-detail .ant-descriptions-bordered .ant-descriptions-row {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--tk-card-border);
+}
+.tickets-detail .ant-descriptions-bordered .ant-descriptions-row:last-child {
+  border-bottom: 0;
+}
+.tickets-detail .ant-descriptions-bordered .ant-descriptions-item-label,
+.tickets-detail .ant-descriptions-bordered .ant-descriptions-item-content {
+  display: block;
+  width: auto !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+.tickets-detail .ant-descriptions-bordered .ant-descriptions-item-label {
+  margin-bottom: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--tk-muted);
+}
+.tickets-detail .ant-descriptions-bordered .ant-descriptions-item-content {
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+/* Decision actions */
+.tickets-detail [data-tour="td-decision"] .ant-btn {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+/* Incident header card: title, a three-stat strip, optional AI headline, then a meta grid */
+.tickets-detail .td-incident-card > .ant-card-body {
+  padding: 20px 22px;
+}
+.tickets-detail .td-incident-title {
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+}
+.tickets-detail .td-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 16px;
+  border: 1px solid var(--tk-card-border);
+  border-radius: 14px;
+  background: var(--tk-ctrl-bg);
+  overflow: hidden;
+}
+.tickets-detail .td-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px 16px;
+}
+.tickets-detail .td-stat + .td-stat {
+  border-left: 1px solid var(--tk-card-border);
+}
+.tickets-detail .td-stat-label,
+.tickets-detail .td-meta dt {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--tk-muted);
+}
+.tickets-detail .td-stat-value {
+  display: flex;
+  align-items: center;
+  min-height: 24px;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--tk-text);
+}
+.tickets-detail .td-risk-summary {
+  margin-top: 14px;
+  padding-left: 12px;
+  border-left: 3px solid var(--tk-accent);
+  font-size: 14.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  color: var(--tk-text);
+}
+.tickets-detail .td-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 14px 20px;
+  margin: 16px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--tk-card-border);
+}
+.tickets-detail .td-meta > div {
+  min-width: 0;
+}
+.tickets-detail .td-meta dt {
+  margin-bottom: 4px;
+}
+.tickets-detail .td-meta dd {
+  display: flex;
+  align-items: center;
+  min-height: 24px;
+  margin: 0;
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+  color: var(--tk-text);
+}
+@media (max-width: 720px) {
+  .tickets-detail .td-stats {
+    grid-template-columns: 1fr;
+  }
+  .tickets-detail .td-stat + .td-stat {
+    border-left: 0;
+    border-top: 1px solid var(--tk-card-border);
+  }
+}
+/* Decision actions: a tidy 2x2 grid of equal buttons */
+.tickets-detail [data-tour="td-decision"] .ant-space {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+}
+.tickets-detail [data-tour="td-decision"] .ant-space-item {
+  min-width: 0;
+}
+.tickets-detail [data-tour="td-decision"] .ant-space-item .ant-btn {
+  width: 100%;
+}
+/* Resolution summary / any bordered key-value table: keep colours on the card surface */
+.tickets-detail .ant-descriptions-bordered .ant-descriptions-item-content .ant-select,
+.tickets-detail .ant-descriptions-bordered .ant-descriptions-item-content .ant-input {
+  width: 100%;
+}
+.tickets-detail .ant-descriptions-bordered .ant-descriptions-item-content > span:only-child {
+  color: var(--tk-text);
+}
+/* Timeline */
+.tickets-detail .td-time-chip.ant-tag {
+  align-self: flex-start;
+  margin: 0;
+  padding: 1px 8px;
+  border-radius: 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.tickets-detail .ant-list-item {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--tk-card-border);
+}
+.tickets-detail .ant-list-item:last-child {
+  border-bottom: 0;
+}
+/* Inner tabs (Timeline / Alerts / Raw Message / Tasks) and inputs */
+.tickets-detail .ant-input,
+.tickets-detail .ant-input-affix-wrapper,
+.tickets-detail .ant-select:not(.ant-select-customize-input) .ant-select-selector {
+  border-radius: 12px;
+  border-color: var(--tk-border);
+  background: var(--tk-ctrl-bg);
+  font-size: 13.5px;
+  box-shadow: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.tickets-detail .ant-input:focus,
+.tickets-detail .ant-input-affix-wrapper-focused,
+.tickets-detail .ant-select-focused .ant-select-selector {
+  border-color: var(--tk-accent) !important;
+  box-shadow: 0 0 0 3px var(--tk-ring) !important;
+}
+
+/* An input inside an affix wrapper (allowClear / prefix / search) is just the text area: the wrapper draws the box.
+   Without this, the page-level `.ant-input` rules above draw a second border inside the wrapper. */
+.tickets-shell .ant-input-affix-wrapper > input.ant-input,
+.tickets-detail .ant-input-affix-wrapper > input.ant-input,
+.ai-settings-shell .ant-input-affix-wrapper > input.ant-input,
+main.soc-report-page .setup-card .ant-input-affix-wrapper > input.ant-input {
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Detection rule detail: sections as tabs instead of one long scroll */
+.argus-page .dt-sections > .ant-tabs-nav {
+  margin: 4px 0 18px;
+}
+.argus-page .dt-sections .ant-tabs-tab {
+  padding: 10px 4px;
+}
+.argus-page .dt-sections .ant-tabs-tab + .ant-tabs-tab {
+  margin-left: 26px;
+}
+.argus-page .dt-sections .ant-card + .ant-card {
+  margin-top: 16px;
+}
+
+/* Correlation policy: sectioned two-column form instead of one long stack of full-width fields */
+.argus-page .co-card {
+  max-width: 920px;
+}
+.argus-page .co-form .co-section {
+  padding: 4px 0 8px;
+}
+.argus-page .co-form .co-section + .co-section {
+  margin-top: 8px;
+  padding-top: 20px;
+  border-top: 1px solid var(--ui-card-border);
+}
+.argus-page .co-section-title {
+  font-size: 14px;
+  font-weight: 650;
+}
+.argus-page .co-section-desc {
+  margin: 2px 0 14px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ui-muted);
+}
+.argus-page .co-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 20px;
+}
+.argus-page .co-fields-load {
+  margin-bottom: 14px;
+}
+.argus-page .co-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--ui-card-border);
+}
+@media (max-width: 720px) {
+  .argus-page .co-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Rescan button called out when a coverage scan has never run: pulsing ring, primary colour */
+.rescan-attention.ant-btn {
+  animation: rescanPulse 2s ease-out infinite;
+}
+@keyframes rescanPulse {
+  0% { box-shadow: 0 0 0 0 rgba(26, 110, 245, 0.55); }
+  70% { box-shadow: 0 0 0 10px rgba(26, 110, 245, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(26, 110, 245, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rescan-attention.ant-btn { animation: none; box-shadow: 0 0 0 3px rgba(26, 110, 245, 0.35); }
+}
+
+/* Access management: user profile form */
+.argus-page .perm-profile {
+  display: grid;
+  gap: 16px;
+}
+.argus-page .perm-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.argus-page .perm-switches {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid var(--ui-card-border);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.argus-page .perm-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  cursor: pointer;
+}
+.argus-page .perm-switch + .perm-switch {
+  border-left: 1px solid var(--ui-card-border);
+}
+.argus-page .perm-switch span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.argus-page .perm-switch strong {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.argus-page .perm-switch small {
+  font-size: 12px;
+  color: var(--ui-muted);
+}
+.argus-page .perm-field-label {
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ui-muted);
+}
+.argus-page .perm-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 16px;
+  border-top: 1px solid var(--ui-card-border);
+}
+/* The reset dialog is portalled; it uses the theme-neutral tokens of .ant-modal-wrap */
+.perm-reset {
+  padding-top: 6px;
+}
+@media (max-width: 720px) {
+  .argus-page .perm-grid,
+  .argus-page .perm-switches {
+    grid-template-columns: 1fr;
+  }
+  .argus-page .perm-switch + .perm-switch {
+    border-left: 0;
+    border-top: 1px solid var(--ui-card-border);
+  }
+}
+
+/* FloatingInput inside portalled dialogs/drawers (no .theme-dark ancestor): follow the surface instead of forcing light colours */
+.ant-modal-wrap .float-field,
+.ant-drawer .float-field {
+  --ff-bg: transparent;
+  --ff-border: rgba(127, 127, 127, 0.34);
+  --ff-border-hover: rgba(127, 127, 127, 0.55);
+  --ff-text: inherit;
+  --ff-label: rgba(127, 127, 127, 0.95);
+  --ff-accent: #3b82f6;
+  --ff-ring: rgba(59, 130, 246, 0.22);
+  --ff-error: #ef4444;
+  --ff-error-ring: rgba(239, 68, 68, 0.2);
+}
+
+.argus-page .dt-detect-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.argus-page .dt-detect-status {
+  font-size: 12.5px;
+}
+
+.argus-page .dt-back.ant-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 10px;
+}
+
+/* Detection rule list toolbar: filters on one aligned row, actions grouped below */
+.argus-page .dtl-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.argus-page .dtl-search {
+  flex: 1 1 280px;
+  max-width: 440px;
+}
+.argus-page .dtl-select {
+  flex: 0 0 168px;
+  width: 168px;
+}
+.argus-page .dtl-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ui-card-border);
+}
+.argus-page .dtl-actions-left,
+.argus-page .dtl-actions-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.argus-page .dtl-import {
+  width: 360px;
+  max-width: 100%;
+}
+.argus-page .dtl-import .ant-input-affix-wrapper {
+  flex: 1;
+}
+.argus-page .dtl-divider {
+  width: 1px;
+  height: 22px;
+  background: var(--ui-card-border);
+}
+
+/* Alert details dialog: thin themed scrollbars instead of the browser's light default */
+.alert-detail-modal .ant-modal-body {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(127, 127, 127, 0.5) transparent;
+}
+
+/* Page header: the same title + description block above every page */
+.argus-page .argus-page-header {
+  margin: 0 0 20px;
+}
+.argus-page .argus-page-header h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: var(--ui-text);
+}
+.argus-page .argus-page-header p {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ui-muted);
+}
+
+/* Reports used to add its own page padding on top of the layout's; the shared page header now sits above it */
+main.soc-report-page {
+  padding: 0;
+  min-height: 0;
+}
+
+/* Profile now sits under the shared page header: left-aligned with it, no extra top padding */
+.profile-shell {
+  margin: 0;
+  padding: 0 0 32px;
+  max-width: 1120px;
+}
+
+/* Sub-pages and detail views: one heading scale. Page title 24px (PageHeader) > detail title 20px > section title 15px.
+   antd's default h1-h3 (38/30/24px) are far larger than anything else in the app, so cap them everywhere inside pages. */
+.argus-page .dt-rule-title {
+  margin: 4px 0 8px;
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.argus-page h1.ant-typography,
+.argus-page .ant-typography h1 {
+  font-size: 24px;
+  line-height: 1.3;
+}
+.argus-page h2.ant-typography,
+.argus-page .ant-typography h2 {
+  font-size: 20px;
+  line-height: 1.3;
+}
+.argus-page h3.ant-typography,
+.argus-page .ant-typography h3 {
+  font-size: 18px;
+  line-height: 1.35;
+}
+
+/* Code block (components/ui/CodeBlock.tsx): wrap toggle, copy and light syntax colours */
+.code-block {
+  --cb-bg: #f6f8fc;
+  --cb-text: #1f2a44;
+  --cb-border: rgba(13, 31, 60, 0.14);
+  --cb-string: #0b7a53;
+  --cb-comment: #7a869c;
+  --cb-keyword: #7c3aed;
+  --cb-number: #c2570c;
+  --cb-flag: #0b6bcb;
+  --cb-builtin: #b4236c;
+  position: relative;
+}
+.theme-dark .code-block {
+  --cb-bg: #0b1426;
+  --cb-text: #d6e2ff;
+  --cb-border: rgba(148, 163, 184, 0.24);
+  --cb-string: #7ee0b0;
+  --cb-comment: #7a8aa8;
+  --cb-keyword: #c4a7ff;
+  --cb-number: #ffb067;
+  --cb-flag: #7cc4ff;
+  --cb-builtin: #ff8fc2;
+}
+.code-block-tools {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  z-index: 2;
+  display: flex;
+  gap: 6px;
+  opacity: 0.55;
+  transition: opacity 160ms ease;
+}
+.code-block:hover .code-block-tools,
+.code-block:focus-within .code-block-tools {
+  opacity: 1;
+}
+.code-block-pre {
+  margin: 0;
+  padding: 14px 84px 14px 16px;
+  border: 1px solid var(--cb-border);
+  border-radius: 12px;
+  background: var(--cb-bg);
+  color: var(--cb-text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.65;
+  white-space: pre;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(127, 127, 127, 0.5) transparent;
+}
+.code-block.is-wrap .code-block-pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.code-block .tok-string { color: var(--cb-string); }
+.code-block .tok-comment { color: var(--cb-comment); font-style: italic; }
+.code-block .tok-keyword { color: var(--cb-keyword); font-weight: 600; }
+.code-block .tok-number { color: var(--cb-number); }
+.code-block .tok-flag { color: var(--cb-flag); }
+.code-block .tok-builtin { color: var(--cb-builtin); }
+
+/* ───────── Filter toolbars: calm, compact, one idea per row ─────────
+   Row 1 = find (search + time) with view tools on the right; row 2 = filter chips, Clear appears only when something is set. */
+.tickets-shell .tk-toolbar {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0 12px;
+}
+.tickets-shell .tk-toolbar-row,
+.tickets-shell .tk-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.tickets-shell .tk-search {
+  flex: 1 1 280px;
+  max-width: 420px;
+}
+.tickets-shell .tk-range {
+  flex: 0 0 150px;
+  width: 150px;
+}
+.tickets-shell .tk-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+.tickets-shell .tk-refresh {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tickets-shell .tk-filter {
+  flex: 0 0 150px;
+  width: 150px;
+}
+.tickets-shell .tk-filter .ant-select-selector {
+  background: transparent;
+}
+.tickets-shell .tk-clear.ant-btn {
+  height: auto;
+  padding: 0 6px;
+  font-size: 13px;
+}
+.tickets-shell .tk-chart-toggle.ant-btn {
+  width: 34px;
+  padding: 0;
+}
+
+/* Generic filter bar (Audit Logs, other list pages): search grows, chips stay compact, actions sit at the end */
+.argus-page .flt-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.argus-page .flt-grow {
+  flex: 1 1 260px;
+  max-width: 380px;
+}
+.argus-page .flt-chip {
+  flex: 0 0 168px;
+  width: 168px;
+}
+.argus-page .flt-chip-sm {
+  flex-basis: 130px;
+  width: 130px;
+}
+.argus-page .flt-range {
+  flex: 0 1 250px;
+}
+.argus-page .flt-end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* Alerts toolbar: same calm rhythm - compact chips, Reset as a quiet text action */
+.alerts-shell .alerts-toolbar {
+  gap: 8px;
+}
+.alerts-shell .alerts-search.ant-input-affix-wrapper {
+  flex: 1 1 260px;
+  max-width: 380px;
+}
+.alerts-shell .alerts-severity-select {
+  width: 140px;
+}
+.alerts-shell .alerts-toolbar > .ant-btn {
+  margin-left: auto;
+  border-color: transparent;
+  background: transparent;
+  color: var(--al-muted);
+}
+.alerts-shell .alerts-toolbar > .ant-btn:hover {
+  color: var(--al-text);
+  border-color: var(--al-border);
+}
+
+/* The text field inside an affix wrapper (prefix icon / clear button) must never draw its own hover or focus box:
+   only the wrapper shows the ring. Beats the generic `.ant-input:focus` rule, which is !important. */
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-input-affix-wrapper > input.ant-input:hover,
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-input-affix-wrapper > input.ant-input:focus,
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-input-affix-wrapper > input.ant-input:focus-visible {
+  border: 0 !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+  background: transparent !important;
+}
+
+/* Dashboard donut breakdown (category / severity): always chart left, compact legend right */
+.dn-wrap { display: flex; flex-wrap: nowrap; align-items: center; gap: 18px; height: 100%; min-height: 0; padding: 4px 4px; container-type: inline-size; }
+.dn-chart { position: relative; flex: 0 0 auto; width: clamp(104px, 36%, 168px); aspect-ratio: 1; }
+.dn-chart svg { width: 100%; height: 100%; display: block; }
+.dn-track { stroke: rgba(128, 144, 170, 0.14); }
+.dn-seg { transition: opacity .18s ease, stroke-width .18s ease; cursor: pointer; }
+.dn-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+.dn-center-value { font-size: clamp(16px, 5cqw, 24px); font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.dn-center-label { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; opacity: .6; margin-top: 2px; }
+.dn-legend { list-style: none; margin: 0; padding: 0; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 0; }
+.dn-row { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto 42px; grid-template-areas: "dot name count pct" ". bar bar bar"; column-gap: 8px; row-gap: 3px; align-items: center; padding: 4px 8px; border-radius: 8px; transition: background .15s ease; font-size: 12px; line-height: 1.3; }
+.dn-row.is-active { background: rgba(128, 144, 170, 0.14); }
+.dn-dot { grid-area: dot; width: 8px; height: 8px; border-radius: 50%; }
+.dn-name { grid-area: name; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dn-count { grid-area: count; font-weight: 600; font-variant-numeric: tabular-nums; }
+.dn-pct { grid-area: pct; text-align: right; opacity: .6; font-variant-numeric: tabular-nums; font-size: 11px; }
+.dn-bar { grid-area: bar; height: 2px; border-radius: 2px; background: rgba(128, 144, 170, 0.14); overflow: hidden; }
+.dn-bar i { display: block; height: 100%; border-radius: 2px; opacity: .85; }
+
+/* Sidebar account footer (replaces the old top-right header bar) */
+.sb-footer { position: sticky; bottom: 0; margin-top: auto; padding: 10px 10px 12px; background: var(--bg-sidebar); border-top: 1px solid rgba(128, 144, 170, 0.16); display: flex; flex-direction: column; gap: 8px; }
+.sb-footer-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.sb-footer-tags .ant-tag { margin: 0; }
+.sb-footer-row { display: flex; align-items: center; gap: 2px; }
+.sb-text-btn { height: 30px; padding: 0 10px; border: 0; border-radius: 9px; background: transparent; color: var(--text-primary); opacity: .75; font-size: 13px; font-weight: 600; cursor: pointer; transition: opacity .15s ease, background-color .15s ease; }
+.sb-text-btn:hover { opacity: 1; background: var(--menu-hover-bg); }
+.sb-footer.is-collapsed { align-items: center; padding: 10px 6px 12px; }
+.sb-footer.is-collapsed .sb-footer-row { flex-direction: column; align-items: center; gap: 4px; }
+.sb-icon-btn { width: 30px; height: 30px; border: 0; border-radius: 9px; background: transparent; color: var(--text-primary); opacity: .7; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: opacity .15s ease, background-color .15s ease, color .15s ease; }
+.sb-icon-btn:hover { opacity: 1; background: var(--menu-hover-bg); }
+.sb-icon-btn.is-danger:hover { color: #ef4444; background: rgba(239, 68, 68, 0.12); }
+.sb-user { flex: 1; min-width: 0; margin-left: 2px; display: flex; align-items: center; gap: 8px; padding: 3px 6px 3px 3px; border: 0; border-radius: 10px; background: transparent; color: var(--text-primary); cursor: pointer; transition: background-color .15s ease; }
+.sb-user:hover { background: var(--menu-hover-bg); }
+.sb-user-name { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-footer.is-collapsed .sb-user { flex: none; padding: 2px; }
+
+/* Sidebar footer pinned to the bottom */
+.ant-layout-sider-children:has(> .sb-footer) { display: flex; flex-direction: column; min-height: 100%; height: auto; }
+
+/* Dashboard stacked bar chart */
+.sbc { position: relative; width: 100%; }
+.sbc-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; padding-left: 40px; font-size: 12px; text-transform: capitalize; }
+.sbc-legend-item { display: inline-flex; align-items: center; gap: 6px; opacity: .85; }
+.sbc-legend-item i { width: 8px; height: 8px; border-radius: 3px; display: inline-block; }
+.sbc svg text.sbc-tick { fill: currentColor; opacity: .55; font-size: 11px; font-variant-numeric: tabular-nums; }
+.sbc .sbc-grid { stroke: rgba(128, 144, 170, 0.22); stroke-dasharray: 3 4; }
+.sbc .sbc-base { stroke: rgba(128, 144, 170, 0.4); }
+.sbc .sbc-hover { fill: rgba(128, 144, 170, 0.12); }
+.sbc-tip { position: absolute; transform: translateX(-50%); pointer-events: none; z-index: 5; min-width: 150px; padding: 10px 12px; border-radius: 12px; font-size: 12px; background: rgba(15, 23, 42, 0.94); color: #e8eefc; border: 1px solid rgba(148, 163, 184, 0.25); box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.5); }
+.sbc-tip-title { font-weight: 600; margin-bottom: 6px; }
+.sbc-tip-row { display: flex; align-items: center; gap: 8px; padding: 2px 0; text-transform: capitalize; }
+.sbc-tip-row i { width: 8px; height: 8px; border-radius: 3px; }
+.sbc-tip-row span { flex: 1; }
+.sbc-tip-total { border-top: 1px solid rgba(148, 163, 184, 0.25); margin-top: 4px; padding-top: 5px; }
+
+/* Ticket detail side cards: equal-width actions, stacked label form */
+.tickets-detail .td-decision-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tickets-detail .td-decision-grid .ant-btn { width: 100%; }
+.tickets-detail .td-label-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tickets-detail .td-label-form .ant-btn { grid-column: 1 / -1; }
+
+/* Tags (status, severity, labels): one size and capitalisation everywhere; colours stay semantic */
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-tag:not(.ls-chip):not(.react-flow *) {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  margin-inline-end: 6px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+:is(.argus-page, .ant-modal-wrap, .ant-drawer) .ant-tag:not(.ls-chip):not(.react-flow *) .anticon-close {
+  margin-inline-start: 6px;
+}
+
+/* Donut: compact variant (ticket summary cards) and clickable legend */
+.dn-wrap.is-compact { gap: 12px; padding: 0; }
+.dn-wrap.is-compact .dn-chart { width: 104px; }
+.dn-wrap.is-compact .dn-legend { min-width: 84px; }
+.dn-wrap.is-compact .dn-center-value { font-size: clamp(13px, 4.2cqw, 18px); }
+.dn-wrap.is-compact .dn-center-label { display: none; }
+.dn-wrap.is-compact .dn-row { padding: 2px 6px; grid-template-areas: "dot name count pct"; }
+.dn-wrap.is-compact .dn-bar { display: none; }
+.dn-wrap.is-compact .dn-pct { display: none; }
+.dn-wrap.is-compact .dn-row { grid-template-columns: 8px minmax(0, 1fr) auto; }
+.dn-row.is-clickable, .dn-chart .dn-seg { cursor: pointer; }
+.dn-wrap.is-compact .dn-legend { max-height: 132px; overflow: auto; }
+
+/* Ticket detail: calmer hierarchy. Titles in sentence case, one muted label style, key/value rows side by side */
+.tickets-detail .ant-card.ant-card-small > .ant-card-head {
+  min-height: 44px;
+  border-bottom-color: transparent;
+}
+.tickets-detail .ant-card.ant-card-small .ant-card-head-title {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--tk-text);
+}
+.tickets-detail .ant-card.ant-card-small > .ant-card-body {
+  padding: 4px 18px 16px;
+}
+.tickets-detail .ant-descriptions-bordered .ant-descriptions-item-label,
+.tickets-detail .td-stat-label,
+.tickets-detail .td-meta dt {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--tk-muted);
+}
+.tickets-detail .ant-descriptions-bordered .ant-descriptions-view {
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+}
+.tickets-detail .ant-descriptions-bordered .ant-descriptions-row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 12px;
+  padding: 9px 0;
+}
+.tickets-detail .ant-descriptions-bordered .ant-descriptions-item-label {
+  margin-bottom: 0;
+}
+.tickets-detail .ant-descriptions-bordered .ant-descriptions-item-content {
+  font-size: 13px;
+  word-break: break-word;
+}
+.tickets-detail .td-incident-title {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.tickets-detail .td-stat-value {
+  font-size: 14px;
+}
+.tickets-detail .td-stats {
+  background: transparent;
+}
+.tickets-detail .td-time-chip.ant-tag {
+  flex: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sb-guide-btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 32px; border: 1px solid rgba(128, 144, 170, 0.28); border-radius: 10px; background: rgba(128, 144, 170, 0.08); color: var(--text-primary); font-size: 13px; font-weight: 600; cursor: pointer; transition: background-color .15s ease, border-color .15s ease; }
+.sb-guide-btn svg { color: #5eead4; }
+.theme-light .sb-guide-btn svg { color: #1a6ef5; }
+.sb-guide-btn:hover { background: rgba(128, 144, 170, 0.16); border-color: rgba(128, 144, 170, 0.45); }
+
+/* Page guide button: top-right of the page, in the accent colour of the theme */
+.argus-page { position: relative; }
+.argus-guide-slot { position: absolute; top: 0; right: 0; z-index: 2; }
+.argus-guide-row { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+.argus-guide-row:empty { display: none; }
+.argus-page .argus-page-header { padding-right: 150px; }
+.argus-guide-btn {
+  display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px;
+  border: 1px solid var(--ui-card-border); border-radius: 12px; cursor: pointer;
+  font: inherit; font-size: 13px; font-weight: 600; color: var(--ui-accent);
+  background: linear-gradient(180deg, rgba(26, 110, 245, 0.10), rgba(26, 110, 245, 0.04));
+  transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease, background-color .16s ease;
+}
+.theme-dark .argus-guide-btn { background: linear-gradient(180deg, rgba(94, 234, 212, 0.14), rgba(94, 234, 212, 0.05)); border-color: rgba(94, 234, 212, 0.28); }
+.argus-guide-btn:hover { border-color: var(--ui-accent); box-shadow: 0 0 0 3px var(--ui-ring); }
+.argus-guide-btn:active { transform: translateY(1px); }
+@media (max-width: 720px) { .argus-page .argus-page-header { padding-right: 0; } .argus-guide-slot { position: static; margin-bottom: 8px; } }
+
+/* One toolbar language: a head row (count left, actions right) above a single row of filters */
+.argus-page .dtl-head, .tickets-shell .tk-head {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 12px; margin-bottom: 12px;
+}
+.argus-page .dtl-head-actions, .tickets-shell .tk-head-actions {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px;
+}
+.argus-page .dtl-count.ant-tag { margin: 0; }
+.tickets-shell .tk-count { font-size: 13px; color: var(--ui-muted); }
+.argus-page .dtl-divider, .tickets-shell .tk-divider { width: 1px; height: 22px; margin: 0 2px; background: var(--ui-card-border); }
+.argus-page .dtl-filters, .tickets-shell .tk-toolbar-row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px;
+}
+.argus-page .dtl-select, .tickets-shell .tk-filter, .tickets-shell .tk-range { flex: 0 0 150px; width: 150px; }
+.argus-page .dtl-search, .tickets-shell .tk-search { flex: 1 1 260px; min-width: 220px; max-width: 380px; }
+.argus-page .dtl-reset.ant-btn { height: 34px; padding: 0 8px; }
+.argus-page .dtl-import { width: 380px; max-width: 100%; }
+.tickets-shell .tk-toolbar { margin: 0 0 12px; display: block; }
+.tickets-shell .tk-toolbar-row { margin-bottom: 0; }
+
+/* Orchestrator task rows */
+.argus-page .or-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; font-size: 13px; }
+.argus-page .or-meta-item { display: inline-flex; align-items: center; gap: 6px; }
+.argus-page .or-meta-key { font-size: 12px; opacity: .6; }
+.argus-page .or-meta code { padding: 1px 6px; border-radius: 6px; background: rgba(128, 144, 170, 0.14); font-size: 12px; }
+
+/* Correlation alert-id chips stay verbatim */
+.argus-page .co-id-tag.ant-tag { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; font-weight: 500; text-transform: none; margin-bottom: 2px; }
