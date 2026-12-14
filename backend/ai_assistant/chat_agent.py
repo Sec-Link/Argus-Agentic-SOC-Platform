@@ -283,6 +283,7 @@ def run_chat_agent(
     tool_result_transform=None,
     safe_tool_errors=False,
     include_default_tools=True,
+    include_skills: Optional[bool] = None,
     model_call_guard=None,
     audit_source=None,
     audit_context=None,
@@ -339,9 +340,13 @@ def run_chat_agent(
     skill_middleware = None
     if include_default_tools:
         agent_tools = [*_internal_tools(user), *agent_tools]
+    if include_skills is None:
+        include_skills = include_default_tools
+    if include_skills:
         skill_middleware = SkillsMiddleware(
             allowed_skills=allowed_skills, recommended_skills=recommended_skills, user=user, loaded_skills=loaded_skills,
         )
+    if include_default_tools:
         _check_cancelled(cancel_event)
         agent_tools.extend(_external_tools(
             overrides=overrides, on_unavailable=mcp_warning,
