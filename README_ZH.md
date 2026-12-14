@@ -144,8 +144,7 @@ Argus-Agentic-SOC-Platform/
 │       ├── services/
 │       └── lib/
 ├── k8s/                      # Kubernetes 清单
-├── docker-compose.dev.yml    # 开发环境 compose
-├── docker-compose.prod.yml   # 生产环境 compose
+├── docker-compose.yaml       # Docker Compose 部署
 ├── env.example               # 环境变量模板
 └── makefile                  # 辅助命令
 ```
@@ -178,8 +177,29 @@ https://github.com/Sec-Link/Argus-Agentic-SOC-Platform/blob/main/docs/api-overvi
 ## 8. 部署
 
 ### Docker Compose
-- `docker-compose.dev.yml`：本地开发
-- `docker-compose.prod.yml`：生产容器部署
+
+`docker-compose.yaml` 保留原生产配置，包含 PostgreSQL、后端、前端和后端代码初始化服务。首次使用前根据 `env.example` 配置 `.env`，包括 `POSTGRES_HOST=db`、数据库凭据、`SECRET_KEY` 和 `WORKFLOW_ENCRYPTION_KEYS`。本配置不部署 Prefect Server 或 Worker；需要运行工作流时，请单独部署并配置可访问的 Prefect 服务。
+
+#### Make 命令
+
+在仓库根目录执行。现在只有一套 Compose 配置，不再使用 `ENV` 或 `-dev`、`-prod` 命令。
+
+```bash
+make build           # 构建并启动全部服务
+make build-backend   # 只更新后端
+make build-frontend  # 只更新前端
+make redeploy        # 停止并移除容器，然后重新构建和启动
+make logs            # 查看实时日志
+make stop            # 停止服务容器，不删除数据卷
+make start           # 启动已有服务容器
+make restart         # 重启服务容器
+```
+
+局部更新要求其他服务已经运行。`build` 和 `build-backend` 会先停止后端，再清空并替换共享代码卷 `argus_backend_app`。重新部署也会停止容器并运行初始化容器。执行前请等待任务完成，并暂停使用该卷的所有外部 Prefect Worker。
+
+**注意：** `make clean` 和 `make clean-rebuild` 会删除 Compose 数据卷及镜像，可能删除 PostgreSQL 数据；后者还会重新构建并启动。执行前请确认数据已备份，并确保没有其他容器正在使用共享卷。
+
+旧版 Compose 使用的项目名和数据卷可能不同。切换前请核对并备份数据库及共享卷；不要使用 `down -v` 迁移。
 
 #### 中国大陆用户访问 Docker Hub
 
@@ -187,15 +207,14 @@ https://github.com/Sec-Link/Argus-Agentic-SOC-Platform/blob/main/docs/api-overvi
 
 ```bash
 # 默认使用 Docker Hub
-make build-dev
+make build
 
 # 指定镜像仓库前缀；请将示例地址替换为实际可用的地址
-make build-dev IMAGE_REGISTRY=registry.example.com/dockerhub/library
-make build-prod IMAGE_REGISTRY=registry.example.com/dockerhub/library
+make build IMAGE_REGISTRY=registry.example.com/dockerhub/library
 
 # 也支持只更新后端或前端
-make build-backend-prod IMAGE_REGISTRY=registry.example.com/dockerhub/library
-make build-frontend-prod IMAGE_REGISTRY=registry.example.com/dockerhub/library
+make build-backend IMAGE_REGISTRY=registry.example.com/dockerhub/library
+make build-frontend IMAGE_REGISTRY=registry.example.com/dockerhub/library
 ```
 
 - 默认值为 `docker.io/library`。参数需包含实际仓库命名空间，不带 `https://` 或结尾 `/`；示例地址仅为占位符。
