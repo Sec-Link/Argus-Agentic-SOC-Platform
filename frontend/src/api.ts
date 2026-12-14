@@ -2008,20 +2008,38 @@ export async function setWorkflowScheduleActive(id: string, is_active: boolean):
   return r.data;
 }
 
-// List executions
-export async function listWorkflowExecutions(params?: {
+interface ExecutionFilters {
   workflow?: string;
   status?: string;
   start_date?: string;
   end_date?: string;
-}): Promise<WorkflowExecution[]> {
+}
+
+type ExecutionPage = { count: number; results: WorkflowExecution[] };
+type ExecutionPageParams = ExecutionFilters & { page: number; page_size?: number };
+
+export function listWorkflowExecutions(params: ExecutionPageParams): Promise<ExecutionPage>;
+export function listWorkflowExecutions(params?: ExecutionFilters): Promise<WorkflowExecution[]>;
+export async function listWorkflowExecutions(
+  params?: ExecutionFilters | ExecutionPageParams,
+): Promise<WorkflowExecution[] | ExecutionPage> {
   const qs = new URLSearchParams();
+  if (params && 'page' in params) {
+    qs.set('page', String(params.page));
+    if (params.page_size) qs.set('page_size', String(params.page_size));
+  }
   if (params?.workflow) qs.set('workflow', params.workflow);
   if (params?.status) qs.set('status', params.status);
   if (params?.start_date) qs.set('start_date', params.start_date);
   if (params?.end_date) qs.set('end_date', params.end_date);
   const suffix = qs.toString() ? `?${qs.toString()}` : '';
   const r = await client.get(`${WORKFLOWS_BASE}/executions/${suffix}`);
+  // Older servers ignore page parameters and return the complete array.
+  if (params && 'page' in params && Array.isArray(r.data)) {
+    const size = params.page_size ?? 50;
+    const offset = (params.page - 1) * size;
+    return { count: r.data.length, results: r.data.slice(offset, offset + size) };
+  }
   return r.data;
 }
 

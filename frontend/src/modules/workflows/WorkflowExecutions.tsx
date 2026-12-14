@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { isAxiosError } from 'axios';
 import {
   Card,
   Table,
@@ -100,10 +101,13 @@ const WorkflowExecutions: React.FC<WorkflowExecutionsProps> = ({ workflowId, onB
   const [detailLoading, setDetailLoading] = useState(false);
   const [filterWorkflow, setFilterWorkflow] = useState<string>(workflowId || '');
   const [filterStatus, setFilterStatus] = useState<string>('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [total, setTotal] = useState(0);
   const [logViewerVisible, setLogViewerVisible] = useState(false);
   const [logViewerExecutionId, setLogViewerExecutionId] = useState<string | null>(null);
   const executionRequestId = useRef(0);
-  const executionRequestInFlight = useRef<Promise<WorkflowExecution[]> | null>(null);
+  const executionRequestInFlight = useRef<Promise<unknown> | null>(null);
   const detailRequestId = useRef(0);
   const detailExecutionId = useRef<string | null>(null);
   const detailRequestInFlight = useRef<Promise<WorkflowExecution> | null>(null);
@@ -123,21 +127,28 @@ const WorkflowExecutions: React.FC<WorkflowExecutionsProps> = ({ workflowId, onB
     if (requestId !== executionRequestId.current) return;
 
     try {
-      const params: any = {};
-      if (filterWorkflow) params.workflow = filterWorkflow;
-      if (filterStatus) params.status = filterStatus;
-      const request = listWorkflowExecutions(params);
+      const request = listWorkflowExecutions({
+        workflow: filterWorkflow,
+        status: filterStatus,
+        page,
+        page_size: pageSize,
+      });
       executionRequestInFlight.current = request;
       const data = await request;
       if (requestId !== executionRequestId.current) return;
-      const items = Array.isArray(data) ? data : [];
+      const items = data.results;
+      setTotal(data.count);
       setExecutions(items);
       setSelectedExecution(current => {
         const updated = current && items.find(item => item.id === current.id);
         return updated ? { ...current, ...updated } : current;
       });
     } catch (err) {
-      if (!silent && requestId === executionRequestId.current) {
+      if (requestId !== executionRequestId.current) return;
+      // A filtered page can disappear while polling as runs change status.
+      if (page > 1 && isAxiosError(err) && err.response?.status === 404) {
+        setPage(1);
+      } else if (!silent) {
         message.error('Failed to load executions');
       }
     } finally {
@@ -146,7 +157,7 @@ const WorkflowExecutions: React.FC<WorkflowExecutionsProps> = ({ workflowId, onB
       }
       if (requestId === executionRequestId.current) setLoading(false);
     }
-  }, [filterWorkflow, filterStatus]);
+  }, [filterWorkflow, filterStatus, page, pageSize]);
 
   const fetchWorkflows = useCallback(async () => {
     try {
@@ -325,7 +336,7 @@ const WorkflowExecutions: React.FC<WorkflowExecutionsProps> = ({ workflowId, onB
               <Select
                 placeholder="Filter by Workflow"
                 value={filterWorkflow || undefined}
-                onChange={setFilterWorkflow}
+                onChange={value => { setFilterWorkflow(value ?? ''); setPage(1); }}
                 style={{ width: 200 }}
                 allowClear
               >
@@ -336,7 +347,7 @@ const WorkflowExecutions: React.FC<WorkflowExecutionsProps> = ({ workflowId, onB
               <Select
                 placeholder="Filter by Status"
                 value={filterStatus || undefined}
-                onChange={setFilterStatus}
+                onChange={value => { setFilterStatus(value ?? ''); setPage(1); }}
                 style={{ width: 140 }}
                 allowClear
               >
@@ -357,14 +368,22 @@ const WorkflowExecutions: React.FC<WorkflowExecutionsProps> = ({ workflowId, onB
       <Row gutter={16}>
         {/* Executions List */}
         <Col span={selectedExecution ? 14 : 24}>
-          <Card extra={<span>{executions.length} items</span>}>
+          <Card extra={<span>{total} items</span>}>
             <Table
               data-tour="wx-table"
               columns={columns}
               dataSource={executions}
               rowKey="id"
               loading={loading}
-              pagination={{ pageSize: 10 }}
+              pagination={{
+                current: page,
+                pageSize,
+                total,
+                onChange: (next, size) => {
+                  setPage(size === pageSize ? next : 1);
+                  setPageSize(size);
+                },
+              }}
               size="small"
               onRow={(record) => ({
                 onClick: () => loadExecutionDetail(record.id),

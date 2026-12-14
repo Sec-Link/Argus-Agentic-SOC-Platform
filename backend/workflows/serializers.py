@@ -647,6 +647,13 @@ class StepExecutionSerializer(SensitiveConfigRepresentationMixin, serializers.Mo
         return obj.get_duration_seconds()
 
 
+class WorkflowExecutionFilterSerializer(serializers.Serializer):
+    workflow = serializers.UUIDField(required=False, source='workflow_id')
+    status = serializers.CharField(required=False)
+    start_date = serializers.DateTimeField(required=False, source='created_at__gte')
+    end_date = serializers.DateTimeField(required=False, source='created_at__lte')
+
+
 class WorkflowExecutionListSerializer(serializers.ModelSerializer):
     """Serializer for listing workflow executions."""
     workflow_name = serializers.CharField(source='workflow.name', read_only=True)
