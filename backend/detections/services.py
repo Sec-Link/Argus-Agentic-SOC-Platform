@@ -2,18 +2,21 @@ import csv
 import difflib
 import io
 import json
+import re
 import uuid
 from itertools import zip_longest
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
+from django.db.models import Max
 
 from .models import (
     LocalDetectionDeployment,
     LocalDetectionFieldMapping,
     LocalDetectionRule,
+    LocalDetectionRuleMitreAttack,
     LocalDetectionRuleVersion,
 )
-from .sigma import build_kibana_threat_from_tags, build_rule_detail_metadata, extract_rule_id, extract_rule_meta
+from .sigma import build_kibana_threat_from_tags, build_rule_detail_metadata, extract_rule_id, extract_rule_meta, parse_mitre_attack_tags
 
 
 def user_name_from_request(request) -> str:
@@ -21,6 +24,81 @@ def user_name_from_request(request) -> str:
     if not user or not getattr(user, "is_authenticated", False):
         return ""
     return str(getattr(user, "username", "") or getattr(user, "email", "") or getattr(user, "id", "") or "")
+
+
+def _mitre_rows_from_kibana_threat(threat) -> list[dict]:
+    """Extract (tactic, technique) rows from a Kibana rule's `threat` array."""
+    rows: list[dict] = []
+    if not isinstance(threat, list):
+        return rows
+    for entry in threat:
+        if not isinstance(entry, dict):
+            continue
+        tactic = entry.get("tactic") if isinstance(entry.get("tactic"), dict) else {}
+        tactic_id = str(tactic.get("id") or "").strip().upper()
+        if not tactic_id:
+            continue
+        for technique in entry.get("technique") or []:
+            if not isinstance(technique, dict):
+                continue
+            candidates = [technique] + [
+                sub for sub in (technique.get("subtechnique") or []) if isinstance(sub, dict)
+            ]
+            for item in candidates:
+                technique_id = str(item.get("id") or "").strip().upper()
+                if technique_id:
+                    rows.append(
+                        {
+                            "tactic_id": tactic_id,
+                            "tactic_name": str(tactic.get("name") or "").strip(),
+                            "technique_id": technique_id,
+                            "technique_name": str(item.get("name") or "").strip(),
+                        }
+                    )
+    return rows
+
+
+def sync_rule_mitre_attack_mappings(rule: LocalDetectionRule, tags: list[str] | None) -> None:
+    payload = rule.payload if isinstance(rule.payload, dict) else {}
+    rows = parse_mitre_attack_tags(tags)
+    # Kibana-originated rules often carry ATT&CK only in `threat`, not in Sigma `attack.*` tags.
+    seen = {(row["tactic_id"], row["technique_id"]) for row in rows}
+    for row in _mitre_rows_from_kibana_threat(payload.get("threat")):
+        key = (row["tactic_id"], row["technique_id"])
+        if key not in seen:
+            seen.add(key)
+            rows.append(row)
+    kibana_meta = payload.get("kibana_metadata") if isinstance(payload.get("kibana_metadata"), dict) else {}
+    sigma_rule_id = str(rule.rule_uuid or "").strip()
+    kibana_rule_id = str(payload.get("kibana_rule_id") or payload.get("kibana_remote_id") or kibana_meta.get("remote_id") or "").strip()
+
+    LocalDetectionRuleMitreAttack.objects.filter(rule_id=sigma_rule_id).delete()
+    if not rows:
+        return
+    LocalDetectionRuleMitreAttack.objects.bulk_create(
+        [
+            LocalDetectionRuleMitreAttack(
+                rule_id=sigma_rule_id,
+                kibana_rule_id=kibana_rule_id,
+                tactic_id=row["tactic_id"],
+                tactic_name=row["tactic_name"],
+                technique_id=row["technique_id"],
+                technique_name=row["technique_name"],
+            )
+            for row in rows
+        ],
+        ignore_conflicts=True,
+    )
+
+def backfill_rule_mitre_mappings() -> int:
+    """Rebuild ATT&CK mapping rows for every non-deleted rule; returns the number of rules processed."""
+    count = 0
+    for rule in LocalDetectionRule.objects.filter(is_deleted=False).iterator():
+        payload = rule.payload if isinstance(rule.payload, dict) else {}
+        tags = payload.get("tags")
+        sync_rule_mitre_attack_mappings(rule, tags if isinstance(tags, list) else None)
+        count += 1
+    return count
 
 
 def append_rule_version(
@@ -31,15 +109,44 @@ def append_rule_version(
     changed_by: str,
     change_type: str,
     change_summary=None,
-) -> None:
-    LocalDetectionRuleVersion.objects.create(
-        rule=rule,
-        version=version,
-        payload=payload,
-        change_summary=change_summary or [],
-        changed_by=changed_by,
-        change_type=change_type,
-    )
+) -> int:
+    """Append a version row, self-correcting the version number.
+
+    The caller's ``rule.version`` counter can drift out of sync with the
+    version table (e.g. a prior append failed after the counter was bumped),
+    which used to raise a unique-constraint (rule_id, version) collision.
+    We derive the real next version from the table's max, honour the caller's
+    value if it's already higher, and retry on the rare concurrent conflict.
+    ``rule.version`` is synced to the value actually used and returned.
+    """
+    for _ in range(20):
+        current_max = LocalDetectionRuleVersion.objects.filter(rule=rule).aggregate(
+            m=Max('version')
+        )['m'] or 0
+        next_version = max(current_max + 1, int(version or 0))
+        try:
+            with transaction.atomic():
+                LocalDetectionRuleVersion.objects.create(
+                    rule=rule,
+                    version=next_version,
+                    payload=payload,
+                    change_summary=change_summary or [],
+                    changed_by=changed_by,
+                    change_type=change_type,
+                )
+            break
+        except IntegrityError:
+            # Another writer took this version; recompute and retry.
+            version = next_version + 1
+    else:
+        raise IntegrityError(
+            f"could not allocate a free version for rule {rule.pk} after retries"
+        )
+
+    if rule.version != next_version:
+        rule.version = next_version
+        rule.save(update_fields=['version'])
+    return next_version
 
 
 def _truncate(value, limit: int = 140) -> str:
@@ -91,7 +198,9 @@ def summarize_payload_changes(previous_payload: dict | None, next_payload: dict 
         ("name", "Rule Name"),
         ("enabled", "Enabled"),
         ("type", "Rule Type"),
-        ("query", "ES|QL Query"),
+        ("query", "Detection Query"),
+        ("esql", "ES|QL Query"),
+        ("esql_source", "ES|QL Source"),
         ("description", "Description"),
         ("kibana_metadata", "Kibana Metadata"),
     ]
@@ -136,9 +245,13 @@ def summarize_payload_changes(previous_payload: dict | None, next_payload: dict 
 
 
 def serialize_legacy_rule(rule: LocalDetectionRule) -> dict:
-    payload = dict(rule.payload or {})
-    yaml_text = payload.get("yaml") or ""
-    meta = extract_rule_meta(yaml_text)
+    payload = rule.payload if isinstance(rule.payload, dict) else {}
+    # List views must not parse the full YAML document for every rule.  Metadata
+    # is materialized when a rule is saved/imported; retain the fallback for
+    # older rows until the one-time backfill has completed.
+    meta = payload.get("list_meta") if isinstance(payload.get("list_meta"), dict) else None
+    if meta is None:
+        meta = extract_rule_meta(str(payload.get("yaml") or ""))
     kibana_meta = payload.get("kibana_metadata") if isinstance(payload.get("kibana_metadata"), dict) else {}
     return {
         "id": rule.rule_uuid,
@@ -152,8 +265,17 @@ def serialize_legacy_rule(rule: LocalDetectionRule) -> dict:
         "version": rule.version,
         "updated_at": rule.updated_at.isoformat() if rule.updated_at else None,
         "publish_status": "published" if kibana_meta.get("published") else "unpublished",
+        "splunk_publications": [
+            {'integration_name': row.integration.name, 'status': row.status, 'enabled': row.enabled,
+             'published_version': row.published_version}
+            for row in rule.splunk_publications.all()
+        ],
+        "clickstack_publications": [
+            {'integration_name': row.integration.name, 'status': row.status, 'published_version': row.published_version}
+            for row in rule.clickstack_publications.all()
+        ],
         "kibana_enabled": bool(kibana_meta.get("enabled", False)),
-        "kibana_rule_id": str(kibana_meta.get("rule_id") or ""),
+        "kibana_rule_id": str(payload.get("kibana_rule_id") or payload.get("kibana_remote_id") or kibana_meta.get("remote_id") or ""),
     }
 
 
@@ -178,6 +300,10 @@ def build_local_rule_payload(
     elastic_actions=None,
     elastic_index_patterns=None,
     kibana_metadata=None,
+    schedule_interval=None,
+    schedule_from=None,
+    esql=None,
+    esql_source=None,
 ) -> dict:
     meta = extract_rule_meta(yaml_text)
     sigma_tags = meta.get("tags") if isinstance(meta.get("tags"), list) else []
@@ -205,6 +331,14 @@ def build_local_rule_payload(
 
     payload["yaml"] = yaml_text
     payload["tags"] = sigma_tags
+    payload["list_meta"] = {
+        "title": str(meta.get("title") or "").strip(),
+        "level": str(meta.get("level") or "").strip(),
+        "status": str(meta.get("status") or "").strip(),
+        "logsource": meta.get("logsource") or "",
+        "profile": str(meta.get("profile") or "").strip(),
+        "tags": sigma_tags,
+    }
     payload["mitre_attack"] = mitre_attack
     if elastic_actions is not None:
         payload["elastic_actions"] = elastic_actions
@@ -212,6 +346,19 @@ def build_local_rule_payload(
         payload["elastic_index_patterns"] = elastic_index_patterns
     if kibana_metadata is not None:
         payload["kibana_metadata"] = kibana_metadata
+        # Published rules mirror Kibana's enabled state so dashboards and the rule list agree.
+        if isinstance(kibana_metadata, dict) and kibana_metadata.get("published") and "enabled" in kibana_metadata:
+            payload["enabled"] = bool(kibana_metadata["enabled"])
+    if schedule_interval is not None:
+        payload["schedule_interval"] = str(schedule_interval)
+    if schedule_from is not None:
+        payload["schedule_from"] = str(schedule_from)
+    if esql_source == "manual":
+        payload["esql"] = str(esql or "")
+        payload["esql_source"] = "manual"
+    elif esql_source == "autogenerated":
+        payload.pop("esql", None)
+        payload["esql_source"] = "autogenerated"
     return payload
 
 
@@ -223,6 +370,10 @@ def save_local_rule(
     elastic_actions=None,
     elastic_index_patterns=None,
     kibana_metadata=None,
+    schedule_interval=None,
+    schedule_from=None,
+    esql=None,
+    esql_source=None,
 ) -> LocalDetectionRule:
     with transaction.atomic():
         rule = LocalDetectionRule.objects.filter(rule_uuid=rule_id).first()
@@ -233,6 +384,10 @@ def save_local_rule(
             elastic_actions=elastic_actions,
             elastic_index_patterns=elastic_index_patterns,
             kibana_metadata=kibana_metadata,
+            schedule_interval=schedule_interval,
+            schedule_from=schedule_from,
+            esql=esql,
+            esql_source=esql_source,
         )
 
         if not rule:
@@ -257,11 +412,13 @@ def save_local_rule(
                 change_type="create",
                 change_summary=[{"field": "rule", "label": "Rule", "type": "created", "message": "Created rule"}],
             )
+            sync_rule_mitre_attack_mappings(rule, payload.get("tags"))
             return rule
 
         previous_payload = dict(rule.payload or {})
         rule.version += 1
         rule.payload = payload
+        rule.enabled = bool(payload.get("enabled", rule.enabled))
         rule.is_deleted = False
         rule.updated_by = actor
         rule.save()
@@ -273,11 +430,13 @@ def save_local_rule(
             change_type="update",
             change_summary=summarize_payload_changes(previous_payload, payload),
         )
+        sync_rule_mitre_attack_mappings(rule, payload.get("tags"))
         return rule
 
 
 def soft_delete_local_rule(*, rule: LocalDetectionRule, actor: str) -> None:
     with transaction.atomic():
+        LocalDetectionRuleMitreAttack.objects.filter(rule_id=rule.rule_uuid).delete()
         rule.is_deleted = True
         rule.version += 1
         rule.updated_by = actor
@@ -390,6 +549,26 @@ def import_mapping_files(*, files, actor: str) -> dict:
     skipped = 0
     results = []
 
+    def parse_index_patterns(value) -> list[str]:
+        if isinstance(value, list):
+            raw_values = value
+        else:
+            raw_values = re.split(r"[\r\n,;]+", str(value or ""))
+        patterns = []
+        seen = set()
+        for item in raw_values:
+            pattern = str(item or "").strip()
+            if pattern and pattern not in seen:
+                seen.add(pattern)
+                patterns.append(pattern)
+        return patterns
+
+    def parse_bool(raw) -> bool:
+        if isinstance(raw, bool):
+            return raw
+        value = str(raw or "").strip().lower()
+        return value in {"1", "true", "yes", "y", "on"}
+
     def upsert_row(row: dict) -> str:
         nonlocal created, updated, skipped
         profile = str(row.get("mapping_profile") or row.get("profile") or "").strip()
@@ -406,8 +585,23 @@ def import_mapping_files(*, files, actor: str) -> dict:
             "event_category": str(row.get("event_category") or row.get("event") or ""),
             "splunk_field": str(row.get("splunk") or row.get("splunk_field") or ""),
             "elastic_field": str(row.get("elastic") or row.get("elastic_field") or ""),
+            "elastic_is_multivalue": parse_bool(row.get("elastic_is_multivalue") or row.get("multivalue") or row.get("is_multivalue")),
+            "elastic_index_patterns": parse_index_patterns(row.get("elastic_index_patterns") or row.get("index_patterns") or row.get("indices")),
             "updated_by": actor,
         }
+        if "clickstack" in row or "clickstack_field" in row:
+            from .clickstack_compiler import ClickStackFieldMappingSerializer
+
+            clickstack_field = str(row.get("clickstack") or row.get("clickstack_field") or "").strip()
+            if clickstack_field:
+                from rest_framework.exceptions import ValidationError
+
+                try:
+                    ClickStackFieldMappingSerializer().run_validation({sigma_field: clickstack_field})
+                except ValidationError:
+                    skipped += 1
+                    return "skipped"
+            defaults["clickstack_field"] = clickstack_field
         obj, is_created = LocalDetectionFieldMapping.objects.update_or_create(
             mapping_profile=profile,
             sigma_field=sigma_field,
@@ -529,6 +723,9 @@ def export_mapping_bundle(*, mapping_ids: list[str] | None = None) -> dict:
             "sigma": row.sigma_field,
             "splunk": row.splunk_field,
             "elastic": row.elastic_field,
+            "clickstack": row.clickstack_field,
+            "elastic_is_multivalue": bool(row.elastic_is_multivalue),
+            "elastic_index_patterns": row.elastic_index_patterns if isinstance(row.elastic_index_patterns, list) else [],
         }
         for row in rows
     ]
@@ -543,7 +740,7 @@ def export_mapping_csv(*, mapping_ids: list[str] | None = None) -> str:
     output = io.StringIO()
     writer = csv.DictWriter(
         output,
-        fieldnames=["mapping_profile", "category", "data_source", "event_category", "sigma", "splunk", "elastic"],
+        fieldnames=["mapping_profile", "category", "data_source", "event_category", "sigma", "splunk", "elastic", "clickstack", "elastic_is_multivalue", "elastic_index_patterns"],
     )
     writer.writeheader()
     for row in rows:
@@ -556,6 +753,9 @@ def export_mapping_csv(*, mapping_ids: list[str] | None = None) -> str:
                 "sigma": row.sigma_field,
                 "splunk": row.splunk_field,
                 "elastic": row.elastic_field,
+                "clickstack": row.clickstack_field,
+                "elastic_is_multivalue": "true" if row.elastic_is_multivalue else "false",
+                "elastic_index_patterns": ", ".join(row.elastic_index_patterns if isinstance(row.elastic_index_patterns, list) else []),
             }
         )
     return output.getvalue()

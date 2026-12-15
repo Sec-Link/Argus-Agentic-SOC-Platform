@@ -1,15 +1,21 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { App, Button, Input, Modal, Space, Tabs } from "antd";
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { App, Button, Card, Collapse, Input, Modal, Select, Space, Statistic, Switch, Table, Tag, Tabs, Typography } from "antd";
+import { readSigmaTags, writeSigmaTags } from "./sigmaTags";
 
 import {
   createDetectionDeployment,
   createDetectionMapping,
   createPublishedDetectionRule,
+  syncRulesFromKibana,
   deleteDetectionRule,
   deleteDetectionMappings,
   deletePublishedDetectionRule,
   exportDetectionMappings,
   exportDetectionRules,
+  compileDetectionRule,
   getDetectionRule,
   getPublishedDetectionRule,
   getPublishedRuleVersions,
@@ -18,6 +24,7 @@ import {
   listPublishedConnectors,
   listDetectionRules,
   patchPublishedDetectionRule,
+  previewPublishedDetectionRule,
   rollbackPublishedRuleVersion,
   saveDetectionRule,
   updatePublishedDetectionRule,
@@ -28,6 +35,7 @@ import {
   type DetectionRuleItem,
 } from "services/detections";
 
+import { useGuide, type GuideStep } from "components/layout/useGuide";
 import DetectionDeployments from "./DetectionDeployments";
 import DetectionMappings from "./DetectionMappings";
 import DetectionRuleDetailView from "./DetectionRuleDetail";
@@ -54,7 +62,7 @@ type RuleRow = DetectionRuleItem & {
   kibana_rule_id?: string;
 };
 
-type LocalMapRow = { id: string | number; sigma: string; splunk: string; elastic: string; mapping_profile?: string };
+type LocalMapRow = { id: string | number; sigma: string; splunk: string; elastic: string; clickstack: string; elastic_is_multivalue?: boolean; elastic_index_patterns?: string[]; mapping_profile?: string };
 type ConnectorRow = { id: string; name: string; connector_type_id?: string };
 type KibanaMetadata = { published?: boolean; remote_id?: string; rule_id?: string; enabled?: boolean; name?: string; updated_at?: string };
 type MappingDraft = {
@@ -62,13 +70,102 @@ type MappingDraft = {
   sigma: string;
   splunk: string;
   elastic: string;
+  clickstack: string;
+  elastic_is_multivalue: boolean;
+  elastic_index_patterns: string;
   category: string;
   data_source: string;
   event_category: string;
 };
 
-export default function Detections() {
-  const { message } = App.useApp();
+type RiskFieldConfig = { field: string; type: string };
+
+const GUIDE_STEPS: GuideStep[] = [
+  {
+    selector: '[data-node-key="rules"]',
+    title: "1. Rule Library",
+    description: "Detection rules are written in Sigma and published to Kibana or Splunk. Use the tabs to move between the Rule Library, Field Mappings and Publish History.",
+    placement: "bottom",
+  },
+  {
+    selector: '[data-tour="dt-filters"]',
+    title: "2. Find rules",
+    description: "Search by name, tag or data source, and narrow the list by product, severity and status. Reset clears all filters.",
+    placement: "bottom",
+  },
+  {
+    selector: '[data-tour="dt-new"]',
+    title: "3. Add rules",
+    description: "New Rule opens a Sigma YAML editor. You can also import a rule from a GitHub raw URL or Upload files or a folder of .yml rules.",
+    placement: "bottom",
+  },
+  {
+    selector: '[data-tour="dt-sync"]',
+    title: "4. Sync with Kibana",
+    description: "Pulls the enabled state of published rules from Kibana so the library, the rule list and the dashboard agree.",
+    placement: "bottom",
+  },
+  {
+    selector: '[data-tour="dt-table"]',
+    title: "5. Rule list",
+    description: "Each row shows severity, status, log source and whether the rule is published to Elastic and Splunk. Click a row to open its details.",
+    placement: "top",
+  },
+  {
+    selector: '[data-tour="dt-target"]',
+    title: "6. Choose a target",
+    description: "Switch between Elastic and Splunk to see the publishing controls for that platform.",
+    placement: "bottom",
+  },
+  {
+    selector: '[data-tour="dt-publish"]',
+    title: "7. Publish to Kibana",
+    description: "Compiles the Sigma rule using your field mappings and creates it in Kibana. Use Preview in Kibana first to check the generated rule.",
+    placement: "bottom",
+  },
+  {
+    selector: '[data-node-key="risk"]',
+    title: "9. Risk object fields",
+    description: "In the Risk objects tab, choose which ECS fields become risk objects when this rule's alerts are ingested, and map source fields to ECS aliases. Click Save to keep changes.",
+    placement: "bottom",
+  },
+  {
+    selector: '[data-node-key="publish"]',
+    title: "8. Manage the Kibana rule",
+    description: "The Publish & schedule tab holds the Kibana rule (enable, disable, preview, delete) and how often it runs.",
+    placement: "bottom",
+  },
+  {
+    selector: '[data-tour="dt-splunk-actions"]',
+    title: "10. Publish to Splunk",
+    description: "Save the configuration, compile the SPL, then publish. Splunk rules are published disabled, and you enable them afterwards.",
+    placement: "top",
+  },
+  {
+    selector: '[data-node-key="mappings"]',
+    title: "11. Field Mappings",
+    description: "Mappings translate Sigma field names into Splunk and Elastic ECS fields per mapping profile. Rules need them to compile correctly.",
+    placement: "bottom",
+  },
+  {
+    selector: '[data-tour="dt-map-actions"]',
+    title: "12. Manage mappings",
+    description: "Create a mapping, upload JSON or CSV files (a CSV template is available), export them, or delete selected rows.",
+    placement: "bottom",
+  },
+  {
+    selector: '[data-node-key="deployments"]',
+    title: "13. Publish History",
+    description: "A log of every publish attempt with its status and message, useful for troubleshooting failed deployments.",
+    placement: "bottom",
+  },
+];
+
+export default function Detections({ initialRuleId }: { initialRuleId?: string } = {}) {
+  const { message, modal } = App.useApp();
+  const router = useRouter();
+  const DETECTION_BASE = "/settings/detection";
+  const guide = useGuide(GUIDE_STEPS);
 
   const [topTab, setTopTab] = useState("rules");
   const [rules, setRules] = useState<RuleRow[]>([]);
@@ -87,22 +184,33 @@ export default function Detections() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [editorId, setEditorId] = useState("");
   const [editorYaml, setEditorYaml] = useState("");
-  const [elasticActionsText, setElasticActionsText] = useState("[]");
   const [elasticIndexPatternsText, setElasticIndexPatternsText] = useState("");
-  const [connectors, setConnectors] = useState<ConnectorRow[]>([]);
-  const [connectorDraftId, setConnectorDraftId] = useState<string>("");
-  const [selectedActionIndex, setSelectedActionIndex] = useState<number>(0);
+  const [esqlText, setEsqlText] = useState("");
+  const [esqlSource, setEsqlSource] = useState<"autogenerated" | "manual">("autogenerated");
+  const [elasticActionsText, setElasticActionsText] = useState("[]");
+  const [connectorDraftId, setConnectorDraftId] = useState("");
+  const [selectedActionIndex, setSelectedActionIndex] = useState(0);
   const [selectedActionParamsText, setSelectedActionParamsText] = useState("{}");
+  const [scheduleInterval, setScheduleInterval] = useState("1m");
+  const [scheduleFrom, setScheduleFrom] = useState("now-16m");
+  const [connectors, setConnectors] = useState<ConnectorRow[]>([]);
   const [kibanaMetadata, setKibanaMetadata] = useState<KibanaMetadata>({});
+  const [rulePreviewOpen, setRulePreviewOpen] = useState(false);
+  const [rulePreviewLoading, setRulePreviewLoading] = useState(false);
+  const [rulePreviewResult, setRulePreviewResult] = useState<any>(null);
 
   const [maps, setMaps] = useState<LocalMapRow[]>([]);
   const [selectedMappingIds, setSelectedMappingIds] = useState<React.Key[]>([]);
   const [mappingModalOpen, setMappingModalOpen] = useState(false);
+  const [editingMappingId, setEditingMappingId] = useState<string | number | null>(null);
   const [mappingDraft, setMappingDraft] = useState<MappingDraft>({
     mapping_profile: "",
     sigma: "",
     splunk: "",
     elastic: "",
+    clickstack: "",
+    elastic_is_multivalue: false,
+    elastic_index_patterns: "",
     category: "",
     data_source: "",
     event_category: "",
@@ -111,6 +219,14 @@ export default function Detections() {
   const [githubUrl, setGithubUrl] = useState("");
   const [uploading, setUploading] = useState(false);
   const [mappingUploading, setMappingUploading] = useState(false);
+
+  // --- Risk Object Config ---
+  type RiskFieldConfig = { field: string; type: string };
+  type RiskAliasConfig = { source: string; ecs: string };
+  const [riskFields, setRiskFields] = useState<RiskFieldConfig[]>([]);
+  const [riskAliases, setRiskAliases] = useState<RiskAliasConfig[]>([]);
+  const [riskEnabled, setRiskEnabled] = useState(true);
+  const [globalRiskFields, setGlobalRiskFields] = useState<RiskFieldConfig[]>([]);
 
   const downloadJson = (fileName: string, data: any) => {
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json;charset=utf-8" });
@@ -160,6 +276,9 @@ export default function Detections() {
           sigma: String(row.sigma || ""),
           splunk: String(row.splunk || ""),
           elastic: String(row.elastic || ""),
+          clickstack: String(row.clickstack || ""),
+          elastic_is_multivalue: Boolean(row.elastic_is_multivalue),
+          elastic_index_patterns: Array.isArray(row.elastic_index_patterns) ? row.elastic_index_patterns.map((item: any) => String(item || "").trim()).filter(Boolean) : [],
           mapping_profile: String(row.mapping_profile || ""),
           category: String(row.category || ""),
           data_source: String(row.data_source || ""),
@@ -192,25 +311,31 @@ export default function Detections() {
 
   const loadDetail = async (id: string) => {
     const nextDetail = await getDetectionRule(id);
-    const actions = Array.isArray(nextDetail?.payload?.elastic_actions) ? nextDetail.payload?.elastic_actions : [];
-    const profiles = Array.isArray(nextDetail?.compiled?.profiles) ? nextDetail.compiled?.profiles : [];
-    const fallbackProfile = profiles[0] || String(nextDetail?.meta?.profile || "");
     const indexPatterns =
-      Array.isArray(nextDetail?.payload?.elastic_index_patterns) && nextDetail.payload?.elastic_index_patterns.length
-        ? nextDetail.payload.elastic_index_patterns
-        : guessElasticIndexPatternsFromProfile(fallbackProfile);
+      Array.isArray(nextDetail?.compiled?.elastic_index_patterns) && nextDetail.compiled.elastic_index_patterns.length
+        ? nextDetail.compiled.elastic_index_patterns
+        : Array.isArray(nextDetail?.payload?.elastic_index_patterns) && nextDetail.payload?.elastic_index_patterns.length
+          ? nextDetail.payload.elastic_index_patterns
+          : [];
 
     setSelectedId(id);
     setDetail(nextDetail);
-    setElasticActionsText(formatJson(actions));
+    loadRiskConfig(id);
     setElasticIndexPatternsText(indexPatterns.join("\n"));
+    setEsqlText(String(nextDetail?.compiled?.esql || nextDetail?.payload?.esql || "*"));
+    setEsqlSource(nextDetail?.compiled?.esql_source === "manual" || nextDetail?.payload?.esql_source === "manual" ? "manual" : "autogenerated");
+    const rulePayload = nextDetail?.payload || {};
+    const actions = Array.isArray(rulePayload.elastic_actions) ? rulePayload.elastic_actions : [];
+    setElasticActionsText(formatJson(actions));
+    setSelectedActionIndex(0);
+    setSelectedActionParamsText(formatJson(actions[0]?.params || {}));
+    setScheduleInterval(String(rulePayload.schedule_interval || rulePayload.interval || "1m"));
+    setScheduleFrom(String(rulePayload.schedule_from || rulePayload.from || "now-16m"));
     setKibanaMetadata(
       nextDetail?.payload?.kibana_metadata && typeof nextDetail.payload.kibana_metadata === "object"
         ? nextDetail.payload.kibana_metadata
         : {},
     );
-    setSelectedActionIndex(0);
-    setSelectedActionParamsText(formatJson(actions[0]?.params || {}));
     try {
       const publishedVersions = await getPublishedRuleVersions(id);
       setVersions(Array.isArray(publishedVersions?.data) ? publishedVersions.data : []);
@@ -219,12 +344,71 @@ export default function Detections() {
     }
   };
 
+  const loadGlobalRiskConfig = useCallback(async () => {
+    try {
+      const res = await fetch('/api/v1/risk/global-config/', {
+        headers: { Authorization: `Token ${localStorage.getItem('siem_access_token') || ''}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setGlobalRiskFields(Array.isArray(data.risk_object_fields) ? data.risk_object_fields : []);
+      }
+    } catch { /* non-fatal */ }
+  }, []);
+
+  const loadRiskConfig = useCallback(async (ruleUuid: string) => {
+    try {
+      const res = await fetch(`/api/v1/risk/rule-config/?rule_uuid=${encodeURIComponent(ruleUuid)}`, {
+        headers: { Authorization: `Token ${localStorage.getItem('siem_access_token') || ''}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setRiskFields(Array.isArray(data.risk_object_fields) ? data.risk_object_fields : []);
+        setRiskAliases(Array.isArray(data.field_aliases) ? data.field_aliases : []);
+        setRiskEnabled(data.enabled !== false);
+      }
+    } catch {
+      setRiskFields([]);
+    }
+  }, []);
+
+  const saveRiskConfig = async (ruleUuid: string) => {
+    try {
+      await fetch('/api/v1/risk/rule-config/', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Token ${localStorage.getItem('siem_access_token') || ''}`,
+        },
+        body: JSON.stringify({ rule_uuid: ruleUuid, risk_object_fields: riskFields, field_aliases: riskAliases, enabled: riskEnabled }),
+      });
+      message.success('Risk object configuration saved');
+    } catch {
+      message.error('Failed to save risk configuration');
+    }
+  };
+
   useEffect(() => {
     loadRules();
     loadMappings();
     loadDeployments();
     loadConnectors();
+    loadGlobalRiskConfig();
   }, []);
+
+  // Deep link from other modules (e.g. the Alerts "Detection Rule" quick link).
+  // Supports both the dedicated route /detections/rules/<rule_uuid> (via the
+  // initialRuleId prop) and /settings/detection?rule=<rule_uuid> (query param).
+  useEffect(() => {
+    const queryParam = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("rule") : null;
+    const ruleParam = initialRuleId || queryParam;
+    if (!ruleParam) return;
+    setTopTab("rules");
+    loadDetail(ruleParam).catch(() => {
+      message.error("Failed to load detection rule");
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialRuleId]);
 
   const filteredRules = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -278,36 +462,122 @@ export default function Detections() {
     }
   };
 
-  const publish = async () => {
+  const scheduleConfigurationPayload = () => ({
+    schedule_interval: scheduleInterval,
+    schedule_from: scheduleFrom,
+  });
+
+  const esqlConfigurationPayload = (source: "autogenerated" | "manual" = esqlSource) => (
+    source === "manual"
+      ? { esql: esqlText, esql_source: "manual" }
+      : { esql_source: "autogenerated" }
+  );
+
+  const validateSchedule = () => {
+    if (!/^[1-9]\d*[smhd]$/.test(scheduleInterval)) {
+      throw new Error("Run every must use a value such as 1m, 5m, or 1h");
+    }
+    if (!/^now-[1-9]\d*[smhd]$/.test(scheduleFrom)) {
+      throw new Error("Lookback must use a value such as now-16m or now-1h");
+    }
+  };
+
+  const buildKibanaRulePayload = () => {
     if (!selectedId || !detail) return;
 
     const meta = detail.meta || {};
     const compiled = detail.compiled || {};
+    const compiledLanguage = String(compiled.language || (compiled.lucene ? "lucene" : "esql")).toLowerCase();
     const indexPatterns = parseIndexPatterns(elasticIndexPatternsText);
-    const query = applyIndexPatternsToEsql(compiled.esql || "*", indexPatterns);
+    const query =
+      compiledLanguage === "lucene"
+        ? String(compiled.lucene || "*")
+        : applyIndexPatternsToEsql(esqlText || compiled.esql || "*", indexPatterns);
+    const ruleType = compiledLanguage === "lucene" ? "query" : "esql";
+    const ruleLanguage = compiledLanguage === "lucene" ? "lucene" : "esql";
+
+    validateSchedule();
+    const riskScore = Number(detail?.payload?.risk_score ?? 50);
+    const actions = enrichElasticActions(dedupeElasticActions(parseElasticActions(elasticActionsText)), connectors);
+    const sigmaTags = Array.isArray(meta.tags) ? meta.tags.map((item) => String(item || "").trim()).filter(Boolean) : [];
+    return {
+      name: meta.title || selectedId,
+      type: ruleType,
+      rule_id: selectedId,
+      // New rules start disabled; re-publishing keeps whatever state the Kibana rule already has.
+      enabled: kibanaMetadata.published ? Boolean(kibanaMetadata.enabled) : false,
+      severity: meta.level || "low",
+      risk_score: Number.isFinite(riskScore) ? Math.max(0, Math.min(100, riskScore)) : 50,
+      description: meta.description || meta.title || selectedId,
+      index: indexPatterns,
+      query,
+      language: ruleLanguage,
+      tags: Array.from(new Set([
+        "sigma",
+        ruleLanguage,
+        ...(compiled.risk_incident?.enabled ? ["argus-risk-incident"] : []),
+        ...sigmaTags,
+      ])),
+      actions,
+      interval: scheduleInterval,
+      from: scheduleFrom,
+      to: "now",
+    };
+  };
+
+  const buildKibanaPreviewPayload = () => {
+    const payload = buildKibanaRulePayload();
+    if (!payload) return;
+    return {
+      ...payload,
+      required_fields: [],
+      author: [],
+      exceptions_list: [],
+      false_positives: [],
+      references: [],
+      risk_score_mapping: [],
+      severity_mapping: [],
+      max_signals: 100,
+      setup: "",
+      license: "",
+      response_actions: [],
+      enabled: true,
+      meta: { kibana_siem_app_url: "" },
+      invocationCount: 60,
+      timeframeEnd: new Date().toISOString(),
+    };
+  };
+
+  const previewRule = async () => {
+    if (!selectedId || !detail) return;
+    setRulePreviewLoading(true);
+    try {
+      const payload = buildKibanaPreviewPayload();
+      if (!payload) return;
+      const result = await previewPublishedDetectionRule(payload);
+      setRulePreviewResult(result);
+      setRulePreviewOpen(true);
+      message.success("Kibana rule preview completed");
+    } catch (e: any) {
+      message.error(e?.response?.data?.detail || e?.message || "Kibana rule preview failed");
+    } finally {
+      setRulePreviewLoading(false);
+    }
+  };
+
+  const publish = async () => {
+    if (!selectedId || !detail) return;
 
     try {
-      const normalizedActions = dedupeElasticActions(parseElasticActions(elasticActionsText));
-      const actions = enrichElasticActions(normalizedActions, connectors);
-      const sigmaTags = Array.isArray(meta.tags) ? meta.tags.map((item) => String(item || "").trim()).filter(Boolean) : [];
-      const payload = {
-        name: meta.title || selectedId,
-        type: "esql",
-        rule_id: selectedId,
-        enabled: false,
-        severity: meta.level || "low",
-        description: meta.description || meta.title || selectedId,
-        index: indexPatterns,
-        query,
-        language: "esql",
-        tags: Array.from(new Set(["sigma", "esql", ...sigmaTags])),
-        actions,
-      };
+      const payload = buildKibanaRulePayload();
+      if (!payload) return;
+      const actions = Array.isArray(payload.actions) ? payload.actions : [];
+      const indexPatterns = Array.isArray(payload.index) ? payload.index : [];
 
       let publishedRule: any;
       try {
         const full = await getPublishedDetectionRule(selectedId);
-        const { rule_id: _ruleId, ...fullWithoutRuleId } = full || {};
+        const { id: _id, rule_id: _ruleId, kibana_rule_id: _kibanaRuleId, ...fullWithoutRuleId } = full || {};
         publishedRule = await updatePublishedDetectionRule(selectedId, { ...fullWithoutRuleId, ...payload, id: selectedId });
       } catch (e: any) {
         if (e?.response?.status === 404 || e?.response?.data?.status_code === 404) {
@@ -319,18 +589,20 @@ export default function Detections() {
 
       const nextMetadata: KibanaMetadata = {
         published: true,
-        remote_id: String(publishedRule?.id || selectedId || ""),
-        rule_id: String(publishedRule?.rule_id || selectedId),
+        remote_id: String(publishedRule?.kibana_rule_id || selectedId || ""),
+        rule_id: String(selectedId),
         enabled: Boolean(publishedRule?.enabled ?? payload.enabled),
         name: String(publishedRule?.name || payload.name || ""),
         updated_at: new Date().toISOString(),
       };
       await saveDetectionRule(selectedId, detail.yaml || "", {
-        elastic_actions: normalizedActions,
+        ...scheduleConfigurationPayload(),
+        ...esqlConfigurationPayload(),
+        elastic_actions: actions,
         elastic_index_patterns: indexPatterns,
         kibana_metadata: nextMetadata,
       });
-      setElasticActionsText(formatJson(normalizedActions));
+      setTagsUnpublishedFor((cur) => (cur === selectedId ? null : cur));
       setKibanaMetadata(nextMetadata);
 
       await recordDeployment({
@@ -338,13 +610,23 @@ export default function Detections() {
         target: "elastic-dev",
         action: "publish",
         status: "success",
-        remote_id: String(publishedRule?.id || ""),
-        remote_rule_id: String(publishedRule?.rule_id || selectedId),
+        remote_id: String(publishedRule?.kibana_rule_id || selectedId),
+        remote_rule_id: String(publishedRule?.kibana_rule_id || selectedId),
         payload,
       });
       await loadRules();
       await loadDetail(selectedId);
       message.success("Published to Kibana");
+      if (!nextMetadata.enabled) {
+        modal.confirm({
+          title: "Rule published but not enabled",
+          content:
+            "This rule is saved in Kibana as disabled, so it will not run or count toward detection coverage. Enable it now?",
+          okText: "Enable now",
+          cancelText: "Later",
+          onOk: () => syncKibanaEnabled(true, nextMetadata),
+        });
+      }
     } catch (e: any) {
       await recordDeployment({
         rule_id: selectedId,
@@ -411,6 +693,8 @@ export default function Detections() {
     try {
       const normalizedActions = dedupeElasticActions(parseElasticActions(elasticActionsText));
       await saveDetectionRule(editorId.trim(), editorYaml, {
+        ...scheduleConfigurationPayload(),
+        esql_source: "autogenerated",
         elastic_actions: normalizedActions,
         elastic_index_patterns: parseIndexPatterns(elasticIndexPatternsText),
         kibana_metadata: kibanaMetadata,
@@ -419,6 +703,10 @@ export default function Detections() {
       setEditorOpen(false);
       await loadRules();
       await loadDetail(editorId.trim());
+      setEsqlSource("autogenerated");
+      if (riskFields.some((f) => f.field.trim())) {
+        await saveRiskConfig(editorId.trim());
+      }
     } catch (e: any) {
       message.error(e?.response?.data?.detail || e?.message || "Failed to save rule");
     }
@@ -429,6 +717,8 @@ export default function Detections() {
     try {
       const normalizedActions = dedupeElasticActions(parseElasticActions(elasticActionsText));
       await saveDetectionRule(selectedId, detail.yaml || "", {
+        ...scheduleConfigurationPayload(),
+        ...esqlConfigurationPayload(),
         elastic_actions: normalizedActions,
         elastic_index_patterns: parseIndexPatterns(elasticIndexPatternsText),
         kibana_metadata: kibanaMetadata,
@@ -441,26 +731,146 @@ export default function Detections() {
     }
   };
 
-  const syncKibanaEnabled = async (enabled: boolean) => {
+  // Rule whose tags were edited locally after being published; cleared once re-published (session-only).
+  const [tagsUnpublishedFor, setTagsUnpublishedFor] = useState<string | null>(null);
+
+  const saveRuleTags = async (tags: string[]) => {
     if (!selectedId || !detail) return;
-    const remoteId = String(kibanaMetadata.remote_id || "").trim();
+    try {
+      await saveDetectionRule(selectedId, writeSigmaTags(detail.yaml || "", tags), {
+        ...scheduleConfigurationPayload(),
+        ...esqlConfigurationPayload(),
+        elastic_actions: dedupeElasticActions(parseElasticActions(elasticActionsText)),
+        elastic_index_patterns: parseIndexPatterns(elasticIndexPatternsText),
+        kibana_metadata: kibanaMetadata,
+      });
+      await loadDetail(selectedId);
+      await loadRules();
+      if (kibanaMetadata.published) setTagsUnpublishedFor(selectedId);
+      message.success("Tags saved; publish to sync them to Kibana");
+    } catch (e: any) {
+      message.error(e?.response?.data?.detail || e?.message || "Failed to save tags");
+    }
+  };
+
+  const saveSchedule = async () => {
+    if (!selectedId || !detail) return;
+    try {
+      validateSchedule();
+      await saveDetectionRule(selectedId, detail.yaml || "", {
+        ...scheduleConfigurationPayload(),
+        ...esqlConfigurationPayload(),
+        elastic_actions: dedupeElasticActions(parseElasticActions(elasticActionsText)),
+        elastic_index_patterns: parseIndexPatterns(elasticIndexPatternsText),
+        kibana_metadata: kibanaMetadata,
+      });
+      await loadDetail(selectedId);
+      message.success("Detection schedule saved; publish to sync it to Kibana");
+    } catch (e: any) {
+      message.error(e?.response?.data?.detail || e?.message || "Failed to save detection schedule");
+    }
+  };
+
+  const saveEsql = async () => {
+    if (!selectedId || !detail) return;
+    if (!esqlText.trim()) {
+      message.error("ES|QL query is required");
+      return;
+    }
+    try {
+      await saveDetectionRule(selectedId, detail.yaml || "", {
+        ...scheduleConfigurationPayload(),
+        esql: esqlText,
+        esql_source: "manual",
+        elastic_actions: dedupeElasticActions(parseElasticActions(elasticActionsText)),
+        elastic_index_patterns: parseIndexPatterns(elasticIndexPatternsText),
+        kibana_metadata: kibanaMetadata,
+      });
+      setEsqlSource("manual");
+      await loadDetail(selectedId);
+      message.success("ES|QL saved as manual");
+    } catch (e: any) {
+      message.error(e?.response?.data?.detail || e?.message || "Failed to save ES|QL");
+    }
+  };
+
+  const regenerateEsqlFromSigma = async () => {
+    if (!selectedId || !detail) return;
+    try {
+      const compiled = await compileDetectionRule(detail.yaml || "");
+      const nextEsql = String(compiled?.esql || "").trim();
+      if (!nextEsql) {
+        throw new Error(compiled?.error || "Sigma did not compile to ES|QL");
+      }
+      await saveDetectionRule(selectedId, detail.yaml || "", {
+        ...scheduleConfigurationPayload(),
+        esql: nextEsql,
+        esql_source: "autogenerated",
+        elastic_actions: dedupeElasticActions(parseElasticActions(elasticActionsText)),
+        elastic_index_patterns: parseIndexPatterns(elasticIndexPatternsText),
+        kibana_metadata: kibanaMetadata,
+      });
+      setEsqlText(nextEsql);
+      setEsqlSource("autogenerated");
+      await loadDetail(selectedId);
+      message.success("ES|QL regenerated from Sigma");
+    } catch (e: any) {
+      message.error(e?.response?.data?.detail || e?.message || "Failed to regenerate ES|QL from Sigma");
+    }
+  };
+
+  const [syncingKibana, setSyncingKibana] = useState(false);
+  const handleSyncFromKibana = () => {
+    modal.confirm({
+      title: "Sync with Kibana?",
+      content:
+        "Kibana is treated as the source of truth. Enabled state of published rules is overwritten, and rules no longer found in Kibana are marked unpublished and disabled (not deleted). Each change is recorded in the rule's version history.",
+      okText: "Sync",
+      cancelText: "Cancel",
+      onOk: runSyncFromKibana,
+    });
+  };
+
+  const runSyncFromKibana = async () => {
+    setSyncingKibana(true);
+    try {
+      const r = await syncRulesFromKibana();
+      await loadRules();
+      if (selectedId) await loadDetail(selectedId);
+      message.success(
+        `Synced with Kibana: ${r.enabled_changed} state change(s), ${r.marked_unpublished} no longer in Kibana, ${r.unchanged} unchanged`,
+      );
+    } catch (e: any) {
+      message.error(e?.response?.data?.detail || e?.message || "Failed to sync with Kibana");
+    } finally {
+      setSyncingKibana(false);
+    }
+  };
+
+  const syncKibanaEnabled = async (enabled: boolean, metaOverride?: KibanaMetadata) => {
+    if (!selectedId || !detail) return;
+    const km = metaOverride ?? kibanaMetadata; // callers right after publish pass fresh metadata (state may be stale)
+    const remoteId = String(km.remote_id || "").trim();
     if (!remoteId) {
       message.error("The Kibana rule has not been published yet");
       return;
     }
     try {
-      const full = await getPublishedDetectionRule(remoteId);
-      const updated = await patchPublishedDetectionRule(remoteId, { ...full, enabled });
+      const full = await getPublishedDetectionRule(selectedId);
+      const { id: _id, rule_id: _ruleId, kibana_rule_id: _kibanaRuleId, ...fullForUpdate } = full || {};
+      const updated = await patchPublishedDetectionRule(selectedId, { ...fullForUpdate, enabled });
       const nextMetadata: KibanaMetadata = {
-        ...kibanaMetadata,
+        ...km,
         published: true,
-        remote_id: String(updated?.id || remoteId),
-        rule_id: String(updated?.rule_id || kibanaMetadata.rule_id || selectedId),
+        remote_id: String(updated?.kibana_rule_id || remoteId),
+        rule_id: String(km.rule_id || selectedId),
         enabled: Boolean(updated?.enabled),
-        name: String(updated?.name || kibanaMetadata.name || detail.meta?.title || selectedId),
+        name: String(updated?.name || km.name || detail.meta?.title || selectedId),
         updated_at: new Date().toISOString(),
       };
       await saveDetectionRule(selectedId, detail.yaml || "", {
+        ...scheduleConfigurationPayload(),
+        ...esqlConfigurationPayload(),
         elastic_actions: dedupeElasticActions(parseElasticActions(elasticActionsText)),
         elastic_index_patterns: parseIndexPatterns(elasticIndexPatternsText),
         kibana_metadata: nextMetadata,
@@ -471,8 +881,8 @@ export default function Detections() {
         target: "elastic-dev",
         action: enabled ? "enable" : "disable",
         status: "success",
-        remote_id: String(updated?.id || remoteId),
-        remote_rule_id: String(updated?.rule_id || selectedId),
+        remote_id: String(updated?.kibana_rule_id || remoteId),
+        remote_rule_id: String(updated?.kibana_rule_id || remoteId),
       });
       await loadRules();
       await loadDetail(selectedId);
@@ -497,7 +907,7 @@ export default function Detections() {
       return;
     }
     try {
-      await deletePublishedDetectionRule(remoteId);
+      await deletePublishedDetectionRule(selectedId);
       const nextMetadata: KibanaMetadata = {
         published: false,
         remote_id: "",
@@ -507,6 +917,8 @@ export default function Detections() {
         updated_at: new Date().toISOString(),
       };
       await saveDetectionRule(selectedId, detail.yaml || "", {
+        ...scheduleConfigurationPayload(),
+        ...esqlConfigurationPayload(),
         elastic_actions: dedupeElasticActions(parseElasticActions(elasticActionsText)),
         elastic_index_patterns: parseIndexPatterns(elasticIndexPatternsText),
         kibana_metadata: nextMetadata,
@@ -518,7 +930,7 @@ export default function Detections() {
         action: "delete",
         status: "success",
         remote_id: remoteId,
-        remote_rule_id: String(kibanaMetadata.rule_id || selectedId),
+        remote_rule_id: String(remoteId),
       });
       await loadRules();
       await loadDetail(selectedId);
@@ -655,19 +1067,28 @@ export default function Detections() {
 
   const handleCreateMapping = async () => {
     try {
-      await createDetectionMapping(mappingDraft);
+      await createDetectionMapping({
+        ...(editingMappingId !== null ? { id: editingMappingId } : {}),
+        ...mappingDraft,
+        elastic_index_patterns: parseIndexPatterns(mappingDraft.elastic_index_patterns),
+      });
       setMappingModalOpen(false);
+      const wasEditing = editingMappingId !== null;
+      setEditingMappingId(null);
       setMappingDraft({
         mapping_profile: "",
         sigma: "",
         splunk: "",
         elastic: "",
+        clickstack: "",
+        elastic_is_multivalue: false,
+        elastic_index_patterns: "",
         category: "",
         data_source: "",
         event_category: "",
       });
       await loadMappings();
-      message.success("Mapping created");
+      message.success(wasEditing ? "Mapping updated" : "Mapping created");
     } catch (e: any) {
       message.error(e?.response?.data?.detail || e?.message || "Create mapping failed");
     }
@@ -675,9 +1096,9 @@ export default function Detections() {
 
   const handleDownloadMappingTemplate = () => {
     const lines = [
-      "mapping_profile,category,data_source,event_category,sigma,splunk,elastic",
-      'aws_cloudtrail,,,,"eventName","","event.action"',
-      'aws_cloudtrail,,,,"sourceIPAddress","","source.ip"',
+      "mapping_profile,category,data_source,event_category,sigma,splunk,elastic,clickstack,elastic_is_multivalue,elastic_index_patterns",
+      'aws_cloudtrail,,,,"eventName","","event.action","LogAttributes.eventName","false","logs-aws.cloudtrail-*"',
+      'aws_cloudtrail,,,,"sourceIPAddress","","source.ip","LogAttributes.sourceIPAddress","false","logs-aws.cloudtrail-*"',
     ];
     downloadText("detection-mappings-template.csv", lines.join("\n"), "text/csv;charset=utf-8");
     message.success("CSV template downloaded");
@@ -685,9 +1106,12 @@ export default function Detections() {
 
   return (
     <>
+      {guide}
       <Tabs
         activeKey={topTab}
-        onChange={setTopTab}
+        onChange={(key) => setTopTab(key)}
+        // Clicking "Rule Library" while a rule is open goes back to the list (antd does not fire onChange for the active tab).
+        onTabClick={(key) => { if (key === "rules" && selectedId) router.push(DETECTION_BASE); }}
         items={[
           {
             key: "rules",
@@ -695,6 +1119,8 @@ export default function Detections() {
             children: selectedId && detail ? (
               <DetectionRuleDetailView
                 detail={detail}
+                onSplunkChanged={async () => { await loadDeployments(); await loadRules(); }}
+                onClickStackChanged={async () => { await loadDeployments(); await loadRules(); }}
                 detailTab={detailTab}
                 versions={versions}
                 connectors={connectors}
@@ -703,16 +1129,19 @@ export default function Detections() {
                 selectedActionParamsText={selectedActionParamsText}
                 elasticActionsText={elasticActionsText}
                 elasticIndexPatternsText={elasticIndexPatternsText}
+                esqlText={esqlText}
+                esqlSource={esqlSource}
+                scheduleInterval={scheduleInterval}
+                scheduleFrom={scheduleFrom}
                 kibanaMetadata={kibanaMetadata}
-                onBack={() => {
-                  setSelectedId("");
-                  setDetail(null);
-                }}
+                rulePreviewLoading={rulePreviewLoading}
+                onBack={() => router.push(DETECTION_BASE)}
                 onEdit={() => {
                   setEditorId(selectedId);
                   setEditorYaml(detail.yaml || "");
                   setEditorOpen(true);
                 }}
+                onPreview={previewRule}
                 onPublish={publish}
                 onSetDetailTab={setDetailTab}
                 onRollbackVersion={async (version) => {
@@ -720,7 +1149,33 @@ export default function Detections() {
                   await loadDetail(selectedId);
                   message.success(`Rolled back to v${version}`);
                 }}
+                riskFields={riskFields}
+                riskAliases={riskAliases}
+                riskEnabled={riskEnabled}
+                globalRiskFields={globalRiskFields}
+                onSetRiskFields={setRiskFields}
+                onSetRiskAliases={(aliases) => {
+                  setRiskAliases(aliases);
+                  // Auto-add ECS target fields to riskFields so the user doesn't need two steps
+                  const ecsTargets = aliases.map((a) => a.ecs).filter(Boolean);
+                  if (ecsTargets.length > 0) {
+                    setRiskFields((prev) => {
+                      const existing = new Set(prev.map((f) => f.field));
+                      const toAdd = ecsTargets.filter((e) => !existing.has(e));
+                      if (toAdd.length === 0) return prev;
+                      const typeMap: Record<string, string> = { 'host.name': 'host', 'host.id': 'host', 'user.name': 'user', 'user.id': 'user', 'source.ip': 'ip', 'destination.ip': 'ip', 'file.hash.sha256': 'hash' };
+                      return [...prev, ...toAdd.map((f) => ({ field: f, type: typeMap[f] || 'other' }))];
+                    });
+                  }
+                }}
+                onSetRiskEnabled={setRiskEnabled}
+                onSaveRiskConfig={() => saveRiskConfig(selectedId)}
+                onSaveTags={saveRuleTags}
+                tagsUnpublished={tagsUnpublishedFor === selectedId}
                 onSaveElasticActions={saveElasticActions}
+                onSaveSchedule={saveSchedule}
+                onSaveEsql={saveEsql}
+                onRegenerateEsqlFromSigma={regenerateEsqlFromSigma}
                 onSyncKibanaEnabled={syncKibanaEnabled}
                 onDeleteKibanaRule={deleteKibanaRule}
                 onSetConnectorDraftId={setConnectorDraftId}
@@ -731,6 +1186,12 @@ export default function Detections() {
                 onSetSelectedActionParamsText={setSelectedActionParamsText}
                 onElasticActionsTextChange={handleElasticActionsTextChange}
                 onSetElasticIndexPatternsText={setElasticIndexPatternsText}
+                onSetEsqlText={(value) => {
+                  setEsqlText(value);
+                  setEsqlSource("manual");
+                }}
+                onSetScheduleInterval={setScheduleInterval}
+                onSetScheduleFrom={setScheduleFrom}
               />
             ) : (
               <DetectionRuleList
@@ -755,9 +1216,11 @@ export default function Detections() {
                 setGithubUrl={setGithubUrl}
                 onReload={loadRules}
                 onDeleteSelected={deleteSelectedRules}
-                onSelectRule={loadDetail}
+                onSelectRule={(id) => router.push(`${DETECTION_BASE}/rules/${encodeURIComponent(String(id))}`)}
                 onUploadFiles={handleUploadFiles}
                 onExportRules={handleExportRules}
+                onSyncKibana={handleSyncFromKibana}
+                syncingKibana={syncingKibana}
                 onCreateRule={() => {
                   setEditorId("");
                   setEditorYaml("");
@@ -787,8 +1250,42 @@ export default function Detections() {
                 onExport={handleExportMappings}
                 onDownloadTemplate={handleDownloadMappingTemplate}
                 onDeleteSelected={handleDeleteMappings}
-                onOpenCreate={() => setMappingModalOpen(true)}
-                onCloseCreate={() => setMappingModalOpen(false)}
+                onOpenCreate={() => {
+                  setEditingMappingId(null);
+                  setMappingDraft({
+                    mapping_profile: "",
+                    sigma: "",
+                    splunk: "",
+                    elastic: "",
+                    clickstack: "",
+                    elastic_is_multivalue: false,
+                    elastic_index_patterns: "",
+                    category: "",
+                    data_source: "",
+                    event_category: "",
+                  });
+                  setMappingModalOpen(true);
+                }}
+                onOpenEdit={(row) => {
+                  setEditingMappingId(row.id);
+                  setMappingDraft({
+                    mapping_profile: String(row.mapping_profile || ""),
+                    sigma: String(row.sigma || ""),
+                    splunk: String(row.splunk || ""),
+                    elastic: String(row.elastic || ""),
+                    clickstack: String(row.clickstack || ""),
+                    elastic_is_multivalue: Boolean(row.elastic_is_multivalue),
+                    elastic_index_patterns: Array.isArray(row.elastic_index_patterns) ? row.elastic_index_patterns.join("\n") : "",
+                    category: String(row.category || ""),
+                    data_source: String(row.data_source || ""),
+                    event_category: String(row.event_category || ""),
+                  });
+                  setMappingModalOpen(true);
+                }}
+                onCloseCreate={() => {
+                  setMappingModalOpen(false);
+                  setEditingMappingId(null);
+                }}
                 onSaveCreate={handleCreateMapping}
                 onSetSelectedIds={setSelectedMappingIds}
                 onSetDraft={setMappingDraft}
@@ -805,7 +1302,119 @@ export default function Detections() {
       <Modal title={editorId ? `Edit Rule ${editorId}` : "New Rule"} open={editorOpen} onCancel={() => setEditorOpen(false)} onOk={saveRule} width={980}>
         <Space direction="vertical" style={{ width: "100%" }}>
           <Input placeholder="Rule ID" value={editorId} onChange={(e) => setEditorId(e.target.value)} />
+          <div>
+            <Select
+              mode="tags"
+              style={{ width: "100%" }}
+              tokenSeparators={[",", " "]}
+              open={false}
+              value={readSigmaTags(editorYaml)}
+              onChange={(next: string[]) => setEditorYaml(writeSigmaTags(editorYaml, next))}
+              placeholder="Tags — type and press Enter, e.g. attack.execution, attack.t1059.001"
+            />
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              Tags edit the YAML `tags:` list below. MITRE ATT&CK coverage reads `attack.&lt;tactic&gt;` and `attack.t&lt;technique&gt;` tags (e.g. attack.t1059.001).
+            </Typography.Text>
+          </div>
           <Input.TextArea rows={18} value={editorYaml} onChange={(e) => setEditorYaml(e.target.value)} placeholder="Paste Sigma YAML" />
+        </Space>
+      </Modal>
+      <Modal
+        title="Kibana Rule Preview"
+        open={rulePreviewOpen}
+        onCancel={() => setRulePreviewOpen(false)}
+        footer={<Button onClick={() => setRulePreviewOpen(false)}>Close</Button>}
+        width={980}
+      >
+        <Space direction="vertical" style={{ width: "100%" }} size={12}>
+          <Card size="small">
+            <Space wrap size={24}>
+              <Statistic
+                title="Matched events"
+                value={rulePreviewResult?.alert_summary?.count ?? "Unknown"}
+              />
+              <Statistic
+                title="Executions"
+                value={Array.isArray(rulePreviewResult?.logs) ? rulePreviewResult.logs.length : 0}
+              />
+              <Statistic
+                title="Preview ID"
+                value={rulePreviewResult?.previewId || "-"}
+                valueStyle={{ fontSize: 14 }}
+              />
+            </Space>
+            {rulePreviewResult?.alert_summary?.ok === false ? (
+              <Typography.Paragraph type="warning" style={{ marginTop: 12, marginBottom: 0 }}>
+                Preview ran, but match count could not be loaded from Elasticsearch: {String(rulePreviewResult?.alert_summary?.error || "unknown error")}
+              </Typography.Paragraph>
+            ) : null}
+            {rulePreviewResult?.alert_summary?.ok === true && rulePreviewResult?.alert_summary?.count === 0 ? (
+              <Typography.Paragraph type="secondary" style={{ marginTop: 12, marginBottom: 0 }}>
+                No preview alerts matched the current preview id yet. Check the JSON below for queried indices and sample alerts.
+              </Typography.Paragraph>
+            ) : null}
+          </Card>
+          <Table
+            size="small"
+            rowKey={(row: any) => String(row.id || row.source?.["kibana.alert.uuid"] || row.source?.["@timestamp"] || Math.random())}
+            dataSource={Array.isArray(rulePreviewResult?.alert_summary?.alerts) ? rulePreviewResult.alert_summary.alerts : []}
+            pagination={false}
+            scroll={{ x: 900 }}
+            columns={[
+              {
+                title: "Time",
+                dataIndex: ["source", "@timestamp"],
+                width: 210,
+                render: (value: any, row: any) => String(value || row.source?.["kibana.alert.start"] || "-"),
+              },
+              {
+                title: "Index",
+                dataIndex: "index",
+                width: 280,
+                render: (value: any) => String(value || "-"),
+              },
+              {
+                title: "Host",
+                dataIndex: ["source", "host.name"],
+                width: 220,
+                render: (value: any, row: any) => String(value || row.source?.host?.name || row.source?.host?.hostname || "-"),
+              },
+              {
+                title: "User",
+                dataIndex: ["source", "user.name"],
+                width: 160,
+                render: (value: any, row: any) => String(value || row.source?.user?.name || row.source?.user?.id || "-"),
+              },
+              {
+                title: "Process",
+                dataIndex: ["source", "process.executable"],
+                width: 260,
+                render: (value: any, row: any) => String(value || row.source?.process?.executable || row.source?.process?.name || "-"),
+              },
+              {
+                title: "Reason",
+                dataIndex: ["source", "kibana.alert.reason"],
+                render: (value: any) => String(value || "-"),
+              },
+            ]}
+          />
+          <Collapse
+            size="small"
+            items={[
+              {
+                key: "raw",
+                label: "Raw preview response",
+                children: (
+                  <Input.TextArea
+                    value={formatJson(rulePreviewResult)}
+                    readOnly
+                    rows={14}
+                    style={{ fontFamily: "Consolas, 'Courier New', monospace" }}
+                  />
+                ),
+              },
+            ]}
+          />
         </Space>
       </Modal>
     </>

@@ -8,10 +8,58 @@ Defines the database models for SOAR workflow management:
 - StepExecution: Records of individual step executions
 - ActionTemplate: Reusable action templates
 """
+import secrets
 import uuid
-from django.db import models
+from copy import deepcopy
+from django.db import models, transaction
 from django.contrib.auth.models import User
 from django.utils import timezone
+
+
+def _worker_credential_key():
+    return secrets.token_urlsafe(48)
+
+
+def _worker_secret_block_name():
+    return f'argus-worker-{uuid.uuid4().hex}'
+
+
+class WorkflowWorkerCredential(models.Model):
+    """Internal credential, never exposed through the user/token APIs."""
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    user = models.OneToOneField(User, on_delete=models.PROTECT, related_name='workflow_worker_credential')
+    key = models.CharField(max_length=64, default=_worker_credential_key, editable=False)
+    block_name = models.CharField(max_length=64, unique=True, default=_worker_secret_block_name, editable=False)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(id=1), name='workflow_worker_credential_singleton'),
+        ]
+
+
+def _secure_action_config(instance, field_name, action_type):
+    """Encrypt sensitive values and preserve omitted write-only values on save."""
+    from .secret_config import prepare_config_for_storage
+
+    existing = {}
+    if instance.pk:
+        existing = (
+            instance.__class__.objects.filter(pk=instance.pk)
+            .values_list(field_name, flat=True)
+            .first()
+            or {}
+        )
+    current = getattr(instance, field_name) or {}
+    secured = prepare_config_for_storage(action_type or "", current, existing=existing)
+    setattr(instance, field_name, secured)
+    return secured != current
+
+
+def _include_secured_field(kwargs, field_name):
+    update_fields = kwargs.get("update_fields")
+    if update_fields is not None and field_name not in update_fields:
+        kwargs["update_fields"] = set(update_fields) | {field_name}
 
 
 class ActionTemplate(models.Model):
@@ -69,6 +117,46 @@ class ActionTemplate(models.Model):
     def __str__(self):
         return f"{self.name} ({self.action_type})"
 
+    @transaction.atomic
+    def save(self, *args, **kwargs):
+        workflow_ids = list(Workflow.objects.select_for_update().filter(
+            pk__in=WorkflowStep.objects.filter(action_template_id=self.pk).values('workflow_id'),
+        ).order_by('pk').values_list('pk', flat=True))
+        previous = type(self).objects.filter(pk=self.pk).values('default_config', 'action_type').first()
+        if _secure_action_config(self, "default_config", self.action_type):
+            _include_secured_field(kwargs, "default_config")
+        result = super().save(*args, **kwargs)
+        if previous and any(previous[field] != getattr(self, field) for field in previous):
+            Workflow.objects.filter(pk__in=workflow_ids).update(is_draft=True, updated_at=timezone.now())
+        return result
+
+    @transaction.atomic
+    def delete(self, *args, **kwargs):
+        workflow_ids = list(Workflow.objects.select_for_update().filter(
+            pk__in=WorkflowStep.objects.filter(action_template_id=self.pk).values('workflow_id'),
+        ).order_by('pk').values_list('pk', flat=True))
+        result = super().delete(*args, **kwargs)
+        Workflow.objects.filter(pk__in=workflow_ids).update(is_draft=True, updated_at=timezone.now())
+        return result
+
+
+class PrefectDeployment(models.Model):
+    """Compatible execution targets discovered from the configured Prefect server."""
+
+    id = models.UUIDField(primary_key=True, editable=False)
+    name = models.CharField(max_length=255)
+    work_pool_name = models.CharField(max_length=255, blank=True, default='')
+    work_queue_name = models.CharField(max_length=255, blank=True, default='')
+    status = models.CharField(max_length=32, blank=True, default='')
+    is_available = models.BooleanField(default=True)
+    last_synced_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ['name', 'id']
+
+    def __str__(self):
+        return self.name
+
 
 class Workflow(models.Model):
     """
@@ -84,9 +172,27 @@ class Workflow(models.Model):
         ('webhook', 'External Webhook'),
     ]
 
+    EXECUTION_ENGINES = [
+        ('prefect', 'Prefect'),
+    ]
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     name = models.CharField(max_length=200, help_text="Workflow name")
     description = models.TextField(blank=True, help_text="Workflow description")
+
+    # Historical rows may still contain ``local``. New workflows use Prefect.
+    execution_engine = models.CharField(
+        max_length=20,
+        choices=EXECUTION_ENGINES,
+        default='prefect',
+        help_text="Engine that runs this workflow. New workflows use Prefect."
+    )
+    prefect_deployment_id = models.CharField(
+        max_length=64,
+        blank=True,
+        default='',
+        help_text="Registered Prefect deployment selected for this workflow. Required before execution."
+    )
 
     # Trigger configuration
     trigger_type = models.CharField(
@@ -99,6 +205,20 @@ class Workflow(models.Model):
         default=dict,
         blank=True,
         help_text="Filter conditions for automatic triggers (JSON)"
+    )
+    inputs_schema = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="Input definitions for ticket-context workflow invocation."
+    )
+    is_callable_from_ticket = models.BooleanField(
+        default=False,
+        help_text="Whether this workflow can be invoked from ticket context."
+    )
+    allowed_invoker_roles = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="Django group names allowed to invoke this workflow from tickets."
     )
 
     # Scheduling (for scheduled trigger type)
@@ -113,6 +233,10 @@ class Workflow(models.Model):
     is_active = models.BooleanField(default=True, help_text="Is this workflow active?")
     is_draft = models.BooleanField(default=True, help_text="Is this a draft version?")
     version = models.PositiveIntegerField(default=1, help_text="Workflow version number")
+    published_revision = models.ForeignKey(
+        'WorkflowRevision', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='+', editable=False,
+    )
 
     # Ownership
     created_by = models.ForeignKey(
@@ -125,6 +249,16 @@ class Workflow(models.Model):
 
     # Metadata
     tags = models.JSONField(default=list, blank=True, help_text="Tags for categorization")
+    variables = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text="Declared variables available as {{variables.name}} during execution.",
+    )
+    secret_variables = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text="Encrypted reusable workflow variables; plaintext is write-only.",
+    )
 
     # Visual workflow editor data - stores edges/connections between nodes
     edges = models.JSONField(
@@ -148,38 +282,154 @@ class Workflow(models.Model):
         """Get all steps in execution order."""
         return self.steps.all().order_by('order')
 
+    @property
+    def configured_secret_variables(self):
+        return sorted(self.secret_variables)
+
+    @transaction.atomic
+    def save(self, *args, **kwargs):
+        from .secret_config import SecretConfigError, prepare_secret_variables
+
+        stored = type(self).objects.select_for_update().filter(pk=self.pk).first() if self.pk else None
+        existing = stored.secret_variables if stored else {}
+        secured = prepare_secret_variables(self.secret_variables, existing=existing)
+        if set(secured).intersection(self.variables):
+            raise SecretConfigError('Ordinary and secret variable names must be distinct.')
+        if secured != self.secret_variables:
+            _include_secured_field(kwargs, 'secret_variables')
+        self.secret_variables = secured
+        definition_fields = {
+            'name', 'description', 'trigger_type', 'trigger_conditions', 'schedule_cron',
+            'tags', 'variables', 'secret_variables', 'edges',
+        }
+        fields = kwargs.get('update_fields')
+        if fields is not None:
+            definition_fields.intersection_update(fields)
+        changed = not stored or any(getattr(self, field) != getattr(stored, field) for field in definition_fields)
+        # Only the publisher can clear a dirty draft or move the published pointer.
+        self.is_draft = bool(not stored or stored.is_draft or changed or self.is_draft)
+        if stored:
+            self.published_revision_id = stored.published_revision_id
+            self.version = stored.version
+        else:
+            self.published_revision_id = None
+        _include_secured_field(kwargs, 'is_draft')
+        return super().save(*args, **kwargs)
+
+    @transaction.atomic
+    def delete(self, *args, **kwargs):
+        type(self).objects.select_for_update().get(pk=self.pk)
+        return super().delete(*args, **kwargs)
+
+    @transaction.atomic
     def clone(self, new_name=None, user=None):
         """Create a copy of this workflow."""
+        steps = list(self.steps.all())
+        step_ids = {str(step.id): uuid.uuid4() for step in steps}
+        edges = deepcopy(self.edges)
+        for edge in edges:
+            for field in ('source', 'target'):
+                old_id = str(edge.get(field))
+                if old_id in step_ids:
+                    edge[field] = str(step_ids[old_id])
+
         new_workflow = Workflow.objects.create(
-            name=new_name or f"{self.name} (Copy)",
+            name=new_name or f"{self.name[:193]} (Copy)",
             description=self.description,
+            execution_engine=self.execution_engine,
+            prefect_deployment_id=self.prefect_deployment_id,
             trigger_type=self.trigger_type,
-            trigger_conditions=self.trigger_conditions,
+            trigger_conditions=deepcopy(self.trigger_conditions),
+            inputs_schema=deepcopy(self.inputs_schema),
+            is_callable_from_ticket=self.is_callable_from_ticket,
+            allowed_invoker_roles=deepcopy(self.allowed_invoker_roles),
             schedule_cron=self.schedule_cron,
             is_active=False,
             is_draft=True,
             version=1,
             created_by=user or self.created_by,
-            tags=self.tags.copy() if self.tags else [],
+            tags=deepcopy(self.tags),
+            edges=edges,
+            variables=deepcopy(self.variables),
+            secret_variables=deepcopy(self.secret_variables),
         )
 
-        # Clone all steps
-        for step in self.steps.all():
+        for step in steps:
             WorkflowStep.objects.create(
+                id=step_ids[str(step.id)],
                 workflow=new_workflow,
                 order=step.order,
                 name=step.name,
+                node_type=step.node_type,
                 node_category=step.node_category,
+                position_x=step.position_x,
+                position_y=step.position_y,
+                action_template_id=step.action_template_id,
                 action_type=step.action_type,
-                action_config=step.action_config.copy() if step.action_config else {},
+                action_config=deepcopy(step.action_config),
                 timeout_seconds=step.timeout_seconds,
                 on_failure=step.on_failure,
                 retry_count=step.retry_count,
-                condition=step.condition,
+                retry_delay_seconds=step.retry_delay_seconds,
+                condition=deepcopy(step.condition),
+                next_step_true=step_ids.get(str(step.next_step_true)),
+                next_step_false=step_ids.get(str(step.next_step_false)),
+                connections=[str(step_ids[str(target)]) for target in step.connections if str(target) in step_ids],
                 is_active=step.is_active,
             )
 
         return new_workflow
+
+
+class WorkflowRevision(models.Model):
+    """Published definitions; ordinary edits never rewrite these snapshots."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    workflow = models.ForeignKey(Workflow, on_delete=models.CASCADE, related_name='revisions')
+    version = models.PositiveIntegerField()
+    manifest = models.JSONField()
+    published_at = models.DateTimeField()
+
+    class Meta:
+        ordering = ['workflow', 'version']
+        constraints = [
+            models.UniqueConstraint(fields=['workflow', 'version'], name='uniq_workflow_revision'),
+            models.CheckConstraint(condition=models.Q(version__gte=1), name='workflow_revision_positive_version'),
+        ]
+
+
+class TicketWorkflowBinding(models.Model):
+    LABEL_LOGIC = [
+        ('AND', 'All labels must match'),
+        ('OR', 'Any label may match'),
+    ]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name = models.CharField(max_length=200)
+    workflow = models.ForeignKey(
+        Workflow,
+        on_delete=models.CASCADE,
+        related_name='ticket_workflow_bindings',
+    )
+    label_filters = models.JSONField(default=list, blank=True)
+    label_filter_logic = models.CharField(max_length=3, choices=LABEL_LOGIC, default='AND')
+    created_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='ticket_workflow_bindings',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-updated_at']
+        verbose_name = 'Ticket Workflow Binding'
+        verbose_name_plural = 'Ticket Workflow Bindings'
+
+    def __str__(self):
+        return f"{self.name} -> {self.workflow.name}"
 
 
 class WorkflowStep(models.Model):
@@ -320,6 +570,26 @@ class WorkflowStep(models.Model):
     def __str__(self):
         return f"{self.workflow.name} - Step {self.order}: {self.name}"
 
+    @transaction.atomic
+    def save(self, *args, **kwargs):
+        Workflow.objects.select_for_update().get(pk=self.workflow_id)
+        previous = type(self).objects.filter(pk=self.pk).values_list('workflow_id', flat=True).first()
+        if previous is not None and previous != self.workflow_id:
+            from django.core.exceptions import ValidationError
+            raise ValidationError('A step cannot be moved to another workflow.')
+        if _secure_action_config(self, "action_config", self.action_type):
+            _include_secured_field(kwargs, "action_config")
+        result = super().save(*args, **kwargs)
+        Workflow.objects.filter(pk=self.workflow_id).update(is_draft=True, updated_at=timezone.now())
+        return result
+
+    @transaction.atomic
+    def delete(self, *args, **kwargs):
+        Workflow.objects.select_for_update().get(pk=self.workflow_id)
+        result = super().delete(*args, **kwargs)
+        Workflow.objects.filter(pk=self.workflow_id).update(is_draft=True, updated_at=timezone.now())
+        return result
+
 
 class SavedWorkflowNode(models.Model):
     """Reusable node template saved from workflow editor (Save As)."""
@@ -346,6 +616,11 @@ class SavedWorkflowNode(models.Model):
     def __str__(self):
         return f"{self.name} ({self.node_category})"
 
+    def save(self, *args, **kwargs):
+        if _secure_action_config(self, "action_config", self.action_type):
+            _include_secured_field(kwargs, "action_config")
+        return super().save(*args, **kwargs)
+
 
 class WorkflowExecution(models.Model):
     """
@@ -367,6 +642,9 @@ class WorkflowExecution(models.Model):
         on_delete=models.CASCADE,
         related_name='executions',
         help_text="Workflow being executed"
+    )
+    workflow_version = models.PositiveIntegerField(
+        help_text="Immutable published workflow version used by this execution",
     )
 
     # Trigger information
@@ -436,15 +714,17 @@ class WorkflowExecution(models.Model):
         help_text="User who triggered this execution"
     )
 
-    # Django 6.0 Background Tasks integration.
-    # Stores the TaskResult.id returned by run_workflow_task.enqueue() so
-    # callers can correlate this execution record with the task framework.
+    # Kept under its existing name to avoid a schema-only rename. Prefect-backed
+    # executions store the Prefect Flow Run ID here.
     task_result_id = models.CharField(
         max_length=64,
         blank=True,
         default='',
         help_text="ID of the django.tasks TaskResult for this execution"
     )
+
+    runtime_event_at = models.DateTimeField(null=True, blank=True)
+    state_event_at = models.DateTimeField(null=True, blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -453,6 +733,13 @@ class WorkflowExecution(models.Model):
         ordering = ['-created_at']
         verbose_name = 'Workflow Execution'
         verbose_name_plural = 'Workflow Executions'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['task_result_id'],
+                condition=~models.Q(task_result_id=''),
+                name='uniq_workflow_execution_flow_run',
+            ),
+        ]
 
     def __str__(self):
         return f"{self.workflow.name} - {self.status} ({self.id})"
@@ -506,9 +793,26 @@ class StepExecution(models.Model):
     )
     step = models.ForeignKey(
         WorkflowStep,
-        on_delete=models.CASCADE,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
         related_name='executions',
-        help_text="Step being executed"
+        help_text="Current draft step when it still exists",
+    )
+    source_step_id = models.UUIDField(
+        help_text="Immutable step ID from the published workflow manifest",
+    )
+    step_name = models.CharField(
+        max_length=200,
+        help_text="Immutable step name from the published workflow manifest",
+    )
+    step_order = models.PositiveIntegerField(
+        help_text="Immutable step order from the published workflow manifest",
+    )
+    action_type = models.CharField(
+        max_length=100,
+        blank=True,
+        help_text="Immutable action type from the published workflow manifest",
     )
 
     # Execution status
@@ -557,12 +861,55 @@ class StepExecution(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ['workflow_execution', 'step__order']
+        ordering = ['workflow_execution', 'step_order']
         verbose_name = 'Step Execution'
         verbose_name_plural = 'Step Executions'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['workflow_execution', 'source_step_id'],
+                name='uniq_step_exec_source',
+            ),
+        ]
 
     def __str__(self):
-        return f"{self.step.name} - {self.status}"
+        return f"{self.step_name} - {self.status}"
+
+    def save(self, *args, **kwargs):
+        from .secret_config import prepare_config_for_storage
+
+        existing = {}
+        if self.pk:
+            existing = (
+                StepExecution.objects.filter(pk=self.pk)
+                .values_list("input_data", flat=True)
+                .first()
+                or {}
+            )
+        current = self.input_data or {}
+        if not isinstance(current, dict):
+            return super().save(*args, **kwargs)
+        if isinstance(current.get("action_config"), dict):
+            secured = dict(current)
+            existing_action_config = (
+                existing.get("action_config", {})
+                if isinstance(existing.get("action_config"), dict)
+                else {}
+            )
+            secured["action_config"] = prepare_config_for_storage(
+                self.action_type,
+                current["action_config"],
+                existing=existing_action_config,
+            )
+        else:
+            secured = prepare_config_for_storage(
+                self.action_type,
+                current,
+                existing=existing,
+            )
+        if secured != current:
+            self.input_data = secured
+            _include_secured_field(kwargs, "input_data")
+        return super().save(*args, **kwargs)
 
     def get_duration_seconds(self):
         """Calculate step duration in seconds."""
@@ -571,3 +918,62 @@ class StepExecution(models.Model):
             return (end_time - self.started_at).total_seconds()
         return 0
 
+
+class WorkflowSchedule(models.Model):
+    """Execution schedules for workflows (cron/interval)."""
+
+    SCHEDULE_TYPES = [
+        ('cron', 'Cron'),
+        ('interval', 'Interval (seconds)'),
+    ]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    workflow = models.ForeignKey(
+        Workflow,
+        on_delete=models.CASCADE,
+        related_name='schedules',
+        help_text="Workflow this schedule belongs to",
+    )
+    name = models.CharField(max_length=200, default='default')
+    schedule_type = models.CharField(
+        max_length=20,
+        choices=SCHEDULE_TYPES,
+        default='cron',
+    )
+    cron = models.CharField(max_length=100, blank=True, null=True)
+    interval_seconds = models.PositiveIntegerField(blank=True, null=True)
+    timezone = models.CharField(max_length=64, default='UTC')
+    is_active = models.BooleanField(default=True)
+    trigger_source = models.CharField(max_length=200, default='schedule')
+    trigger_data = models.JSONField(default=dict, blank=True)
+    sync_status = models.CharField(
+        max_length=16, default='pending',
+        choices=[('pending', 'Pending'), ('synced', 'Synced'), ('failed', 'Failed')],
+    )
+    synced_version = models.PositiveIntegerField(null=True, blank=True)
+    last_error = models.TextField(blank=True, default='')
+    last_synced_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='workflow_schedules',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'Workflow Schedule'
+        verbose_name_plural = 'Workflow Schedules'
+
+    def __str__(self):
+        return f"{self.workflow.name} - {self.name}"
+
+
+class WorkflowEventCheckpoint(models.Model):
+    """Durable replay position for the Django Prefect event consumer."""
+
+    name = models.CharField(max_length=64, primary_key=True)
+    occurred = models.DateTimeField()

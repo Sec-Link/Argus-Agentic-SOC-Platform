@@ -1,15 +1,22 @@
+import re
+from copy import deepcopy
+from datetime import datetime, time, timedelta
+import json
+
 from django.db import transaction
 from django.db.models import Avg
-from datetime import datetime, time, timedelta
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime, parse_date
-from rest_framework import status, viewsets
-import json
-from copy import deepcopy
+from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import APIException, PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from accounts.services import is_user_readonly
+from alerts.models import Alert as AlertModel
+from detections.models import LocalDetectionRule
+from detections.sigma import ATTACK_TACTIC_MAP
 from .models import EventTicket, TicketSLA, TicketWorkLog, EventTicketAttachment, TicketHandleLog
 from .serializers import (
     EventTicketSerializer,
@@ -22,9 +29,62 @@ from .serializers import (
 
 
 from ai_assistant.assistant import AIAssistantError, generate_ai_assistant_output
-from ai_assistant.models import ExternalMCPServer, TicketAIChatMessage
+from ai_assistant.chat_errors import safe_chat_error
+from ai_assistant.conversation_history import current_actor, require_history_permissions
+from ai_assistant.model_selection import selected_model_config
+from ai_assistant.external_tool_policy import saved_mcp_config
+from ai_assistant.usage_recording import model_usage_context
+from ai_assistant.models import TicketAIChatMessage
 from ai_assistant.skill_config import get_enabled_skill_configs
+from ai_assistant.ticket_chat_history import public_ticket_trace, visible_ticket_history
 from ai_assistant.serializers import AIAssistantRequestSerializer
+from ai_assistant.ticket_investigation_views import create_ticket_investigation_session
+
+
+def _build_mitre_tags_map(ticket_numbers: list[str]) -> dict[str, list[str]]:
+    """Return {ticket_number: [attack.* tag, ...]} for a page of tickets.
+
+    Uses 3 DB queries (alerts, rules, no N+1).
+    """
+    if not ticket_numbers:
+        return {}
+
+    alert_rows = (
+        AlertModel.objects.filter(ticket_number__in=ticket_numbers)
+        .exclude(rule_id__isnull=True)
+        .exclude(rule_id="")
+        .values("ticket_number", "rule_id")
+        .distinct()
+    )
+    ticket_to_rule_ids: dict[str, set] = {}
+    for row in alert_rows:
+        ticket_to_rule_ids.setdefault(row["ticket_number"], set()).add(row["rule_id"])
+
+    all_rule_ids = {rid for rids in ticket_to_rule_ids.values() for rid in rids}
+    if not all_rule_ids:
+        return {}
+
+    rule_tag_map: dict[str, list] = {}
+    for rule in LocalDetectionRule.objects.filter(
+        rule_uuid__in=all_rule_ids, is_deleted=False
+    ).values("rule_uuid", "payload"):
+        payload = rule["payload"] or {}
+        tags = payload.get("tags") or []
+        rule_tag_map[rule["rule_uuid"]] = [str(t).strip() for t in tags if str(t).strip()]
+
+    result: dict[str, list] = {}
+    for tn, rule_ids in ticket_to_rule_ids.items():
+        attack_tags: list[str] = []
+        seen: set = set()
+        for rid in rule_ids:
+            for tag in rule_tag_map.get(rid, []):
+                normalized = str(tag).strip().lower()
+                if normalized.startswith("attack.") and normalized not in seen:
+                    seen.add(normalized)
+                    attack_tags.append(normalized)
+        if attack_tags:
+            result[tn] = sorted(attack_tags)
+    return result
 
 
 class EventTicketViewSet(viewsets.ModelViewSet):
@@ -32,6 +92,26 @@ class EventTicketViewSet(viewsets.ModelViewSet):
 
     permission_classes = [IsAuthenticated]
     lookup_field = "ticket_number"
+    # The router is mounted at the empty prefix, so the detail pattern would
+    # otherwise also match "sla/" and shadow the SLA list route
+    # (/api/v1/tickets/sla/). Only the bare "sla/" detail path is excluded;
+    # detail actions such as "sla/timeline/" still resolve to this viewset.
+    # The lookahead assumes the router's trailing slash (SimpleRouter default).
+    # It lives here rather than in registration order because registering the
+    # SLA viewset first would let its detail route shadow "sla/<action>/" paths.
+    lookup_value_regex = r"(?!sla/$)[^/.]+"
+
+    @staticmethod
+    def _can_add_worklog(user):
+        return user.has_perm("tickets.add_ticketworklog") and not is_user_readonly(user)
+
+    def check_permissions(self, request):
+        super().check_permissions(request)
+        if self.action in {"timeline", "worklogs", "add_worklog"}:
+            if not request.user.has_perm("tickets.view_eventticket"):
+                raise PermissionDenied("Viewing ticket work logs requires ticket view permission.")
+            if self.action == "add_worklog" and not self._can_add_worklog(request.user):
+                raise PermissionDenied("You do not have permission to add ticket work logs.")
 
     @staticmethod
     def _parse_dt(value, end_of_day=False):
@@ -83,18 +163,33 @@ class EventTicketViewSet(viewsets.ModelViewSet):
             return EventTicketListSerializer
         return EventTicketSerializer
 
+    def list(self, request, *args, **kwargs):
+        queryset = self.filter_queryset(self.get_queryset())
+        page = self.paginate_queryset(queryset)
+        items = page if page is not None else queryset
+        ticket_numbers = [t.ticket_number for t in items if t.ticket_number]
+        mitre_tags_map = _build_mitre_tags_map(ticket_numbers)
+        serializer = self.get_serializer(items, many=True, context={**self.get_serializer_context(), 'mitre_tags_map': mitre_tags_map})
+        if page is not None:
+            return self.get_paginated_response(serializer.data)
+        return Response(serializer.data)
+
     def perform_create(self, serializer):
-        instance = serializer.save()
-        TicketSLA.objects.get_or_create(ticket=instance)
-        labels = getattr(instance, "labels", [])
-        labels = labels if isinstance(labels, list) else []
-        if labels:
-            added = ", ".join(self._format_label_item(item) for item in labels)
-            TicketHandleLog.objects.create(
-                ticket=instance,
-                handler=self.request.user,
-                action_taken=f"Labels updated. Added: {added}",
-            )
+        with transaction.atomic():
+            instance = serializer.save()
+            TicketSLA.objects.get_or_create(ticket=instance)
+            # Set up the Main Agent and its role graph with the new case, without
+            # making a model request. The analyst explicitly starts investigation.
+            create_ticket_investigation_session(ticket=instance, actor=self.request.user)
+            labels = getattr(instance, "labels", [])
+            labels = labels if isinstance(labels, list) else []
+            if labels:
+                added = ", ".join(self._format_label_item(item) for item in labels)
+                TicketHandleLog.objects.create(
+                    ticket=instance,
+                    handler=self.request.user,
+                    action_taken=f"Labels updated. Added: {added}",
+                )
 
     def perform_update(self, serializer):
         before_labels = deepcopy(getattr(serializer.instance, "labels", []) or [])
@@ -451,6 +546,7 @@ class EventTicketViewSet(viewsets.ModelViewSet):
                     },
                 ],
                 "work_logs": serializer.data,
+                "can_add_worklog": self._can_add_worklog(request.user),
             }
         )
 
@@ -540,62 +636,24 @@ class EventTicketViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["post"])
     def ai_assistant(self, request, ticket_number=None):
-        ticket = self.get_object()
         serializer = AIAssistantRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
+        model_overrides, model_guard = selected_model_config(
+            request.user, data, permissions=("tickets.view_eventticket", "tickets.add_ticketworklog"),
+        )
+        ticket = self.get_object()
         try:
             if data.get("enabled") is False:
                 return Response({"error": "AI assistant is disabled"}, status=status.HTTP_400_BAD_REQUEST)
             overrides = {
-                "api_key": data.get("api_key"),
-                "model": data.get("model"),
-                "base_url": data.get("base_url"),
-                "timeout_seconds": data.get("timeout_seconds"),
-                "mcp": {
-                    "enabled": data.get("mcp_enabled"),
-                    "base_url": data.get("mcp_base_url"),
-                    "servers": data.get("mcp_servers"),
-                    "token": data.get("mcp_token"),
-                    "timeout_seconds": data.get("mcp_timeout_seconds"),
-                    "ticket_context_path": data.get("mcp_ticket_context_path"),
-                    "ticket_search_path": data.get("mcp_ticket_search_path"),
-                    "cmdb_lookup_path": data.get("mcp_cmdb_lookup_path"),
-                    "observables_extract_path": data.get("mcp_observables_extract_path"),
-                },
-                "skills": data.get("skills") or [],
+                **model_overrides,
+                "mcp": saved_mcp_config(request.user, enabled=data.get("mcp_enabled") is not False),
+                "skills": get_enabled_skill_configs(request.user, data.get("skills") or None),
             }
-            if not overrides.get("skills"):
-                overrides["skills"] = get_enabled_skill_configs()
-            mcp_overrides = overrides.get("mcp") if isinstance(overrides.get("mcp"), dict) else None
-            if isinstance(mcp_overrides, dict):
-                if mcp_overrides.get("enabled") is not False:
-                    mcp_overrides["enabled"] = True
-                    # Always prefer built-in MCP endpoint for ticket assistant.
-                    mcp_overrides["base_url"] = request.build_absolute_uri("/api/v1/ai-assistant/mcp").rstrip("/")
-                    mcp_overrides["force_internal"] = True
-                if not mcp_overrides.get("token"):
-                    auth_header = request.META.get("HTTP_AUTHORIZATION")
-                    if isinstance(auth_header, str) and auth_header.strip():
-                        # Prefer forwarding the original Authorization header verbatim.
-                        mcp_overrides["token"] = auth_header.strip()
-                if not mcp_overrides.get("token"):
-                    auth_obj = getattr(request, "auth", None)
-                    token_key = getattr(auth_obj, "key", None) if auth_obj is not None else None
-                    if isinstance(token_key, str) and token_key:
-                        mcp_overrides["token"] = f"Token {token_key}"
-                if not mcp_overrides.get("servers"):
-                    servers = ExternalMCPServer.objects.filter(enabled=True).order_by("name")
-                    mcp_overrides["servers"] = [
-                        {
-                            "endpoint": s.endpoint,
-                            "title": s.title,
-                            "token": s.token,
-                        }
-                        for s in servers
-                    ]
-                if mcp_overrides.get("enabled") is None and mcp_overrides.get("servers"):
-                    mcp_overrides["enabled"] = True
+            overrides["_usage_context"] = model_usage_context(
+                request.user, source="ticket_analysis", overrides=overrides, agent_name="assistant",
+            )
             result = generate_ai_assistant_output(
                 ticket=ticket,
                 alert_json=data.get("alert_json"),
@@ -603,9 +661,14 @@ class EventTicketViewSet(viewsets.ModelViewSet):
                 related_logs=data.get("related_logs", []),
                 user_prompt=data.get("prompt") or None,
                 overrides=overrides,
+                user=request.user, model_call_guard=model_guard,
             )
+            if model_guard:
+                model_guard()
             try:
                 assistant = result.get("assistant") if isinstance(result, dict) else None
+                assistant_raw = result.get("assistant_raw") if isinstance(result, dict) else None
+                warning_lines = [f"AI Warning: {warning['message']}" for warning in result.get("warnings", [])]
                 if assistant:
                     completed = assistant.get("completed_tasks") if isinstance(assistant, dict) else None
                     next_tasks = assistant.get("next_tasks") if isinstance(assistant, dict) else None
@@ -622,6 +685,7 @@ class EventTicketViewSet(viewsets.ModelViewSet):
                             for t in next_tasks
                         ])
                     log_lines = ["AI Assistant Result"]
+                    log_lines.extend(warning_lines)
                     header = assistant.get("header") if isinstance(assistant, dict) else None
                     if isinstance(header, dict):
                         try:
@@ -653,11 +717,25 @@ class EventTicketViewSet(viewsets.ModelViewSet):
                         log_entry="\n".join([l for l in log_lines if l]),
                         created_by=request.user,
                     )
+                elif isinstance(assistant_raw, str) and assistant_raw.strip():
+                    TicketWorkLog.objects.create(
+                        ticket=ticket,
+                        log_entry="\n".join([f"AI Raw Response:\n{assistant_raw.strip()}", *warning_lines]),
+                        created_by=request.user,
+                    )
             except Exception:
                 # Do not block API response on logging failure
                 pass
             return Response(result)
-        except AIAssistantError as exc:
+        except Exception as exc:
+            if model_guard:
+                if isinstance(exc, APIException):
+                    raise
+                failure = safe_chat_error(exc.__cause__ or exc)
+                return Response({"error": failure["message"], "code": failure["code"]},
+                                status=status.HTTP_503_SERVICE_UNAVAILABLE)
+            if not isinstance(exc, AIAssistantError):
+                raise
             return Response(
                 {"error": str(exc)},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -665,6 +743,7 @@ class EventTicketViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["get"])
     def ai_chat_history(self, request, ticket_number=None):
+        actor, owner_id, reviewing = self._ai_chat_history_scope(request)
         ticket = self.get_object()
         limit_raw = request.query_params.get("limit", 200)
         before_raw = request.query_params.get("before")
@@ -684,7 +763,12 @@ class EventTicketViewSet(viewsets.ModelViewSet):
             if before_dt and timezone.is_naive(before_dt):
                 before_dt = timezone.make_aware(before_dt, timezone.get_current_timezone())
 
-        rows = TicketAIChatMessage.objects.filter(ticket=ticket)
+        rows = TicketAIChatMessage.objects.filter(ticket=ticket).select_related("created_by")
+        partial_history = False
+        if not reviewing:
+            rows, _, partial_history = visible_ticket_history(actor, rows.filter(created_by=actor))
+        elif owner_id is not None:
+            rows = rows.filter(created_by_id=owner_id)
         if before_dt:
             rows = rows.filter(created_at__lt=before_dt)
         rows = rows.order_by("-created_at")
@@ -700,19 +784,49 @@ class EventTicketViewSet(viewsets.ModelViewSet):
                 "id": str(row.id),
                 "role": row.role,
                 "content": self._fix_mojibake(row.content),
-                "trace": self._fix_mojibake_in_obj(row.trace) if isinstance(row.trace, list) else [],
+                "trace": self._fix_mojibake_in_obj(public_ticket_trace(row.trace)),
                 "created_at": row.created_at.isoformat(),
                 "created_by": getattr(row.created_by, "username", None),
+                "owner_id": row.created_by_id,
             }
             for row in rows_display
         ]
-        return Response({"messages": payload, "next_before": next_before})
+        if reviewing:
+            from accounts.audit import AuditService, request_ip, request_user_agent
+            from accounts.models import AuditLog
+            AuditService.log_event(
+                event_type=AuditLog.EventType.ACTIVITY, status=AuditLog.Status.SUCCESS,
+                action_type=AuditLog.ActionType.FEATURE_EXEC, user_email=actor.email,
+                ip_address=request_ip(request), user_agent=request_user_agent(request),
+                path=request.path, method=request.method,
+                metadata={"resource": "ticket_ai_chat", "actor_id": actor.pk, "action": "review", "owner_id": owner_id},
+            )
+        can_write = not reviewing and not is_user_readonly(actor)
+        response = Response({"messages": payload, "next_before": next_before, "partial_history": partial_history,
+                             "can_view_all": actor.has_perm("ai_assistant.review_all_pagechatconversation"),
+                             "readonly": not can_write, "can_continue": can_write, "can_clear": can_write})
+        response["Cache-Control"] = "private, no-store"
+        return response
 
     @action(detail=True, methods=["delete"])
     def ai_chat_clear(self, request, ticket_number=None):
+        actor, _, _ = self._ai_chat_history_scope(request, write=True)
         ticket = self.get_object()
-        TicketAIChatMessage.objects.filter(ticket=ticket).delete()
+        TicketAIChatMessage.objects.filter(ticket=ticket, created_by=actor).delete()
         return Response({"message": "cleared"})
+
+    @staticmethod
+    def _ai_chat_history_scope(request, *, write=False):
+        actor = current_actor(request.user, write=write)
+        require_history_permissions(actor, ("tickets.view_eventticket",))
+        scope = serializers.ChoiceField(choices=("mine", "all")).run_validation(request.query_params.get("scope", "mine"))
+        owner_id = None
+        if "owner_id" in request.query_params:
+            owner_id = serializers.IntegerField(min_value=1).run_validation(request.query_params["owner_id"])
+        reviewing = scope == "all" or owner_id is not None and owner_id != actor.pk
+        if reviewing and (write or not actor.has_perm("ai_assistant.review_all_pagechatconversation")):
+            raise PermissionDenied("Other users' ticket chat history is available only for authorized read-only review.")
+        return actor, owner_id, reviewing
 
     @staticmethod
     def _fix_mojibake(value: str) -> str:
@@ -757,44 +871,24 @@ class EventTicketViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["post"])
     def ai_mention(self, request, ticket_number=None):
-        ticket = self.get_object()
         serializer = AIAssistantRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
+        model_overrides, model_guard = selected_model_config(
+            request.user, data, permissions=("tickets.view_eventticket",),
+        )
+        ticket = self.get_object()
         try:
             if data.get("enabled") is False:
                 return Response({"error": "AI assistant is disabled"}, status=status.HTTP_400_BAD_REQUEST)
             overrides = {
-                "api_key": data.get("api_key"),
-                "model": data.get("model"),
-                "base_url": data.get("base_url"),
-                "timeout_seconds": data.get("timeout_seconds"),
-                "mcp": {
-                    "enabled": data.get("mcp_enabled"),
-                    "base_url": data.get("mcp_base_url"),
-                    "servers": data.get("mcp_servers"),
-                    "token": data.get("mcp_token"),
-                    "timeout_seconds": data.get("mcp_timeout_seconds"),
-                    "ticket_context_path": data.get("mcp_ticket_context_path"),
-                    "ticket_search_path": data.get("mcp_ticket_search_path"),
-                    "cmdb_lookup_path": data.get("mcp_cmdb_lookup_path"),
-                    "observables_extract_path": data.get("mcp_observables_extract_path"),
-                },
-                "skills": data.get("skills") or [],
+                **model_overrides,
+                "mcp": saved_mcp_config(request.user, enabled=data.get("mcp_enabled") is not False),
+                "skills": get_enabled_skill_configs(request.user, data.get("skills") or None),
             }
-            mcp_overrides = overrides.get("mcp") if isinstance(overrides.get("mcp"), dict) else None
-            if isinstance(mcp_overrides, dict):
-                if mcp_overrides.get("enabled") and not mcp_overrides.get("base_url"):
-                    mcp_overrides["base_url"] = request.build_absolute_uri("/api/v1/ai-assistant/mcp").rstrip("/")
-                if not mcp_overrides.get("token"):
-                    auth_header = request.META.get("HTTP_AUTHORIZATION")
-                    if isinstance(auth_header, str) and auth_header.strip():
-                        mcp_overrides["token"] = auth_header.strip()
-                if not mcp_overrides.get("token"):
-                    auth_obj = getattr(request, "auth", None)
-                    token_key = getattr(auth_obj, "key", None) if auth_obj is not None else None
-                    if isinstance(token_key, str) and token_key:
-                        mcp_overrides["token"] = f"Token {token_key}"
+            overrides["_usage_context"] = model_usage_context(
+                request.user, source="ticket_mention", overrides=overrides, agent_name="assistant",
+            )
             result = generate_ai_assistant_output(
                 ticket=ticket,
                 alert_json=data.get("alert_json"),
@@ -802,9 +896,20 @@ class EventTicketViewSet(viewsets.ModelViewSet):
                 related_logs=data.get("related_logs", []),
                 user_prompt=data.get("prompt") or None,
                 overrides=overrides,
+                user=request.user, model_call_guard=model_guard,
             )
+            if model_guard:
+                model_guard()
             return Response(result)
-        except AIAssistantError as exc:
+        except Exception as exc:
+            if model_guard:
+                if isinstance(exc, APIException):
+                    raise
+                failure = safe_chat_error(exc.__cause__ or exc)
+                return Response({"error": failure["message"], "code": failure["code"]},
+                                status=status.HTTP_503_SERVICE_UNAVAILABLE)
+            if not isinstance(exc, AIAssistantError):
+                raise
             return Response(
                 {"error": str(exc)},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,

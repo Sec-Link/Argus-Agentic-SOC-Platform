@@ -451,6 +451,7 @@ class LogoutAPIView(APIView):
 class PasswordChangeAPIView(APIView):
     authentication_classes = [TokenAuthentication]
     permission_classes = [permissions.IsAuthenticated]
+    throttle_scope = "password_change"  # limits old-password guessing
 
     @staticmethod
     def _safe_profile(user: User):
@@ -462,8 +463,26 @@ class PasswordChangeAPIView(APIView):
             return Response({"detail": "Password login is disabled for this account."}, status=status.HTTP_403_FORBIDDEN)
         serializer = PasswordChangeSerializer(data=request.data, context={"request": request})
         if serializer.is_valid():
-            serializer.save()
-            return Response({"message": "Password changed successfully."}, status=status.HTTP_200_OK)
+            user = serializer.save()
+            # Rotate the token so every other session using the old password's token is signed out.
+            Token.objects.filter(user=user).delete()
+            token = Token.objects.create(user=user)
+            AuditService.log_from_request(
+                request,
+                event_type=AuditLog.EventType.ACTIVITY,
+                status=AuditLog.Status.SUCCESS,
+                user_email=user.email,
+                metadata={"action": "password_change"},
+            )
+            return Response({"message": "Password changed successfully.", "token": token.key}, status=status.HTTP_200_OK)
+        AuditService.log_from_request(
+            request,
+            event_type=AuditLog.EventType.ACTIVITY,
+            status=AuditLog.Status.FAILURE,
+            user_email=request.user.email,
+            failure_reason="password change rejected by validation",
+            metadata={"action": "password_change"},
+        )
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 

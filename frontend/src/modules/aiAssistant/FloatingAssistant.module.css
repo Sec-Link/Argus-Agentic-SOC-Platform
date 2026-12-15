@@ -1,0 +1,228 @@
+.trigger {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  height: 42px;
+  gap: 8px;
+  font-weight: 600;
+  box-shadow: 0 4px 16px rgb(14 44 91 / 22%);
+  z-index: 1001;
+}
+
+.trigger[hidden] { display: none; }
+.dockedRoot { height: 100%; }
+
+.panel {
+  position: fixed;
+  right: 24px;
+  bottom: 78px;
+  width: min(480px, calc(100vw - 32px));
+  height: min(704px, calc(100dvh - 98px));
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid;
+  border-radius: 16px;
+  z-index: 1001;
+}
+
+.header, .headerActions, .contextBar, .composerActions, .modelControl {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.headerActions { flex: none; gap: 1px; }
+.header { flex: none; padding: 13px 16px; color: #f4f7fc; background: #182c45; }
+.headerActions :global(.ant-btn) { color: #d2dfee; }
+.headerActions :global(.ant-btn):not(:disabled):hover,
+.headerActions :global(.ant-btn):focus-visible { color: #fff; background: rgb(255 255 255 / 13%); }
+.headerActions :global(.ant-btn):disabled { color: #8596ab; }
+.brandIcon { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border: 1px solid #46617e; border-radius: 10px; color: #d2e7ff; background: #243e5b; }
+.title { display: grid; flex: 1; min-width: 0; line-height: 1.45; }
+.title strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 15px; }
+.title span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #bdccdc; font-size: 12px; }
+.context { display: flex; flex: none; align-items: center; flex-wrap: wrap; gap: 6px 12px; max-height: 28%; overflow: auto; padding: 8px 16px; background: var(--assistant-secondary-bg); border-top: 1px solid var(--assistant-border); }
+.context label { font-size: 12px; }
+.contextBar { flex-wrap: wrap; gap: 4px 8px; }
+.contextBar label { margin-inline-start: 0; }
+.contextDetails { flex: 1 1 78px; min-width: 0; font-size: 12px; }
+.contextDetails[open] { flex-basis: 100%; }
+.contextDetails summary { display: flex; align-items: center; justify-content: flex-end; gap: 5px; cursor: pointer; color: var(--assistant-muted); }
+.contextDetails summary::-webkit-details-marker { display: none; }
+.contextDetails summary span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.contextDetails summary svg { flex: none; }
+.contextDetails[open] summary { justify-content: flex-start; margin-bottom: 8px; }
+.contextDetails[open] summary svg:last-child { transform: rotate(180deg); }
+.contextDetails > :global(.ant-typography) { display: block; margin-top: 6px; font-size: 12px; }
+.preview { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 130px; overflow: auto; margin: 8px 0; }
+.history { flex: 1; min-height: 0; overflow: auto; padding: 20px; overscroll-behavior: contain; }
+.transcript { flex: 1; min-height: 0; position: relative; display: flex; }
+.transcript .history { min-width: 0; }
+.transcript .jumpToLatest { position: absolute; bottom: 8px; inset-inline-start: 50%; transform: translateX(-50%); box-shadow: 0 2px 8px rgb(0 0 0 / 15%); }
+.empty { display: flex; flex-direction: column; justify-content: center; width: 100%; max-width: 580px; min-height: 100%; margin: auto; gap: 24px; padding: 12px 2px; box-sizing: border-box; }
+.empty .welcome { flex-direction: column; align-items: flex-start; gap: 13px; }
+.welcome :global(.ant-welcome-icon) { height: auto; }
+.welcomeIcon { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 13px; color: var(--assistant-accent); background: var(--assistant-accent-bg); }
+.welcome :global(.ant-welcome-description) { color: var(--assistant-muted); line-height: 1.55; }
+.welcome :global(.ant-welcome-title) { color: var(--assistant-heading); font-weight: 650; letter-spacing: -.03em; }
+.prompts :global(.ant-prompts-title) { font-size: 12px; font-weight: 600; color: var(--assistant-muted); margin-bottom: 8px; }
+.prompts .starterPromptList, .prompts .followUpList { gap: 8px; align-items: stretch; }
+.prompts .starterPromptItem { position: relative; align-items: center; gap: 12px; min-width: 0; padding: 10px 36px 10px 12px; }
+.prompts .followUpItem { min-width: 0; max-width: 100%; padding: 7px 10px; overflow-wrap: anywhere; }
+.history > .prompts { margin-block-start: 20px; }
+.prompts :global(.ant-prompts-icon) { display: flex; align-items: center; flex: none; min-height: 1.5em; color: var(--assistant-accent); }
+.starterPromptItem :global(.ant-prompts-icon) { justify-content: center; width: 34px; height: 34px; background: var(--assistant-accent-bg); border-radius: 9px; }
+.starterPromptItem :global(.ant-prompts-icon) > span { display: flex; }
+.starterPromptItem :global(.ant-prompts-content) { gap: 1px; }
+.promptArrow { position: absolute; inset-inline-end: 12px; top: 50%; transform: translateY(-50%); color: var(--assistant-muted); }
+.starterPromptItem :global(.ant-prompts-desc) { color: var(--assistant-muted); font-size: 12px; }
+.prompts :global(.ant-prompts-item):focus-within { box-shadow: inset 0 0 0 2px var(--assistant-accent); }
+.promptButton, .stepTitle { padding: 0; border: 0; color: inherit; background: none; font: inherit; cursor: pointer; text-align: start; }
+.promptButton { overflow-wrap: anywhere; }
+.stepTitle:focus-visible, .contextDetails summary:focus-visible { outline: 2px solid var(--assistant-accent); outline-offset: 2px; }
+.steps { margin: 8px 0; font-size: 12px; }
+.stepIcon { display: inline-flex; align-items: center; vertical-align: middle; }
+.steps summary { cursor: pointer; overflow-wrap: anywhere; }
+.steps[open] > summary { margin-bottom: 8px; }
+.steps :global(.ant-thought-chain-item-title) { height: auto; max-height: none; }
+.steps :global(.ant-thought-chain-item-title-content) { white-space: normal; overflow-wrap: anywhere; }
+/* Ant Design X 1.x starts the connector below the content card. Our inset cards leave the rail visible beside them. */
+.steps :global(.ant-thought-chain > .ant-thought-chain-item:not(:last-child) > .ant-thought-chain-item-content)::before {
+  top: 0;
+}
+.steps :global(.ant-thought-chain > .ant-thought-chain-item:last-child > .ant-thought-chain-item-header)::before {
+  display: none;
+}
+.stepContent > span { display: block; margin-top: 6px; }
+.stepContent pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 180px; overflow: auto; margin: 6px 0; }
+.footer { flex: none; max-height: 47%; overflow-y: auto; padding: 10px 14px; display: flex; flex-direction: column; gap: 6px; }
+.footer > * { flex: none; }
+.footer .sender { background: var(--assistant-surface); border-radius: 12px; }
+.sender :global(.ant-mentions textarea) { padding: 0; }
+.composerActions { gap: 8px; }
+.modelControl { flex: 1; min-width: 0; gap: 2px; }
+.inputHint { color: var(--assistant-muted); font-size: 11px; text-align: end; }
+
+@media (max-width: 480px) {
+  .trigger { right: 16px; bottom: 16px; }
+  .panel:not(.dockedPanel) { left: 12px; right: 12px; bottom: 68px; width: auto; height: min(704px, calc(100dvh - 80px)); }
+  .header, .history, .context, .footer { padding-inline: 12px; }
+  .header { gap: 7px; }
+}
+
+@media (max-width: 380px) {
+  .header { padding-block: 10px; }
+  .headerActions :global(.ant-btn) { width: 28px; }
+  .empty { justify-content: flex-start; gap: 14px; padding-block: 2px; }
+  .empty .welcome { flex-direction: row; gap: 8px; }
+  .empty .welcome :global(.ant-welcome-title) { font-size: 18px; }
+  .welcomeIcon { width: 32px; height: 32px; border-radius: 8px; }
+  .welcomeIcon svg { width: 20px; }
+  .welcome :global(.ant-welcome-description) { font-size: 12px; }
+}
+
+.panel.dockedPanel {
+  position: static;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  border-width: 0 0 0 1px;
+  z-index: auto;
+}
+
+/* ───────── Visual polish: same type/control language as the rest of the app (behaviour unchanged) ───────── */
+.panel {
+  font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  border-radius: 20px;
+  box-shadow: 0 24px 60px -16px rgb(5 12 28 / 55%), 0 2px 6px rgb(5 12 28 / 18%);
+  transform-origin: bottom right;
+  animation: assistantIn 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes assistantIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+.panel.dockedPanel { animation: none; box-shadow: none; }
+.header { padding: 14px 16px; }
+.titleIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  color: #fff;
+  background: linear-gradient(135deg, #1a6ef5, #7c6fe0);
+  box-shadow: 0 6px 14px -6px rgb(26 110 245 / 70%);
+}
+.title strong { font-size: 15px; font-weight: 650; letter-spacing: 0.005em; }
+.titleTag.titleTag { margin: 0; border-radius: 999px; font-size: 11px; line-height: 18px; padding: 0 8px; }
+.header :global(.ant-btn) { border-radius: 10px; }
+.history { padding: 18px 16px; scroll-behavior: smooth; scrollbar-width: thin; scrollbar-color: rgb(127 127 127 / 45%) transparent; }
+.empty { gap: 6px; padding: 36px 16px; }
+.emptyIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 60px;
+  margin-bottom: 8px;
+  border-radius: 20px;
+  background: rgb(26 110 245 / 10%);
+}
+.empty :global(h5.ant-typography) { margin: 4px 0 2px; font-size: 16px; font-weight: 650; }
+.empty :global(.ant-typography-secondary) { max-width: 340px; font-size: 12.5px; line-height: 1.6; }
+.message {
+  border-radius: 16px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  line-height: 1.6;
+  font-size: 13.5px;
+  animation: messageIn 200ms ease-out both;
+}
+@keyframes messageIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.message > :global(.ant-typography:first-child) {
+  display: inline-block;
+  margin-bottom: 4px;
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+.user { margin-left: auto; max-width: 90%; border-bottom-right-radius: 6px; }
+.assistant { border-bottom-left-radius: 6px; }
+.footer { padding: 12px 16px 14px; gap: 8px; }
+.footer :global(.ant-select:not(.ant-select-customize-input) .ant-select-selector) { border-radius: 10px; }
+.footer :global(.ant-mentions),
+.footer :global(.ant-mentions textarea) {
+  border-radius: 14px;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+.footer :global(.ant-mentions) { padding: 2px 4px; transition: border-color 160ms ease, box-shadow 160ms ease; }
+.footer :global(.ant-mentions-focused) { box-shadow: 0 0 0 3px rgb(26 110 245 / 16%); }
+.footer :global(.ant-btn) { border-radius: 10px; font-weight: 500; }
+.footer :global(.ant-btn-primary) { height: 34px; padding: 0 16px; font-weight: 600; box-shadow: 0 8px 18px -10px rgb(26 110 245 / 70%); }
+.trigger {
+  background: linear-gradient(135deg, #1a6ef5, #5a8cff) !important;
+  border: 0 !important;
+  box-shadow: 0 10px 28px -8px rgb(31 111 209 / 60%);
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+.trigger:hover { transform: translateY(-2px) scale(1.04); box-shadow: 0 16px 34px -10px rgb(31 111 209 / 70%); }
+/* Quiet when idle so it does not compete with page content; full strength on hover, keyboard focus, or while the chat is open */
+.trigger { opacity: 0.5; transition: transform 180ms ease, box-shadow 180ms ease, opacity 200ms ease; }
+.trigger:hover, .trigger:focus-visible, .trigger[aria-expanded="true"] { opacity: 1; }
+.trigger:active { transform: scale(0.97); }
+@media (prefers-reduced-motion: reduce) {
+  .panel, .message { animation: none; }
+  .history { scroll-behavior: auto; }
+  .trigger { transition: none; }
+}

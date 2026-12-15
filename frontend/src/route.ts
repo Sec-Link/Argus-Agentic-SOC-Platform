@@ -1,6 +1,7 @@
 export type RouteKey =
   | 'dashboard'
   | 'alerts'
+  | 'reports'
   | 'tickets'
   | 'assets'
   | 'integrations'
@@ -11,6 +12,8 @@ export type RouteKey =
   | 'permissions'
   | 'registration-approvals'
   | 'audit-logs'
+  | 'system-settings'
+  | 'module-management'
   | 'workflows'
   | 'workflow-executions'
   | 'ai-assistant'
@@ -18,7 +21,8 @@ export type RouteKey =
 
 export const permissionByKey: Record<RouteKey, string | undefined> = {
   dashboard: undefined,
-  alerts: 'es_integration.view_alert',
+  alerts: undefined,
+  reports: undefined,
   tickets: 'tickets.view_eventticket',
   assets: 'cmdb.view_asset',
   integrations: 'integrations.view_integration',
@@ -26,9 +30,11 @@ export const permissionByKey: Record<RouteKey, string | undefined> = {
   interfaces: 'workflow_interfaces.view_interfaceendpoint',
   correlation: 'correlation.view_correlationpolicy',
   detection: 'integrations.view_integration',
-  permissions: 'accounts.view_user',
+  permissions: undefined, // Access Management uses the server's staff/superuser flags.
   'registration-approvals': 'accounts.view_user',
   'audit-logs': 'accounts.view_user',
+  'system-settings': 'accounts.view_user',
+  'module-management': 'accounts.view_user',
   workflows: 'workflows.view_workflow',
   'workflow-executions': 'workflows.view_workflowexecution',
   profile: undefined,
@@ -38,6 +44,7 @@ export const permissionByKey: Record<RouteKey, string | undefined> = {
 export const keyToPath: Record<RouteKey, string> = {
   dashboard: '/dashboard',
   alerts: '/alerts',
+  reports: '/monitoring/reports',
   tickets: '/tickets',
   assets: '/cmdb/assets',
   integrations: '/settings/integrations',
@@ -48,6 +55,8 @@ export const keyToPath: Record<RouteKey, string> = {
   permissions: '/settings/permissions',
   'registration-approvals': '/settings/registration-approvals',
   'audit-logs': '/settings/audit-logs',
+  'system-settings': '/settings/system',
+  'module-management': '/settings/modules',
   workflows: '/settings/workflows',
   'workflow-executions': '/settings/workflows/executions',
   'ai-assistant': '/settings/ai-assistant',
@@ -64,6 +73,7 @@ export function resolveRouteKey(pathname: string): { key: RouteKey; ticketNumber
   const p = normalizePath(pathname);
   if (p === '/dashboard') return { key: 'dashboard' };
   if (p === '/alerts') return { key: 'alerts' };
+  if (p === '/monitoring/reports' || p === '/reports') return { key: 'reports' };
   if (p === '/tickets') return { key: 'tickets' };
   if (p === '/cmdb/assets') return { key: 'assets' };
   if (p.startsWith('/tickets/')) {
@@ -76,10 +86,12 @@ export function resolveRouteKey(pathname: string): { key: RouteKey; ticketNumber
   if (p === '/settings/orchestrator') return { key: 'orchestrator' };
   if (p === '/settings/interfaces') return { key: 'interfaces' };
   if (p === '/settings/correlation') return { key: 'correlation' };
-  if (p === '/settings/detection') return { key: 'detection' };
+  if (p.startsWith('/settings/detection')) return { key: 'detection' };
   if (p === '/settings/permissions') return { key: 'permissions' };
   if (p === '/settings/registration-approvals') return { key: 'registration-approvals' };
   if (p === '/settings/audit-logs') return { key: 'audit-logs' };
+  if (p === '/settings/system') return { key: 'system-settings' };
+  if (p === '/settings/modules') return { key: 'module-management' };
   if (p === '/settings/workflows') return { key: 'workflows' };
   if (p === '/settings/workflows/executions') return { key: 'workflow-executions' };
   if (p === '/settings/ai-assistant') return { key: 'ai-assistant' };

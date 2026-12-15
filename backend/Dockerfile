@@ -1,4 +1,5 @@
-FROM python:3.13-slim
+ARG IMAGE_REGISTRY=docker.io/library
+FROM ${IMAGE_REGISTRY}/python:3.13-slim
 
 LABEL maintainer="seclink-team"
 
@@ -19,7 +20,8 @@ RUN apt-get update \
 # Install Python dependencies first to leverage layer caching
 COPY requirements.txt /app/
 RUN python -m pip install --upgrade pip \
-    && pip install --no-cache-dir -r requirements.txt
+    && pip install --no-cache-dir -r requirements.txt \
+    && python -m pip uninstall -y pip
 
 # Create a non-root user and set permissions
 RUN groupadd -r app && useradd -r -g app -d /home/app -s /sbin/nologin app \

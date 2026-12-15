@@ -1,101 +1,92 @@
-# ECHO-SOC-Platform
+<div align="center">
 
-This repository contains the ECHO-SOC-Platform — an AI-native Agentic Security Operations Center (SOC) platform focused on unifying alerts ingestion, incident investigation, ticket collaboration, asset correlation, workflow orchestration, and AI-assisted analysis.
+### Argus - An Open Source Agentic SOC Platform
 
-The project uses a separated frontend/backend architecture: the frontend is built with Next.js + React to provide the operator console, the backend uses Django + Django REST Framework to provide APIs and orchestration, and PostgreSQL is the primary data store. Elasticsearch is optionally supported as an external alert source.
+[🚀Live Demo](https://siem.seclink.info) · [📖 Documentation](https://sec-link.github.io/Argus-Agentic-SOC-Platform/) · [⭐ GitHub](https://github.com/Sec-Link/Argus-Agentic-SOC-Platform)
+</div>
+
+<p align="center">
+    <a href="https://github.com/Sec-Link/Argus-Agentic-SOC-Platform/releases" target="_blank">
+        <img alt="Release" src="https://img.shields.io/github/v/release/Sec-Link/Argus-Agentic-SOC-Platform"></a>
+    <a href="https://github.com/Sec-Link/Argus-Agentic-SOC-Platform/graphs/commit-activity" target="_blank">
+        <img alt="commit activity " src="https://img.shields.io/github/commit-activity/m/Sec-Link/Argus-Agentic-SOC-Platform?style=flat-square"></a>
+    <a href="https://github.com/Sec-Link/Argus-Agentic-SOC-Platform/" target="_blank">
+        <img alt="Issues closed" src="https://img.shields.io/github/issues-closed/Sec-Link/Argus-Agentic-SOC-Platform"></a>
+</p>
+
+<p align="center">
+  <a href="./README.md"><img alt="English" src="https://img.shields.io/badge/English-d9d9d9"></a>
+  <a href="./README_ZH.md"><img alt="Chinese" src="https://img.shields.io/badge/简体中文-d9d9d9"></a>
+</p>
+
+
+
+##  Overview
+
+**Argus** is an open-source **AI-native Agentic SOC platform** designed for modern security operations.
+You can deploy it as a complete SOC platform or integrate with your existing security ecosystems.
+
+It provides a complete security operations foundation with:
+
+- ✅AI-powered Investigation
+- ✅Security Workflow Automation
+- ✅Alert and Incident Management
+- ✅Threat Intelligence Enrichment
+- ✅Asset Context Management
+
+At the same time, Argus is built with a **loosely coupled and API-first architecture**, allowing organizations to:
+
+- ✅ Extend Argus with custom security capabilities
+- ✅ Integrate Argus into existing SOC ecosystems
 
 ---
+## 1. Product Components
 
-## 1. Product Positioning
+<img width="1677" height="1677" alt="Argus Framework" src="https://github.com/user-attachments/assets/c355fbd7-f2a4-496b-9724-7c61b2826c3c" />
 
 The platform consolidates core SOC objects into one product with open-source solutions:
 
-- Alerts: alert ingestion, caching, search, and display
-- Tickets: incident/ticket management and collaboration
-- CMDB: asset inventory and contextual linking
-- Dashboards: operational dashboards and visualizations
-- Integrations: connectors and external configuration
-- Correlation: correlation rules and analysis
-- Workflows / Orchestrator: automation and scheduling
-- AI Assistant: security-focused intelligent analysis and MCP tool integration
+- **Alerts**: alert ingestion, caching, search, and display
+- **Tickets**: incident/ticket management and collaboration
+- **CMDB**: asset inventory and contextual linking
+- **Dashboards**: operational dashboards and visualizations
+- **Correlation**: correlation rules and analysis
+- **Workflows / Orchestrator**: automation and scheduling
+- **AI Assistant**: security-focused intelligent analysis and MCP tool integration
 
 ---
 
 ## 2. Core Capabilities
 
 ### Security Operations
-- Unified alert ingestion and paginated lists
+- Unified alert ingestion and aggregation
 - Ticket lifecycle and activity history
-- Asset-context enrichment
 - Dashboard-based operational views
-- Correlation rules and investigative helpers
+<img width="1898" height="906" alt="Tickets" src="https://github.com/user-attachments/assets/459b590c-48b4-4217-b6f7-bbe865677378" />
+
+
+### Detection
+- Out-of-box use cases detection and correlation rules
+- Detection-as-code and rule versioning
+- Write-once, run-anywhere detection with Sigma rules
+<img width="1880" height="866" alt="detection" src="https://github.com/user-attachments/assets/aec94f40-24ff-4b4e-9c2f-e4e9889555b2" />
 
 ### Automation
 - Workflow orchestration and API-driven calls
 - Scheduled task execution and audit logs
 - Automation chains for tickets/alerts
+<img width="947" height="450" alt="workflow" src="https://github.com/user-attachments/assets/feb61467-63f2-46d2-812e-69e19b032074" />
 
 ### AI Features
 - Built-in AI Assistant conversational interface
 - MCP-style tool registry and JSON-RPC connector
 - Ticket-context queries, similar-case retrieval, CMDB queries, and observable extraction
 
-### Platform Capabilities
-- Token-based authentication
-- OTP login/verification endpoints
-- PostgreSQL persistence
-- Docker Compose and Kubernetes deployment manifests
+<img width="527" height="413" alt="AI Features" src="https://github.com/user-attachments/assets/9ee9875d-e410-4afb-806d-661041df6d2f" />
 
 ---
 
 ## 3. System Architecture Diagram
-
-```mermaid
-flowchart LR
-    U[Security Analyst / SOC Operator] --> FE[Frontend\nNext.js 15 + React 18 + Ant Design]
-    FE -->|/api/v1| BFF[API Proxy Layer\nNext Route Handler]
-    BFF --> BE[Django API Layer\nDjango 6 + DRF]
-
-    subgraph Core_Backend_Modules[Core Backend Modules]
-        A[Alerts]
-        T[Tickets]
-        C[CMDB]
-        D[Dashboards]
-        I[Integrations]
-        R[Correlation]
-        W[Workflows]
-        O[Orchestrator]
-        AI[AI Assistant + MCP]
-        AUTH[Accounts / Auth / RBAC]
-    end
-
-    BE --> A
-    BE --> T
-    BE --> C
-    BE --> D
-    BE --> I
-    BE --> R
-    BE --> W
-    BE --> O
-    BE --> AI
-    BE --> AUTH
-
-    A --> PG[(PostgreSQL)]
-    T --> PG
-    C --> PG
-    D --> PG
-    I --> PG
-    R --> PG
-    W --> PG
-    O --> PG
-    AI --> PG
-    AUTH --> PG
-
-    A -. optional ingestion .-> ES[(Elasticsearch)]
-    I -. connect .-> EXT[External Systems / Data Sources]
-    AI -. MCP / tool calling .-> MCP[MCP Servers / Tool Endpoints]
-    O -. scheduled execution .-> TASKS[Scheduled Tasks]
-```
 
 ### Architecture Notes
 
@@ -105,6 +96,9 @@ flowchart LR
 4. Data Layer: PostgreSQL is the primary datastore; Elasticsearch is an optional alert source.
 5. Intelligence Layer: AI Assistant offers conversation and tool-call capabilities, exposing MCP-style interfaces.
 6. Automation Layer: Orchestrator and Workflows provide scheduled execution, orchestration, and audit trails.
+
+**More information:**
+https://github.com/Sec-Link/Argus-Agentic-SOC-Platform/blob/main/docs/architecture.md
 
 ---
 
@@ -121,32 +115,15 @@ flowchart LR
 - DRF Token Authentication
 
 ### Data / Infrastructure
-PostgreSQL 16 (optional)
-Elasticsearch (optional)
----
-
-## 5. Main Modules
-
-| Module | Responsibility |
-| --- | --- |
-| `accounts` | Authentication, login, OTP, and permissions |
-| `alerts` | Alert ingestion, caching, display, and search |
-| `ai_assistant` | AI conversation, MCP tooling, and context routing |
-| `cmdb` | Asset management and queries |
-| `dashboards` | Visualization dashboards and views |
-| `integrations` | External connectors and configuration |
-| `correlation` | Correlation rules and investigative helpers |
-| `workflows` | Workflow definitions and execution API |
-| `workflow_interfaces` | Workflow interface adapter layer |
-| `orchestrator` | Scheduled tasks, execution, and records |
-| `tickets` | Incident/ticket management and related workflows |
+- PostgreSQL 16 (optional)
+- Elasticsearch (optional)
 
 ---
 
-## 6. Repository Layout
+## 5. Repository Layout
 
 ```text
-ECHO-SOC-Platform/
+Argus-Agentic-SOC-Platform/
 ├── backend/                  # Django backend
 │   ├── accounts/
 │   ├── alerts/
@@ -168,94 +145,17 @@ ECHO-SOC-Platform/
 │       ├── services/
 │       └── lib/
 ├── k8s/                      # Kubernetes manifests
-├── docker-compose.dev.yml    # Dev compose
-├── docker-compose.prod.yml   # Prod compose
+├── docker-compose.yaml       # Docker Compose deployment
 ├── env.example               # Env template
 └── makefile                  # Helper targets
 ```
 
 ---
 
-## 7. Quick Start
+## 6. User Manual
+https://sec-link.github.io/Argus-Agentic-SOC-Platform/zh/overview/
 
-### 7.1 Requirements
-- Docker
-- Docker Compose
-- GNU Make
-
-We recommend using Docker Compose for local development.
-
-### 7.2 Configure environment variables
-
-Copy the environment template:
-
-```bash
-cp env.example .env
-```
-
-Minimum required values:
-
-```env
-SECRET_KEY=replace-with-a-strong-secret
-DEBUG=True
-ALLOWED_HOSTS=localhost,127.0.0.1,backend
-
-POSTGRES_DB=siem_db
-POSTGRES_USER=siem_user
-POSTGRES_PASSWORD=siem_password
-POSTGRES_HOST=db
-POSTGRES_PORT=5432
-
-BACKEND_ORIGIN=http://backend:8000
-```
-
-If you need Elasticsearch as an alert source, configure the ES variables similarly:
-
-```env
-ES_HOST=http://localhost:9200
-ES_USERNAME=elastic
-ES_PASSWORD=your-es-password
-```
-
----
-
-## 8. Running locally
-
-### Development
-
-```bash
-make build-dev
-```
-
-Frontend: `http://localhost:3000`
-Backend API: `http://localhost:8000`
-PostgreSQL: `localhost:5432`
-
-### Production
-
-```bash
-make build-prod
-```
-
-Default access URLs:
-
-- Frontend: `http://localhost`
-- Backend API: `http://localhost:8000`
-
-### Common targets
-
-```bash
-make logs-dev
-make logs-prod
-make restart-dev
-make restart-prod
-make redeploy-dev
-make redeploy-prod
-```
-
----
-
-## 9. API and access
+## 7. API and access
 
 The backend uses `/api/v1/` as the API prefix. Main areas include:
 
@@ -270,37 +170,61 @@ The backend uses `/api/v1/` as the API prefix. Main areas include:
 
 The frontend proxies `/api/v1/*` requests via a Next.js route handler to the backend service, centralizing browser-side API access.
 
----
-
-## 10. AI Assistant & MCP
-
-The platform includes an AI Assistant module that provides security-focused capabilities, including:
-
-- Conversational analysis entrypoints
-- Ticket-context queries
-- Similar-case retrieval
-- CMDB asset queries
-- Observable extraction
-- Registration, lifecycle, and monitoring of external MCP servers
+**More information:**
+https://github.com/Sec-Link/Argus-Agentic-SOC-Platform/blob/main/docs/api-overview.md
 
 ---
 
-## 11. Scheduling & Automation
-
-The platform contains two automation layers: `workflows` and `orchestrator`:
-
-- `workflows`: define process logic and API call sequences
-- `orchestrator`: define scheduled tasks, execution records, and dispatch
-
-The current default task backend is an in-process immediate executor. For higher concurrency or isolation, consider migrating to an external task backend.
-
----
-
-## 12. Deployment
+## 8. Deployment
 
 ### Docker Compose
-- `docker-compose.dev.yml`: local development
-- `docker-compose.prod.yml`: production container setup
+
+`docker-compose.yaml` retains the former production configuration and includes PostgreSQL, the backend, the frontend and a backend code initializer. Before first use, configure `.env` from `env.example`, including `POSTGRES_HOST=db`, database credentials, `SECRET_KEY` and `WORKFLOW_ENCRYPTION_KEYS`. This configuration does not deploy Prefect Server or a Worker; deploy and configure an accessible Prefect service separately when running workflows.
+
+#### Make Commands
+
+Run these commands from the repository root. There is now one Compose configuration; `ENV` and the `-dev` and `-prod` commands are no longer used.
+
+```bash
+make build           # Build and start all services
+make build-backend   # Update only the backend
+make build-frontend  # Update only the frontend
+make redeploy        # Stop and remove containers, then rebuild and start
+make logs            # Follow logs
+make stop            # Stop service containers without deleting volumes
+make start           # Start existing service containers
+make restart         # Restart service containers
+```
+
+Partial updates require the other services to be running. `build` and `build-backend` stop the backend before clearing and replacing the shared code volume `argus_backend_app`. Redeployment also stops containers and runs the initializer. Wait for flows to finish and pause all external Prefect Workers using the volume first.
+
+**Warning:** `make clean` and `make clean-rebuild` remove Compose volumes and images and may delete PostgreSQL data; the latter also rebuilds and starts the services. Back up data first and ensure no other containers are using the shared volume.
+
+Previous Compose project names and volume names may differ. Check and back up the database and shared volume before switching; do not use `down -v` for migration.
+
+#### Accessing Docker Hub from Mainland China
+
+For users in mainland China, if Docker Hub is slow or unreachable, specify an
+accessible, trusted registry or Docker Hub mirror using `IMAGE_REGISTRY`, without
+editing the Dockerfiles:
+
+```bash
+# Use Docker Hub by default.
+make build
+
+# Specify a registry prefix; replace the example with an accessible registry.
+make build IMAGE_REGISTRY=registry.example.com/dockerhub/library
+
+# Backend-only and frontend-only updates are also supported.
+make build-backend IMAGE_REGISTRY=registry.example.com/dockerhub/library
+make build-frontend IMAGE_REGISTRY=registry.example.com/dockerhub/library
+```
+
+- The default is `docker.io/library`. Include the actual repository namespace, without `https://` or a trailing `/`; the example address is only a placeholder.
+- The registry must provide `python:3.13-slim`, `node:24-alpine3.24`, `alpine:3.24`, and `postgres:16` under that prefix.
+- Authenticate private registries with `docker login`; do not put passwords or tokens in `IMAGE_REGISTRY`.
+- Use `export IMAGE_REGISTRY=your-registry-prefix` to keep the selection in the current shell, and `unset IMAGE_REGISTRY` to restore the default. Make does not read this variable from the project's `.env` file.
+- This variable only changes image repository paths. It does not configure Docker daemon mirrors or change pip, npm, apt, or apk package sources.
 
 ### Kubernetes
 The `k8s/` directory contains basic deployment manifests:
@@ -311,32 +235,26 @@ The `k8s/` directory contains basic deployment manifests:
 
 ---
 
-## 13. Security & Hardening
+## 9. Security & Hardening
 
 In production we recommend:
 
-- Use a secure random `SECRET_KEY`
-- Precisely set `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS`
-- Add backups and monitoring for DB, object storage, and logs
-- Configure access boundaries, auditing, and least-privilege for AI/MCP features
+- Use a secure random `SECRET_KEY`.
+- Precisely set `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS`.
+- Add backups and monitoring for DB, object storage, and logs.
+- Configure access boundaries, auditing, and least-privilege for AI/MCP features.
 
----
+## 10. Contribution
+We welcome contributions! Please refer to our [CONTRIBUTING.md](https://github.com/Sec-Link/Argus-Agentic-SOC-Platform/blob/main/CONTRIBUTING.md) for more information.
 
-## 14. Use Cases
+Join our community and help us make the project more powerful, reliable, and accessible. If Argus has been helpful to you, please consider giving us a ⭐ on GitHub and sharing it with others. Together, we can build a safer and more secure digital world.
 
-Use cases include enterprise SOC platforms, automation & orchestration projects, and prototypes that embed AI into investigation workflows.
 
----
+**Contributors**
 
-## 15. License
 
-Please review `LICENSE.md` before using this project for production, distribution, or hosted services.
-
-## 16. Star History
-<a href="https://www.star-history.com/?repos=Sec-Link%2FECHO-SOC-Platform&type=date&legend=top-left">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=Sec-Link/ECHO-SOC-Platform&type=date&theme=dark&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=Sec-Link/ECHO-SOC-Platform&type=date&legend=top-left" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=Sec-Link/ECHO-SOC-Platform&type=date&legend=top-left" />
- </picture>
+<a href="https://github.com/Sec-Link/Argus-Agentic-SOC-Platform/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=Sec-Link/Argus-Agentic-SOC-Platform" />
 </a>
+
+---

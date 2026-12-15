@@ -4,6 +4,7 @@ Workflow Serializers
 Serializers for the workflow API endpoints.
 """
 from rest_framework import serializers
+from django.db import transaction
 from .models import (
     ActionTemplate,
     Workflow,
@@ -11,28 +12,139 @@ from .models import (
     WorkflowExecution,
     StepExecution,
     SavedWorkflowNode,
+    WorkflowSchedule,
+    TicketWorkflowBinding,
+)
+from .publisher import get_published_state
+from .deployment_registry import require_deployment
+from .secret_config import (
+    SecretConfigError,
+    prepare_config_for_storage,
+    prepare_secret_variables,
+    redact_config,
+    validate_workflow_secret_references,
 )
 
 
-class ActionTemplateSerializer(serializers.ModelSerializer):
+def _secure_config(action_type, incoming, *, existing=None, require_sensitive=False):
+    try:
+        return prepare_config_for_storage(
+            action_type or "",
+            incoming,
+            existing=existing,
+            require_sensitive=require_sensitive,
+        )
+    except SecretConfigError as exc:
+        raise serializers.ValidationError(exc.messages) from exc
+
+
+def _step_existing_config(instance, attrs):
+    existing = {}
+    template = (
+        attrs.get('action_template')
+        if 'action_template' in attrs
+        else getattr(instance, 'action_template', None)
+    )
+    if template and template.default_config:
+        existing.update(template.default_config)
+    if instance and instance.action_config:
+        existing.update(instance.action_config)
+    return existing
+
+
+def _validate_secret_references(variables, secrets, steps, *, removed_names=()):
+    try:
+        validate_workflow_secret_references(variables, secrets, steps, removed_names=removed_names)
+    except SecretConfigError as exc:
+        raise serializers.ValidationError({'secret_variables': exc.messages}) from exc
+
+
+def _validate_step_secret_references(instance, attrs):
+    workflow = attrs.get('workflow') or getattr(instance, 'workflow', None)
+    if workflow is not None:
+        _validate_secret_references(workflow.variables, workflow.secret_variables, [{
+            'action_type': attrs.get('action_type', getattr(instance, 'action_type', '')),
+            'action_config': attrs.get('action_config', _step_existing_config(instance, attrs)),
+            'condition': attrs.get('condition', getattr(instance, 'condition', {})),
+        }])
+
+
+def _validate_step_timeout(action_type, config, timeout_seconds):
+    if action_type != 'delay':
+        return
+    try:
+        delay_seconds = min(max(int((config or {}).get('seconds', 5)), 1), 3600)
+        timeout_value = int(timeout_seconds or 0)
+    except (TypeError, ValueError) as exc:
+        raise serializers.ValidationError({
+            'timeout_seconds': 'Delay seconds and timeout_seconds must be integers.'
+        }) from exc
+    if timeout_value <= delay_seconds:
+        raise serializers.ValidationError({
+            'timeout_seconds': 'Delay step timeout_seconds must be greater than its seconds value.'
+        })
+
+
+class SensitiveConfigRepresentationMixin:
+    sensitive_config_field = 'action_config'
+
+    def _representation_action_type(self, obj):
+        return getattr(obj, 'action_type', '') or ''
+
+    def to_representation(self, instance):
+        representation = super().to_representation(instance)
+        field_name = self.sensitive_config_field
+        action_type = self._representation_action_type(instance)
+        safe_config, configured = redact_config(action_type, representation.get(field_name) or {})
+        representation[field_name] = safe_config
+        representation['configured_secret_fields'] = configured
+        return representation
+
+
+class WorkflowPublishedStateMixin:
+    def _get_published_state(self, obj):
+        cache = getattr(self, '_published_state_cache', None)
+        if cache is None:
+            cache = {}
+            self._published_state_cache = cache
+        key = obj.pk
+        if key not in cache:
+            cache[key] = get_published_state(obj)
+        return cache[key]
+
+
+class ActionTemplateSerializer(SensitiveConfigRepresentationMixin, serializers.ModelSerializer):
     """Serializer for ActionTemplate model."""
+
+    sensitive_config_field = 'default_config'
+    configured_secret_fields = serializers.ListField(child=serializers.CharField(), read_only=True)
 
     class Meta:
         model = ActionTemplate
         fields = [
             'id', 'name', 'category', 'description', 'action_type',
-            'config_schema', 'default_config', 'is_active',
+            'config_schema', 'default_config', 'configured_secret_fields', 'is_active',
             'created_at', 'updated_at'
         ]
         read_only_fields = ['id', 'created_at', 'updated_at']
 
+    def validate(self, attrs):
+        action_type = attrs.get('action_type') or getattr(self.instance, 'action_type', '')
+        if 'default_config' in attrs:
+            existing = getattr(self.instance, 'default_config', {}) if self.instance else {}
+            attrs['default_config'] = _secure_config(
+                action_type, attrs['default_config'], existing=existing
+            )
+        return attrs
 
-class WorkflowStepSerializer(serializers.ModelSerializer):
+
+class WorkflowStepSerializer(SensitiveConfigRepresentationMixin, serializers.ModelSerializer):
     """Serializer for WorkflowStep model."""
     action_template_name = serializers.CharField(
         source='action_template.name',
         read_only=True
     )
+    configured_secret_fields = serializers.ListField(child=serializers.CharField(), read_only=True)
 
     class Meta:
         model = WorkflowStep
@@ -40,30 +152,50 @@ class WorkflowStepSerializer(serializers.ModelSerializer):
             'id', 'workflow', 'order', 'name',
             'node_type', 'node_category', 'position_x', 'position_y',
             'action_template', 'action_template_name', 'action_type',
-            'action_config', 'timeout_seconds', 'on_failure',
+            'action_config', 'configured_secret_fields', 'timeout_seconds', 'on_failure',
             'retry_count', 'retry_delay_seconds', 'condition',
             'next_step_true', 'next_step_false', 'connections',
             'is_active', 'created_at', 'updated_at'
         ]
         read_only_fields = ['id', 'created_at', 'updated_at']
 
+    def validate(self, attrs):
+        action_type = attrs.get('action_type') or getattr(self.instance, 'action_type', '')
+        if 'action_config' in attrs:
+            existing = _step_existing_config(self.instance, attrs)
+            attrs['action_config'] = _secure_config(
+                action_type,
+                attrs['action_config'],
+                existing=existing,
+                require_sensitive=True,
+            )
+        _validate_step_secret_references(self.instance, attrs)
+        _validate_step_timeout(
+            action_type,
+            attrs.get('action_config') or getattr(self.instance, 'action_config', {}),
+            attrs.get('timeout_seconds', getattr(self.instance, 'timeout_seconds', 300)),
+        )
+        return attrs
 
-class WorkflowStepCreateSerializer(serializers.ModelSerializer):
+
+class WorkflowStepCreateSerializer(SensitiveConfigRepresentationMixin, serializers.ModelSerializer):
     """Serializer for creating/updating WorkflowStep."""
     id = serializers.UUIDField(required=False, allow_null=True)
-    next_step_true = serializers.CharField(required=False, allow_null=True, allow_blank=True)
-    next_step_false = serializers.CharField(required=False, allow_null=True, allow_blank=True)
+    workflow = serializers.PrimaryKeyRelatedField(queryset=Workflow.objects.all(), required=False)
+    next_step_true = serializers.UUIDField(required=False, allow_null=True)
+    next_step_false = serializers.UUIDField(required=False, allow_null=True)
     connections = serializers.ListField(
-        child=serializers.CharField(allow_blank=True),
+        child=serializers.UUIDField(),
         required=False,
     )
+    configured_secret_fields = serializers.ListField(child=serializers.CharField(), read_only=True)
 
     class Meta:
         model = WorkflowStep
         fields = [
-            'id', 'order', 'name', 'node_type', 'node_category', 'position_x', 'position_y',
+            'id', 'workflow', 'order', 'name', 'node_type', 'node_category', 'position_x', 'position_y',
             'action_template', 'action_type',
-            'action_config', 'timeout_seconds', 'on_failure',
+            'action_config', 'configured_secret_fields', 'timeout_seconds', 'on_failure',
             'retry_count', 'retry_delay_seconds', 'condition',
             'next_step_true', 'next_step_false', 'connections', 'is_active'
         ]
@@ -72,8 +204,115 @@ class WorkflowStepCreateSerializer(serializers.ModelSerializer):
             'id': {'read_only': False, 'required': False},
         }
 
+    def to_internal_value(self, data):
+        if isinstance(data, dict):
+            data = data.copy()
+            for field in ('next_step_true', 'next_step_false'):
+                if data.get(field) == '':
+                    data[field] = None
+        return super().to_internal_value(data)
 
-class WorkflowListSerializer(serializers.ModelSerializer):
+    def validate(self, attrs):
+        if 'connections' in attrs:
+            attrs['connections'] = [str(value) for value in attrs['connections']]
+        # Nested workflow writes need the parent serializer to merge secrets by
+        # original Step ID before the existing rows are rebuilt.
+        if self.parent is not None:
+            attrs.pop('workflow', None)
+            return attrs
+        if self.instance is None:
+            if 'workflow' not in attrs:
+                raise serializers.ValidationError({'workflow': 'This field is required.'})
+            if attrs.get('id') and WorkflowStep.objects.filter(pk=attrs['id']).exists():
+                raise serializers.ValidationError({'id': 'This step ID already exists.'})
+        elif attrs.get('workflow', self.instance.workflow) != self.instance.workflow:
+            raise serializers.ValidationError({'workflow': 'A step cannot be moved to another workflow.'})
+        if self.instance is not None and 'id' in attrs and attrs['id'] != self.instance.pk:
+            raise serializers.ValidationError({'id': 'An existing step ID cannot be changed.'})
+        action_type = attrs.get('action_type') or getattr(self.instance, 'action_type', '')
+        if 'action_config' in attrs:
+            existing = _step_existing_config(self.instance, attrs)
+            attrs['action_config'] = _secure_config(
+                action_type,
+                attrs['action_config'],
+                existing=existing,
+                require_sensitive=True,
+            )
+        _validate_step_secret_references(self.instance, attrs)
+        _validate_step_timeout(
+            action_type,
+            attrs.get('action_config') or getattr(self.instance, 'action_config', {}),
+            attrs.get('timeout_seconds', getattr(self.instance, 'timeout_seconds', 300)),
+        )
+        return attrs
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        Workflow.objects.select_for_update().get(pk=instance.workflow_id)
+        instance = WorkflowStep.objects.get(pk=instance.pk)
+        return super().update(instance, validated_data)
+
+
+class WorkflowStepOrderSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    order = serializers.IntegerField(min_value=0)
+
+
+class WorkflowScheduleSerializer(serializers.ModelSerializer):
+    workflow_name = serializers.CharField(source='workflow.name', read_only=True)
+
+    class Meta:
+        model = WorkflowSchedule
+        fields = [
+            'id', 'workflow', 'workflow_name', 'name', 'schedule_type',
+            'cron', 'interval_seconds', 'timezone', 'is_active',
+            'trigger_source', 'trigger_data', 'created_by',
+            'created_at', 'updated_at'
+        ]
+        fields += ['sync_status', 'synced_version', 'last_error', 'last_synced_at']
+        read_only_fields = [
+            'id', 'created_by', 'created_at', 'updated_at',
+            'sync_status', 'synced_version', 'last_error', 'last_synced_at',
+        ]
+
+    def validate(self, attrs):
+        if self.instance and attrs.get('workflow', self.instance.workflow) != self.instance.workflow:
+            raise serializers.ValidationError({'workflow': 'A schedule cannot be moved to another workflow.'})
+        schedule_type = attrs.get('schedule_type') or getattr(self.instance, 'schedule_type', None)
+        cron_value = attrs.get('cron') if 'cron' in attrs else getattr(self.instance, 'cron', None)
+        interval_value = attrs.get('interval_seconds') if 'interval_seconds' in attrs else getattr(self.instance, 'interval_seconds', None)
+
+        if schedule_type == 'cron' and not cron_value:
+            raise serializers.ValidationError({'cron': 'Cron expression is required for cron schedules.'})
+        if schedule_type == 'interval' and not interval_value:
+            raise serializers.ValidationError({'interval_seconds': 'Interval seconds is required for interval schedules.'})
+        return attrs
+
+
+class TicketWorkflowBindingSerializer(serializers.ModelSerializer):
+    workflow_name = serializers.CharField(source='workflow.name', read_only=True)
+
+    class Meta:
+        model = TicketWorkflowBinding
+        fields = [
+            'id', 'name', 'workflow', 'workflow_name',
+            'label_filters', 'label_filter_logic',
+            'created_by', 'created_at', 'updated_at',
+        ]
+        read_only_fields = ['id', 'created_by', 'created_at', 'updated_at']
+
+    def validate_label_filters(self, value):
+        if value in (None, ''):
+            return []
+        if not isinstance(value, list):
+            raise serializers.ValidationError('label_filters must be a list')
+        for item in value:
+            if not isinstance(item, dict) or not str(item.get('label_name') or '').strip():
+                raise serializers.ValidationError('Each label filter must include label_name')
+        return value
+
+
+class WorkflowListSerializer(WorkflowPublishedStateMixin, serializers.ModelSerializer):
     """Serializer for listing workflows (minimal data)."""
     created_by_username = serializers.CharField(
         source='created_by.username',
@@ -82,25 +321,39 @@ class WorkflowListSerializer(serializers.ModelSerializer):
     step_count = serializers.SerializerMethodField()
     execution_count = serializers.SerializerMethodField()
     last_execution = serializers.SerializerMethodField()
+    published_version = serializers.SerializerMethodField()
+    published_at = serializers.SerializerMethodField()
+    has_unpublished_changes = serializers.SerializerMethodField()
+    configured_secret_variables = serializers.ListField(child=serializers.CharField(), read_only=True)
 
     class Meta:
         model = Workflow
         fields = [
-            'id', 'name', 'description', 'trigger_type', 'is_active',
-            'is_draft', 'version', 'tags', 'created_by', 'created_by_username',
+            'id', 'name', 'description', 'trigger_type', 'execution_engine',
+            'prefect_deployment_id', 'inputs_schema', 'is_callable_from_ticket',
+            'allowed_invoker_roles',
+            'is_active', 'is_draft', 'version', 'published_version', 'published_at', 'has_unpublished_changes',
+            'tags', 'variables', 'configured_secret_variables', 'created_by', 'created_by_username',
             'step_count', 'execution_count', 'last_execution',
             'created_at', 'updated_at'
         ]
         read_only_fields = ['id', 'created_at', 'updated_at']
 
     def get_step_count(self, obj):
+        if hasattr(obj, '_step_count'):
+            return obj._step_count
         return obj.steps.count()
 
     def get_execution_count(self, obj):
+        if hasattr(obj, '_execution_count'):
+            return obj._execution_count
         return obj.executions.count()
 
     def get_last_execution(self, obj):
-        last = obj.executions.first()
+        if hasattr(obj, '_latest_executions'):
+            last = obj._latest_executions[0] if obj._latest_executions else None
+        else:
+            last = obj.executions.first()
         if last:
             return {
                 'id': str(last.id),
@@ -110,37 +363,123 @@ class WorkflowListSerializer(serializers.ModelSerializer):
             }
         return None
 
+    def get_published_version(self, obj):
+        return self._get_published_state(obj).get('published_version')
 
-class WorkflowDetailSerializer(serializers.ModelSerializer):
+    def get_published_at(self, obj):
+        return self._get_published_state(obj).get('published_at')
+
+    def get_has_unpublished_changes(self, obj):
+        return self._get_published_state(obj).get('has_unpublished_changes')
+
+
+class WorkflowDetailSerializer(WorkflowPublishedStateMixin, serializers.ModelSerializer):
     """Serializer for workflow detail view (includes steps)."""
     created_by_username = serializers.CharField(
         source='created_by.username',
         read_only=True
     )
     steps = WorkflowStepSerializer(many=True, read_only=True)
+    schedules = WorkflowScheduleSerializer(many=True, read_only=True)
+    published_version = serializers.SerializerMethodField()
+    published_at = serializers.SerializerMethodField()
+    has_unpublished_changes = serializers.SerializerMethodField()
+    configured_secret_variables = serializers.ListField(child=serializers.CharField(), read_only=True)
 
     class Meta:
         model = Workflow
         fields = [
-            'id', 'name', 'description', 'trigger_type', 'trigger_conditions',
-            'schedule_cron', 'is_active', 'is_draft', 'version', 'tags',
-            'edges', 'created_by', 'created_by_username', 'steps',
+            'id', 'name', 'description', 'trigger_type', 'execution_engine',
+            'prefect_deployment_id', 'inputs_schema', 'is_callable_from_ticket',
+            'allowed_invoker_roles',
+            'trigger_conditions',
+            'schedule_cron', 'is_active', 'is_draft', 'version', 'published_version', 'published_at', 'has_unpublished_changes', 'tags',
+            'edges', 'variables', 'configured_secret_variables', 'created_by', 'created_by_username', 'steps',
+            'schedules',
             'created_at', 'updated_at'
         ]
         read_only_fields = ['id', 'created_at', 'updated_at']
+
+    def get_published_version(self, obj):
+        return self._get_published_state(obj).get('published_version')
+
+    def get_published_at(self, obj):
+        return self._get_published_state(obj).get('published_at')
+
+    def get_has_unpublished_changes(self, obj):
+        return self._get_published_state(obj).get('has_unpublished_changes')
 
 
 class WorkflowCreateSerializer(serializers.ModelSerializer):
     """Serializer for creating/updating workflows."""
     steps = WorkflowStepCreateSerializer(many=True, required=False)
+    secret_variables = serializers.JSONField(write_only=True, required=False)
+    configured_secret_variables = serializers.ListField(child=serializers.CharField(), read_only=True)
 
     class Meta:
         model = Workflow
         fields = [
-            'id', 'name', 'description', 'trigger_type', 'trigger_conditions',
-            'schedule_cron', 'is_active', 'is_draft', 'version', 'tags', 'edges', 'steps'
+            'id', 'name', 'description', 'trigger_type', 'execution_engine',
+            'prefect_deployment_id', 'inputs_schema', 'is_callable_from_ticket',
+            'allowed_invoker_roles',
+            'trigger_conditions',
+            'schedule_cron', 'is_active', 'is_draft', 'version', 'tags', 'edges', 'variables',
+            'secret_variables', 'configured_secret_variables', 'steps'
         ]
-        read_only_fields = ['id']
+        read_only_fields = ['id', 'version']
+
+    def validate_variables(self, value):
+        if not isinstance(value, dict):
+            raise serializers.ValidationError('Variables must be an object.')
+        for name in value:
+            if not isinstance(name, str) or not name.isascii() or not name.isidentifier():
+                raise serializers.ValidationError(
+                    'Variable names must start with a letter or underscore and contain only ASCII letters, digits, and underscores.'
+                )
+        return value
+
+    def validate_secret_variables(self, value):
+        existing = getattr(self.instance, 'secret_variables', {})
+        if not self.context.get('preserve_existing_secrets', True):
+            existing = {}
+        try:
+            return prepare_secret_variables(value, existing=existing)
+        except SecretConfigError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+
+    def validate(self, attrs):
+        variables = attrs.get('variables', getattr(self.instance, 'variables', {}))
+        secrets = attrs.get('secret_variables', getattr(self.instance, 'secret_variables', {}))
+        step_ids = [step['id'] for step in attrs.get('steps', []) if step.get('id')]
+        if len(step_ids) != len(set(step_ids)):
+            raise serializers.ValidationError({'steps': 'Duplicate step IDs are not allowed.'})
+        if set(variables).intersection(secrets):
+            raise serializers.ValidationError({'secret_variables': 'Ordinary and secret variable names must be distinct.'})
+        self._validate_deployment(self.instance, attrs)
+        return attrs
+
+    @staticmethod
+    def _validate_deployment(instance, attrs):
+        previous = getattr(instance, 'prefect_deployment_id', '')
+        deployment_id = attrs.get('prefect_deployment_id', previous).strip()
+        changed = deployment_id != previous
+        if changed and instance and instance.schedules.exists():
+            raise serializers.ValidationError({
+                'prefect_deployment_id': 'Delete all existing schedules, including paused schedules, before changing deployment.'
+            })
+        runnable = (
+            attrs.get('is_active', getattr(instance, 'is_active', True))
+            and bool(getattr(instance, 'published_revision_id', None))
+            and attrs.get('execution_engine', getattr(instance, 'execution_engine', 'prefect')) == 'prefect'
+        )
+        was_runnable = instance and instance.is_active and instance.published_revision_id and instance.execution_engine == 'prefect'
+        if (changed and deployment_id) or (runnable and (changed or not was_runnable)):
+            try:
+                deployment_id = require_deployment(deployment_id)
+            except ValueError as exc:
+                raise serializers.ValidationError({'prefect_deployment_id': str(exc)}) from exc
+        if 'prefect_deployment_id' in attrs:
+            attrs['prefect_deployment_id'] = deployment_id
 
     @staticmethod
     def _to_uuid_or_none(value):
@@ -168,9 +507,33 @@ class WorkflowCreateSerializer(serializers.ModelSerializer):
                     sanitized.append(str(parsed))
             step_data['connections'] = sanitized
 
-    def _create_step(self, workflow, step_data, order_offset=0):
+    def _prepare_step_config(self, step_data, existing_config=None):
+        action_type = step_data.get('action_type') or ''
+        base_config = {}
+        action_template = step_data.get('action_template')
+        if action_template and action_template.default_config:
+            base_config.update(action_template.default_config)
+        if self.context.get('preserve_existing_secrets', True):
+            base_config.update(existing_config or {})
+        step_data['action_config'] = _secure_config(
+            action_type,
+            step_data.get('action_config') or {},
+            existing=base_config,
+            require_sensitive=self.context.get('require_sensitive', True),
+        )
+        _validate_step_timeout(
+            action_type,
+            step_data['action_config'],
+            step_data.get('timeout_seconds', 300),
+        )
+        return step_data
+
+    def _create_step(self, workflow, step_data, order_offset=0, existing_config=None):
         step_id = self._to_uuid_or_none(step_data.pop('id', None))
+        if step_id and WorkflowStep.objects.filter(pk=step_id).exclude(workflow=workflow).exists():
+            raise serializers.ValidationError({'steps': 'A step ID belongs to another workflow.'})
         self._sanitize_step_references(step_data)
+        self._prepare_step_config(step_data, existing_config)
 
         if 'order' in step_data:
             step_data['order'] = step_data['order'] + order_offset
@@ -183,8 +546,13 @@ class WorkflowCreateSerializer(serializers.ModelSerializer):
 
         return step
 
+    @transaction.atomic
     def create(self, validated_data):
         steps_data = validated_data.pop('steps', [])
+        steps_data = [self._prepare_step_config(step.copy()) for step in steps_data]
+        _validate_secret_references(
+            validated_data.get('variables', {}), validated_data.get('secret_variables', {}), steps_data,
+        )
         workflow = Workflow.objects.create(**validated_data)
 
         for step_data in steps_data:
@@ -192,40 +560,98 @@ class WorkflowCreateSerializer(serializers.ModelSerializer):
 
         return workflow
 
+    @transaction.atomic
     def update(self, instance, validated_data):
+        instance = Workflow.objects.select_for_update().get(pk=instance.pk)
+        self._validate_deployment(instance, validated_data)
         steps_data = validated_data.pop('steps', None)
+
+        prepared_steps = None
+        if steps_data is not None:
+            existing_steps = {
+                str(step.id): step.action_config or {}
+                for step in instance.steps.all()
+            }
+            prepared_steps = []
+            for raw_step_data in steps_data:
+                step_data = raw_step_data.copy()
+                original_id = self._to_uuid_or_none(step_data.get('id'))
+                self._prepare_step_config(
+                    step_data,
+                    existing_steps.get(str(original_id), {}),
+                )
+                prepared_steps.append(step_data)
+
+        secrets = validated_data.get('secret_variables', instance.secret_variables)
+        remaining_steps = prepared_steps if prepared_steps is not None else [
+            {'action_type': step.action_type, 'action_config': _step_existing_config(step, {}), 'condition': step.condition}
+            for step in instance.steps.select_related('action_template').all()
+        ]
+        _validate_secret_references(
+            validated_data.get('variables', instance.variables), secrets, remaining_steps,
+            removed_names=set(instance.secret_variables) - set(secrets),
+        )
 
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
+        if prepared_steps is not None:
+            instance.is_draft = True
         instance.save()
 
-        if steps_data is not None:
+        if prepared_steps is not None:
             instance.steps.all().delete()
-            for step_data in steps_data:
+            for step_data in prepared_steps:
                 self._create_step(instance, step_data.copy())
 
         return instance
 
 
-class StepExecutionSerializer(serializers.ModelSerializer):
+class StepExecutionSerializer(SensitiveConfigRepresentationMixin, serializers.ModelSerializer):
     """Serializer for StepExecution model."""
-    step_name = serializers.CharField(source='step.name', read_only=True)
-    step_order = serializers.IntegerField(source='step.order', read_only=True)
-    action_type = serializers.CharField(source='step.action_type', read_only=True)
+    step = serializers.UUIDField(source='source_step_id', read_only=True)
+    step_name = serializers.CharField(read_only=True)
+    step_order = serializers.IntegerField(read_only=True)
+    action_type = serializers.CharField(read_only=True)
     duration_seconds = serializers.SerializerMethodField()
+    configured_secret_fields = serializers.ListField(child=serializers.CharField(), read_only=True)
+    sensitive_config_field = 'input_data'
+
+    def _representation_action_type(self, obj):
+        return obj.action_type or ''
+
+    def to_representation(self, instance):
+        representation = super().to_representation(instance)
+        input_data = representation.get('input_data') or {}
+        nested = input_data.get('action_config') if isinstance(input_data, dict) else None
+        if isinstance(nested, dict):
+            safe_nested, nested_configured = redact_config(
+                self._representation_action_type(instance), nested
+            )
+            input_data['action_config'] = safe_nested
+            representation['configured_secret_fields'] = sorted(set(
+                representation.get('configured_secret_fields', []) + nested_configured
+            ))
+        return representation
 
     class Meta:
         model = StepExecution
         fields = [
             'id', 'step', 'step_name', 'step_order', 'action_type',
             'status', 'attempt_number', 'started_at', 'completed_at',
-            'input_data', 'output_data', 'error_message', 'logs',
+            'input_data', 'configured_secret_fields', 'output_data', 'error_message', 'logs',
             'duration_seconds', 'created_at', 'updated_at'
         ]
         read_only_fields = ['id', 'created_at', 'updated_at']
 
     def get_duration_seconds(self, obj):
         return obj.get_duration_seconds()
+
+
+class WorkflowExecutionFilterSerializer(serializers.Serializer):
+    workflow = serializers.UUIDField(required=False, source='workflow_id')
+    status = serializers.CharField(required=False)
+    start_date = serializers.DateTimeField(required=False, source='created_at__gte')
+    end_date = serializers.DateTimeField(required=False, source='created_at__lte')
 
 
 class WorkflowExecutionListSerializer(serializers.ModelSerializer):
@@ -241,13 +667,14 @@ class WorkflowExecutionListSerializer(serializers.ModelSerializer):
         model = WorkflowExecution
         fields = [
             'id', 'workflow', 'workflow_name', 'trigger_source', 'status',
+            'workflow_version',
             'current_step', 'total_steps', 'completed_steps', 'progress_percent',
             'started_at', 'completed_at', 'duration',
             'executed_by', 'executed_by_username',
             'task_result_id',
             'created_at',
         ]
-        read_only_fields = ['id', 'created_at']
+        read_only_fields = ['id', 'workflow_version', 'created_at']
 
     def get_duration(self, obj):
         return obj.get_duration_display()
@@ -268,6 +695,7 @@ class WorkflowExecutionDetailSerializer(serializers.ModelSerializer):
         model = WorkflowExecution
         fields = [
             'id', 'workflow', 'workflow_name', 'trigger_source', 'trigger_data',
+            'workflow_version',
             'status', 'current_step', 'total_steps', 'completed_steps',
             'progress_percent', 'started_at', 'completed_at', 'duration',
             'duration_seconds', 'result_data', 'error_message', 'context',
@@ -276,7 +704,7 @@ class WorkflowExecutionDetailSerializer(serializers.ModelSerializer):
             'step_executions',
             'created_at', 'updated_at',
         ]
-        read_only_fields = ['id', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'workflow_version', 'created_at', 'updated_at']
 
     def get_duration(self, obj):
         return obj.get_duration_display()
@@ -292,18 +720,66 @@ class WorkflowExecuteSerializer(serializers.Serializer):
     confirm_mass_update = serializers.BooleanField(required=False, default=False)
 
 
-class SavedWorkflowNodeSerializer(serializers.ModelSerializer):
+class RuntimeRegistrationSerializer(serializers.Serializer):
+    workflow_id = serializers.UUIDField()
+    workflow_version = serializers.IntegerField(min_value=1)
+    prefect_flow_run_id = serializers.UUIDField()
+    trigger_source = serializers.CharField(required=False, default='schedule')
+    trigger_data = serializers.JSONField(required=False, default=dict)
+    total_steps = serializers.IntegerField(min_value=0)
+
+
+class RuntimeStepResultSerializer(serializers.Serializer):
+    step_id = serializers.UUIDField()
+    status = serializers.ChoiceField(choices=[choice[0] for choice in StepExecution.STATUS_CHOICES])
+    attempt_number = serializers.IntegerField(min_value=1, required=False, default=1)
+    input_data = serializers.JSONField(required=False, default=dict)
+    output_data = serializers.JSONField(required=False, default=dict)
+    error_message = serializers.CharField(required=False, allow_blank=True, default='')
+    logs = serializers.CharField(required=False, allow_blank=True, default='')
+    started_at = serializers.DateTimeField(required=False, allow_null=True)
+    completed_at = serializers.DateTimeField(required=False, allow_null=True)
+
+
+class RuntimeSnapshotSerializer(serializers.Serializer):
+    prefect_flow_run_id = serializers.UUIDField()
+    status = serializers.ChoiceField(choices=[choice[0] for choice in WorkflowExecution.STATUS_CHOICES])
+    current_step = serializers.IntegerField(min_value=0)
+    total_steps = serializers.IntegerField(min_value=0)
+    context = serializers.JSONField(required=False, default=dict)
+    error_message = serializers.CharField(required=False, allow_blank=True, default='')
+    step_results = RuntimeStepResultSerializer(many=True, required=False, default=list)
+
+
+class SavedWorkflowNodeSerializer(SensitiveConfigRepresentationMixin, serializers.ModelSerializer):
     """Serializer for reusable saved workflow nodes."""
     created_by_username = serializers.CharField(source='created_by.username', read_only=True)
+    configured_secret_fields = serializers.ListField(child=serializers.CharField(), read_only=True)
 
     class Meta:
         model = SavedWorkflowNode
         fields = [
             'id', 'name', 'node_type', 'node_category',
-            'action_type', 'action_config', 'timeout_seconds', 'on_failure',
+            'action_type', 'action_config', 'configured_secret_fields', 'timeout_seconds', 'on_failure',
             'retry_count', 'retry_delay_seconds', 'condition', 'is_active',
             'created_by', 'created_by_username', 'created_at', 'updated_at',
         ]
         read_only_fields = ['id', 'created_by', 'created_by_username', 'created_at', 'updated_at']
 
+    def validate(self, attrs):
+        action_type = attrs.get('action_type') or getattr(self.instance, 'action_type', '')
+        if 'action_config' in attrs:
+            existing = getattr(self.instance, 'action_config', {}) if self.instance else {}
+            attrs['action_config'] = _secure_config(
+                action_type,
+                attrs['action_config'],
+                existing=existing,
+                require_sensitive=True,
+            )
+        _validate_step_timeout(
+            action_type,
+            attrs.get('action_config') or getattr(self.instance, 'action_config', {}),
+            attrs.get('timeout_seconds', getattr(self.instance, 'timeout_seconds', 300)),
+        )
+        return attrs
 

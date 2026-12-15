@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { isAxiosError } from 'axios';
 import {
   Card,
   Table,
@@ -39,7 +40,12 @@ import {
   StepExecution,
   Workflow,
 } from 'services/workflows';
+import { startWorkflowPolling } from 'services/workflows/polling';
 import { ExecutionLogViewer } from './components';
+import { useGuide } from 'components/layout/useGuide';
+import type { GuideStep } from 'components/layout/useGuide';
+import { formatDateTime } from 'utils/time';
+import { titleCase } from 'utils/text';
 
 const { Text, Paragraph } = Typography;
 const { Panel } = Collapse;
@@ -59,7 +65,35 @@ const statusConfig: Record<string, { color: string; icon: React.ReactNode }> = {
   skipped: { color: 'default', icon: <StopOutlined /> },
 };
 
+const GUIDE_STEPS: GuideStep[] = [
+  {
+    selector: '[data-tour="wx-filters"]',
+    title: '1. Filter executions',
+    description: 'Pick a workflow and/or a status such as Failed or Running to narrow the list. Refresh reloads it.',
+    placement: 'bottomRight',
+  },
+  {
+    selector: '[data-tour="wx-table"]',
+    title: '2. Execution history',
+    description: 'Each row is one run with its status, step progress, trigger, start time and duration. Click a row to open its details.',
+    placement: 'top',
+  },
+  {
+    selector: '[data-tour="wx-actions"]',
+    title: '3. Row actions',
+    description: 'View Logs opens the full log viewer, Details shows the step-by-step breakdown, and the stop button cancels a pending or running execution.',
+    placement: 'left',
+  },
+  {
+    selector: '[data-tour="wx-detail"]',
+    title: '4. Execution details',
+    description: 'See who ran it, any error, and each step with its status, output and logs. Use Full Logs for the complete log, or Close to hide this panel.',
+    placement: 'left',
+  },
+];
+
 const WorkflowExecutions: React.FC<WorkflowExecutionsProps> = ({ workflowId, onBack }) => {
+  const guide = useGuide(GUIDE_STEPS);
   const [executions, setExecutions] = useState<WorkflowExecution[]>([]);
   const [workflows, setWorkflows] = useState<Workflow[]>([]);
   const [loading, setLoading] = useState(false);
@@ -67,23 +101,63 @@ const WorkflowExecutions: React.FC<WorkflowExecutionsProps> = ({ workflowId, onB
   const [detailLoading, setDetailLoading] = useState(false);
   const [filterWorkflow, setFilterWorkflow] = useState<string>(workflowId || '');
   const [filterStatus, setFilterStatus] = useState<string>('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [total, setTotal] = useState(0);
   const [logViewerVisible, setLogViewerVisible] = useState(false);
   const [logViewerExecutionId, setLogViewerExecutionId] = useState<string | null>(null);
+  const executionRequestId = useRef(0);
+  const executionRequestInFlight = useRef<Promise<unknown> | null>(null);
+  const detailRequestId = useRef(0);
+  const detailExecutionId = useRef<string | null>(null);
+  const detailRequestInFlight = useRef<Promise<WorkflowExecution> | null>(null);
 
-  const fetchExecutions = useCallback(async () => {
-    setLoading(true);
-    try {
-      const params: any = {};
-      if (filterWorkflow) params.workflow = filterWorkflow;
-      if (filterStatus) params.status = filterStatus;
-      const data = await listWorkflowExecutions(params);
-      setExecutions(Array.isArray(data) ? data : []);
-    } catch (err) {
-      message.error('Failed to load executions');
-    } finally {
-      setLoading(false);
+  const fetchExecutions = useCallback(async (silent = false) => {
+    if (silent && executionRequestInFlight.current) return;
+    const requestId = ++executionRequestId.current;
+    if (!silent) setLoading(true);
+    const previousRequest = executionRequestInFlight.current;
+    if (previousRequest) {
+      try {
+        await previousRequest;
+      } catch {
+        // The latest queued request still needs a chance to refresh the list.
+      }
     }
-  }, [filterWorkflow, filterStatus]);
+    if (requestId !== executionRequestId.current) return;
+
+    try {
+      const request = listWorkflowExecutions({
+        workflow: filterWorkflow,
+        status: filterStatus,
+        page,
+        page_size: pageSize,
+      });
+      executionRequestInFlight.current = request;
+      const data = await request;
+      if (requestId !== executionRequestId.current) return;
+      const items = data.results;
+      setTotal(data.count);
+      setExecutions(items);
+      setSelectedExecution(current => {
+        const updated = current && items.find(item => item.id === current.id);
+        return updated ? { ...current, ...updated } : current;
+      });
+    } catch (err) {
+      if (requestId !== executionRequestId.current) return;
+      // A filtered page can disappear while polling as runs change status.
+      if (page > 1 && isAxiosError(err) && err.response?.status === 404) {
+        setPage(1);
+      } else if (!silent) {
+        message.error('Failed to load executions');
+      }
+    } finally {
+      if (requestId === executionRequestId.current) {
+        executionRequestInFlight.current = null;
+      }
+      if (requestId === executionRequestId.current) setLoading(false);
+    }
+  }, [filterWorkflow, filterStatus, page, pageSize]);
 
   const fetchWorkflows = useCallback(async () => {
     try {
@@ -96,29 +170,46 @@ const WorkflowExecutions: React.FC<WorkflowExecutionsProps> = ({ workflowId, onB
 
   useEffect(() => {
     fetchExecutions();
-    fetchWorkflows();
-  }, [fetchExecutions, fetchWorkflows]);
+    return () => {
+      executionRequestId.current += 1;
+    };
+  }, [fetchExecutions]);
 
-  // Auto-refresh for running executions
   useEffect(() => {
-    const hasRunning = executions.some(e => e.status === 'running' || e.status === 'pending');
-    if (!hasRunning) return;
+    fetchWorkflows();
+  }, [fetchWorkflows]);
 
-    const interval = setInterval(fetchExecutions, 5000);
-    return () => clearInterval(interval);
-  }, [executions, fetchExecutions]);
-
-  const loadExecutionDetail = async (id: string) => {
-    setDetailLoading(true);
+  const loadExecutionDetail = useCallback(async (id: string, silent = false) => {
+    if (silent && (detailExecutionId.current !== id || detailRequestInFlight.current)) return;
+    detailExecutionId.current = id;
+    const requestId = ++detailRequestId.current;
+    if (!silent) setDetailLoading(true);
+    const previousRequest = detailRequestInFlight.current;
+    if (previousRequest) await previousRequest.catch(() => {});
+    if (requestId !== detailRequestId.current) return;
+    const request = getWorkflowExecution(id);
+    detailRequestInFlight.current = request;
     try {
-      const data = await getWorkflowExecution(id);
-      setSelectedExecution(data);
+      const data = await request;
+      if (requestId === detailRequestId.current) setSelectedExecution(data);
     } catch (err) {
-      message.error('Failed to load execution details');
+      if (!silent && requestId === detailRequestId.current) message.error('Failed to load execution details');
     } finally {
-      setDetailLoading(false);
+      if (detailRequestInFlight.current === request) detailRequestInFlight.current = null;
+      if (requestId === detailRequestId.current) setDetailLoading(false);
     }
-  };
+  }, []);
+
+  const selectedExecutionId = selectedExecution?.id;
+  useEffect(() => startWorkflowPolling(() => Promise.all([
+    fetchExecutions(true),
+    selectedExecutionId ? loadExecutionDetail(selectedExecutionId, true) : undefined,
+  ])), [fetchExecutions, selectedExecutionId, loadExecutionDetail]);
+
+  useEffect(() => () => {
+    detailRequestId.current += 1;
+    detailExecutionId.current = null;
+  }, []);
 
   const handleCancel = async (id: string) => {
     try {
@@ -181,7 +272,7 @@ const WorkflowExecutions: React.FC<WorkflowExecutionsProps> = ({ workflowId, onB
       dataIndex: 'started_at',
       key: 'started_at',
       width: 160,
-      render: (date: string) => date ? new Date(date).toLocaleString() : '-',
+      render: (date: string) => date ? formatDateTime(date) : '-',
     },
     {
       title: 'Duration',
@@ -195,7 +286,7 @@ const WorkflowExecutions: React.FC<WorkflowExecutionsProps> = ({ workflowId, onB
       key: 'actions',
       width: 180,
       render: (_: any, record: WorkflowExecution) => (
-        <Space>
+        <Space data-tour={executions[0]?.id === record.id ? 'wx-actions' : undefined}>
           <Tooltip title="View Logs">
             <Button
               size="small"
@@ -224,7 +315,7 @@ const WorkflowExecutions: React.FC<WorkflowExecutionsProps> = ({ workflowId, onB
   ];
 
   return (
-    <div style={{ padding: 24 }}>
+    <div>
       {/* Header */}
       <Card style={{ marginBottom: 16 }}>
         <Row justify="space-between" align="middle">
@@ -241,11 +332,11 @@ const WorkflowExecutions: React.FC<WorkflowExecutionsProps> = ({ workflowId, onB
             </Space>
           </Col>
           <Col>
-            <Space>
+            <Space data-tour="wx-filters">
               <Select
                 placeholder="Filter by Workflow"
                 value={filterWorkflow || undefined}
-                onChange={setFilterWorkflow}
+                onChange={value => { setFilterWorkflow(value ?? ''); setPage(1); }}
                 style={{ width: 200 }}
                 allowClear
               >
@@ -256,7 +347,7 @@ const WorkflowExecutions: React.FC<WorkflowExecutionsProps> = ({ workflowId, onB
               <Select
                 placeholder="Filter by Status"
                 value={filterStatus || undefined}
-                onChange={setFilterStatus}
+                onChange={value => { setFilterStatus(value ?? ''); setPage(1); }}
                 style={{ width: 140 }}
                 allowClear
               >
@@ -266,7 +357,7 @@ const WorkflowExecutions: React.FC<WorkflowExecutionsProps> = ({ workflowId, onB
                 <Select.Option value="failed">Failed</Select.Option>
                 <Select.Option value="cancelled">Cancelled</Select.Option>
               </Select>
-              <Button icon={<ReloadOutlined />} onClick={fetchExecutions}>
+              <Button icon={<ReloadOutlined />} onClick={() => fetchExecutions()}>
                 Refresh
               </Button>
             </Space>
@@ -277,13 +368,22 @@ const WorkflowExecutions: React.FC<WorkflowExecutionsProps> = ({ workflowId, onB
       <Row gutter={16}>
         {/* Executions List */}
         <Col span={selectedExecution ? 14 : 24}>
-          <Card title="Executions" extra={<span>{executions.length} items</span>}>
+          <Card extra={<span>{total} items</span>}>
             <Table
+              data-tour="wx-table"
               columns={columns}
               dataSource={executions}
               rowKey="id"
               loading={loading}
-              pagination={{ pageSize: 10 }}
+              pagination={{
+                current: page,
+                pageSize,
+                total,
+                onChange: (next, size) => {
+                  setPage(size === pageSize ? next : 1);
+                  setPageSize(size);
+                },
+              }}
               size="small"
               onRow={(record) => ({
                 onClick: () => loadExecutionDetail(record.id),
@@ -297,6 +397,7 @@ const WorkflowExecutions: React.FC<WorkflowExecutionsProps> = ({ workflowId, onB
         {selectedExecution && (
           <Col span={10}>
             <Card
+              data-tour="wx-detail"
               title="Execution Details"
               loading={detailLoading}
               extra={
@@ -311,7 +412,11 @@ const WorkflowExecutions: React.FC<WorkflowExecutionsProps> = ({ workflowId, onB
                   >
                     Full Logs
                   </Button>
-                  <Button size="small" onClick={() => setSelectedExecution(null)}>
+                  <Button size="small" onClick={() => {
+                    detailRequestId.current += 1;
+                    detailExecutionId.current = null;
+                    setSelectedExecution(null);
+                  }}>
                     Close
                   </Button>
                 </Space>
@@ -339,7 +444,7 @@ const WorkflowExecutions: React.FC<WorkflowExecutionsProps> = ({ workflowId, onB
                 </Descriptions.Item>
                 <Descriptions.Item label="Started">
                   {selectedExecution.started_at
-                    ? new Date(selectedExecution.started_at).toLocaleString()
+                    ? formatDateTime(selectedExecution.started_at)
                     : '-'}
                 </Descriptions.Item>
                 <Descriptions.Item label="Duration">
@@ -353,7 +458,7 @@ const WorkflowExecutions: React.FC<WorkflowExecutionsProps> = ({ workflowId, onB
               </Descriptions>
 
               {selectedExecution.error_message && (
-                <Card size="small" style={{ marginTop: 16, background: '#fff2f0' }}>
+                <Card size="small" style={{ marginTop: 16, background: 'rgba(255, 77, 79, 0.1)' }}>
                   <Text type="danger">
                     <strong>Error:</strong> {selectedExecution.error_message}
                   </Text>
@@ -378,7 +483,7 @@ const WorkflowExecutions: React.FC<WorkflowExecutionsProps> = ({ workflowId, onB
                               <Space>
                                 <Tag>{index + 1}</Tag>
                                 <span>{step.step_name}</span>
-                                <Tag color={config.color}>{step.status}</Tag>
+                                <Tag color={config.color}>{titleCase(step.status)}</Tag>
                                 {step.duration_seconds !== undefined && (
                                   <Text type="secondary" style={{ fontSize: 11 }}>
                                     {step.duration_seconds.toFixed(2)}s
@@ -402,7 +507,7 @@ const WorkflowExecutions: React.FC<WorkflowExecutionsProps> = ({ workflowId, onB
                                 <div>
                                   <Text type="secondary">Logs:</Text>
                                   <pre style={{
-                                    background: '#f5f5f5',
+                                    background: 'rgba(127, 127, 127, 0.14)',
                                     padding: 8,
                                     borderRadius: 4,
                                     fontSize: 11,
@@ -417,7 +522,7 @@ const WorkflowExecutions: React.FC<WorkflowExecutionsProps> = ({ workflowId, onB
                                 <div>
                                   <Text type="secondary">Output:</Text>
                                   <pre style={{
-                                    background: '#f5f5f5',
+                                    background: 'rgba(127, 127, 127, 0.14)',
                                     padding: 8,
                                     borderRadius: 4,
                                     fontSize: 11,
@@ -450,6 +555,7 @@ const WorkflowExecutions: React.FC<WorkflowExecutionsProps> = ({ workflowId, onB
           setLogViewerExecutionId(null);
         }}
       />
+      {guide}
     </div>
   );
 };

@@ -1,0 +1,77 @@
+version: "3.8"
+services:
+  backend-app-init:
+    build:
+      context: backend
+      args:
+        IMAGE_REGISTRY: ${IMAGE_REGISTRY:-docker.io/library}
+    user: root
+    entrypoint: []
+    command:
+      - sh
+      - -ec
+      - |
+        test -f /app/manage.py
+        mkdir -p /shared/app
+        find /shared/app -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
+        cp -a /app/. /shared/app/
+        chown -R app:app /shared/app
+    volumes:
+      - backend_app:/shared/app
+    restart: "no"
+
+  db:
+    image: ${IMAGE_REGISTRY:-docker.io/library}/postgres:16
+    container_name: postgres
+    env_file:
+      - .env
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    restart: always
+
+  backend:
+    build:
+      context: backend
+      args:
+        IMAGE_REGISTRY: ${IMAGE_REGISTRY:-docker.io/library}
+    container_name: backend
+    env_file:
+      - .env
+    environment:
+      - DJANGO_SETTINGS_MODULE=siem_project.settings
+    depends_on:
+      db:
+        condition: service_started
+      backend-app-init:
+        condition: service_completed_successfully
+    restart: always
+    ports:
+      - "8000:8000"
+    volumes:
+      - static_volume:/app/staticfiles
+      - media_volume:/app/media
+      - backend_app:/app
+    command: ["gunicorn","siem_project.wsgi:application","--bind","0.0.0.0:8000","--workers","4","--worker-class","gthread","--threads","8","--log-level","info","--access-logfile","-"]
+
+  frontend:
+    build:
+      context: frontend
+      args:
+        IMAGE_REGISTRY: ${IMAGE_REGISTRY:-docker.io/library}
+    container_name: frontend
+    depends_on:
+      - backend
+    ports:
+      - "80:3000"
+    env_file:
+      - .env
+    restart: always
+
+volumes:
+  postgres_data:
+  static_volume:
+  media_volume:
+  backend_app:
+    name: argus_backend_app

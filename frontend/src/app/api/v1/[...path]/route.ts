@@ -48,17 +48,22 @@ async function proxy(request: Request, ctx: any) {
       body: body as any,
       redirect: 'manual',
       cache: 'no-store',
+      signal: request.signal,
     });
   }
 
   let res: Response | undefined;
-  for (const origin of targetOrigins) {
+  // A failed agent POST may already have executed tools; never replay it elsewhere.
+  const origins = method === 'POST' && /^ai-assistant\/page-chat(?:\/|$)/.test(encodedPath)
+    ? targetOrigins.slice(0, 1) : targetOrigins;
+  for (const origin of origins) {
     const url = new URL(origin + targetPath);
     url.search = incomingUrl.search;
     try {
       res = await doFetch(url);
       break;
     } catch {
+      if (request.signal.aborted) break;
       // try next origin
     }
   }

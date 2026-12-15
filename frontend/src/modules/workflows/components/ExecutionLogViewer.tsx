@@ -5,7 +5,7 @@
  * including step-by-step execution details, input/output data,
  * error messages, and execution logs.
  */
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Modal,
   Tabs,
@@ -40,6 +40,8 @@ import {
 } from '@ant-design/icons';
 import { getWorkflowExecution } from 'services/workflows';
 import type { WorkflowExecution, StepExecution } from 'services/workflows';
+import { startWorkflowPolling } from 'services/workflows/polling';
+import { formatDateTime } from 'utils/time';
 
 const { Text, Paragraph } = Typography;
 const { Panel } = Collapse;
@@ -70,25 +72,39 @@ const ExecutionLogViewer: React.FC<ExecutionLogViewerProps> = ({
   const [execution, setExecution] = useState<WorkflowExecution | null>(null);
   const [searchText, setSearchText] = useState('');
   const [activeTab, setActiveTab] = useState('timeline');
+  const executionRequestId = useRef(0);
+  const executionRequestInFlight = useRef<Promise<WorkflowExecution> | null>(null);
 
-  useEffect(() => {
-    if (visible && executionId) {
-      loadExecution();
+  const loadExecution = useCallback(async (silent = false) => {
+    if (!visible || !executionId || (silent && executionRequestInFlight.current)) return;
+    const requestId = ++executionRequestId.current;
+    if (!silent) setLoading(true);
+    const previousRequest = executionRequestInFlight.current;
+    if (previousRequest) await previousRequest.catch(() => {});
+    if (requestId !== executionRequestId.current) return;
+    const request = getWorkflowExecution(executionId);
+    executionRequestInFlight.current = request;
+    try {
+      const data = await request;
+      if (requestId === executionRequestId.current) setExecution(data);
+    } catch (err) {
+      if (!silent && requestId === executionRequestId.current) message.error('Failed to load execution details');
+    } finally {
+      if (executionRequestInFlight.current === request) executionRequestInFlight.current = null;
+      if (requestId === executionRequestId.current) setLoading(false);
     }
   }, [visible, executionId]);
 
-  const loadExecution = async () => {
-    if (!executionId) return;
-    setLoading(true);
-    try {
-      const data = await getWorkflowExecution(executionId);
-      setExecution(data);
-    } catch (err) {
-      message.error('Failed to load execution details');
-    } finally {
-      setLoading(false);
-    }
-  };
+  useEffect(() => {
+    setExecution(null);
+    if (!visible || !executionId) return;
+    void loadExecution();
+    const stopPolling = startWorkflowPolling(() => loadExecution(true));
+    return () => {
+      executionRequestId.current += 1;
+      stopPolling();
+    };
+  }, [visible, executionId, loadExecution]);
 
   const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text);
@@ -221,7 +237,7 @@ const ExecutionLogViewer: React.FC<ExecutionLogViewerProps> = ({
                       )}
                       {step.started_at && (
                         <Text type="secondary" style={{ fontSize: 11 }}>
-                          {new Date(step.started_at).toLocaleString()}
+                          {formatDateTime(step.started_at)}
                         </Text>
                       )}
                     </Space>
@@ -232,10 +248,10 @@ const ExecutionLogViewer: React.FC<ExecutionLogViewerProps> = ({
                     {/* Timing Info */}
                     <Descriptions size="small" column={2}>
                       <Descriptions.Item label="Started">
-                        {step.started_at ? new Date(step.started_at).toLocaleString() : '-'}
+                        {step.started_at ? formatDateTime(step.started_at) : '-'}
                       </Descriptions.Item>
                       <Descriptions.Item label="Completed">
-                        {step.completed_at ? new Date(step.completed_at).toLocaleString() : '-'}
+                        {step.completed_at ? formatDateTime(step.completed_at) : '-'}
                       </Descriptions.Item>
                       <Descriptions.Item label="Attempt">
                         {step.attempt_number || 1}
@@ -482,7 +498,7 @@ const ExecutionLogViewer: React.FC<ExecutionLogViewerProps> = ({
                   {execution.completed_steps}/{execution.total_steps} steps ({Math.round(execution.progress_percent)}%)
                 </Descriptions.Item>
                 <Descriptions.Item label="Started">
-                  {execution.started_at ? new Date(execution.started_at).toLocaleString() : '-'}
+                  {execution.started_at ? formatDateTime(execution.started_at) : '-'}
                 </Descriptions.Item>
                 <Descriptions.Item label="Duration">
                   {execution.duration || '-'}

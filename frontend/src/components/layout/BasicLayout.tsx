@@ -1,14 +1,18 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Layout, Card, ConfigProvider, theme as antdTheme } from 'antd';
+import { Layout, Card, ConfigProvider, message, theme as antdTheme } from 'antd';
 import { usePathname, useRouter } from 'next/navigation';
-import { clearAccessToken, getRbacMe } from 'services/accounts';
+import { getEnabledModules, getRbacMe, isCurrentBrowserSession, logout } from 'services/accounts';
+import { isRouteModuleEnabled } from '../../modules/accounts/moduleState';
 import { permissionByKey, resolveRouteKey, type RouteKey } from '../../route';
-import HeaderBar from './Header';
 import Sidebar from './Sidebar';
+import GuideButton from './GuideButton';
+import PageHeader, { hasPageHeader } from './PageHeader';
+import AssistantWorkspace from '../../modules/aiAssistant/AssistantWorkspace';
+import { AssistantPageContextProvider } from '../../modules/aiAssistant/AssistantPageContext';
 
-const { Header, Content } = Layout;
+const { Content } = Layout;
 
 export default function BasicLayout({
   children,
@@ -22,7 +26,8 @@ export default function BasicLayout({
 
   const [username, setUsername] = useState<string | null>(null);
   const [rbacMe, setRbacMe] = useState<any | null>(null);
-  const [effectivePermissions, setEffectivePermissions] = useState<string[]>([]);
+  // Modules loaded by the backend; null until known (see modules/accounts/moduleState.ts).
+  const [enabledModules, setEnabledModules] = useState<string[] | null>(null);
 
   const [siderWidth, setSiderWidth] = useState<number>(() => {
     if (typeof window === 'undefined') return 260;
@@ -119,12 +124,14 @@ export default function BasicLayout({
   }, []);
 
   useEffect(() => {
-    if (impersonation && Array.isArray(impersonation.permissions)) {
-      setEffectivePermissions(impersonation.permissions);
-    } else {
-      setEffectivePermissions(Array.isArray(rbacMe?.permissions) ? rbacMe.permissions : []);
-    }
-  }, [rbacMe, impersonation]);
+    getEnabledModules()
+      .then((res) => setEnabledModules(Array.isArray(res?.enabled_modules) ? res.enabled_modules : null))
+      .catch(() => setEnabledModules(null));
+  }, []);
+
+  const effectivePermissions: string[] = impersonation
+    ? (Array.isArray(impersonation.permissions) ? impersonation.permissions : [])
+    : (Array.isArray(rbacMe?.permissions) ? rbacMe.permissions : []);
 
   useEffect(() => {
     try {
@@ -165,19 +172,41 @@ export default function BasicLayout({
 
   // keep sensible parent open when a child is selected
   useEffect(() => {
-    if (['dashboard', 'alerts'].includes(selectedKey)) setOpenKeys(['monitorGroup']);
+    if (['dashboard', 'alerts', 'reports'].includes(selectedKey)) setOpenKeys(['monitorGroup']);
     else if (['tickets', 'assets'].includes(selectedKey)) setOpenKeys(['investigationGroup']);
     else if (['detection','integrations', 'orchestrator', 'correlation'].includes(selectedKey)) setOpenKeys(['dataPipelineGroup']);
     else if (['interfaces', 'workflows', 'workflow-executions'].includes(selectedKey)) {
       setOpenKeys(['automationGroup']);
-    } else if (['permissions', 'ai-assistant', 'registration-approvals', 'audit-logs'].includes(selectedKey)) {
+    } else if (['permissions', 'ai-assistant', 'registration-approvals', 'audit-logs', 'system-settings', 'module-management'].includes(selectedKey)) {
       setOpenKeys(['administrationGroup']);
     } else {
       setOpenKeys(['monitorGroup']);
     }
   }, [selectedKey]);
 
-  const canAccess = (perm?: string) => {
+  const canAccess = (perm?: string, key?: RouteKey) => {
+    // Hide routes whose backend module is not loaded.
+    if (key && !isRouteModuleEnabled(key, enabledModules)) return false;
+    if (key === 'permissions') {
+      return !impersonation && Boolean(rbacMe?.is_staff || rbacMe?.is_superuser);
+    }
+    if (key === 'ai-assistant') {
+      if (impersonation || rbacMe?.is_readonly !== false) return false;
+      if (rbacMe?.is_superuser) return true;
+      return [
+        'ai_assistant.view_modelprofile',
+        'ai_assistant.view_executionsettings',
+        'ai_assistant.view_agentconfig',
+        'ai_assistant.view_httptoolconfig',
+        'ai_assistant.view_externalmcpserver',
+        'ai_assistant.view_builtinmcptoolaccess',
+        'ai_assistant.view_skillconfig',
+        'ai_assistant.review_all_modelusage',
+      ].some((permission) => effectivePermissions.includes(permission));
+    }
+    if (key === 'system-settings' || key === 'module-management') {
+      return !impersonation && Boolean(rbacMe?.is_staff);
+    }
     if (!perm) return true;
     if (!rbacMe && !impersonation) return true;
     if (!impersonation && rbacMe?.is_superuser) return true;
@@ -197,9 +226,11 @@ export default function BasicLayout({
         { key: 'permissions' as RouteKey, label: 'Access Management' },
         { key: 'registration-approvals' as RouteKey, label: 'Approvals' },
         { key: 'audit-logs' as RouteKey, label: 'Audit Logs' },
+        { key: 'system-settings' as RouteKey, label: 'System Settings' },
+        { key: 'module-management' as RouteKey, label: 'Module Management' },
         { key: 'ai-assistant' as RouteKey, label: 'AI Assistant' },
-      ].filter((item) => canAccess(permissionByKey[item.key])),
-    [effectivePermissions, impersonation, rbacMe]
+      ].filter((item) => canAccess(permissionByKey[item.key], item.key)),
+    [effectivePermissions, impersonation, rbacMe, enabledModules]
   );
 
   const autoSiderWidth = useMemo(() => {
@@ -231,18 +262,15 @@ export default function BasicLayout({
     if (!siderWidthCustomized) setSiderWidth(autoSiderWidth);
   }, [autoSiderWidth, siderWidthCustomized]);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     try {
-      localStorage.removeItem('siem_access_token');
-      localStorage.removeItem('siem_username');
-      localStorage.removeItem('siem_impersonation');
-    } catch {}
-    clearAccessToken();
-    setUsername(null);
-    setImpersonation(null);
-    if (onLoggedOut) onLoggedOut();
-    router.push('/');
-    router.refresh();
+      await logout();
+    } catch {
+      if (isCurrentBrowserSession()) message.error('Could not confirm sign-out. Please try again.');
+      return;
+    }
+    onLoggedOut?.();
+    window.location.replace('/');
   };
 
   const handleToggleTheme = () => {
@@ -266,12 +294,26 @@ export default function BasicLayout({
 
   const renderDenied = () => (
     <Card title="Access denied">
-      <div>This view does not have permission to access this feature.</div>
+      <div>{impersonation && (selectedKey === 'permissions' || selectedKey === 'ai-assistant')
+        ? 'Exit the permission preview to open administration settings with your own account.'
+        : 'This view does not have permission to access this feature.'}</div>
+    </Card>
+  );
+
+  const renderModuleDisabled = () => (
+    <Card title="Module disabled">
+      <div>This feature belongs to a module that is not enabled on this deployment.</div>
     </Card>
   );
 
   const currentPerm = permissionByKey[selectedKey];
-  const content = canAccess(currentPerm) ? children : renderDenied();
+  const moduleEnabled = isRouteModuleEnabled(selectedKey, enabledModules);
+  const accessAllowed = moduleEnabled && canAccess(currentPerm, selectedKey);
+  const content = !moduleEnabled
+    ? renderModuleDisabled()
+    : accessAllowed
+      ? children
+      : renderDenied();
   const antdThemeConfig = useMemo(
     () =>
       uiTheme === 'dark'
@@ -308,6 +350,7 @@ export default function BasicLayout({
 
   return (
     <ConfigProvider theme={antdThemeConfig}>
+      <AssistantPageContextProvider key={impersonation?.userId ?? 'current-user'} pathname={pathname} permissionPreview={!!impersonation}>
       <Layout
         className={uiTheme === 'dark' ? 'theme-dark' : 'theme-light'}
         style={{
@@ -345,6 +388,87 @@ export default function BasicLayout({
           background: var(--menu-selected-bg) !important;
           box-shadow: inset 2px 0 0 var(--menu-selected-edge);
         }
+        /* Collapsed rail: roomier vertical rhythm (AntD handles icon centering) */
+        .siem-menu-pale.ant-menu-inline-collapsed { padding-top: 6px; }
+        .siem-menu-pale.ant-menu-inline-collapsed .ant-menu-submenu-title,
+        .siem-menu-pale.ant-menu-inline-collapsed .ant-menu-item {
+          height: 48px !important;
+          line-height: 48px !important;
+          margin-block: 8px !important;
+        }
+        /* Collapsed flyout popover: elegant, legible category header */
+        .ant-menu-submenu-popup .ant-menu-item-group-title {
+          font-size: 13px;
+          font-weight: 600;
+          letter-spacing: 0.4px;
+          color: inherit;
+          opacity: 0.85;
+          padding: 10px 16px 8px;
+          margin-bottom: 2px;
+          border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+        }
+        /* The collapsed logo becomes the expand affordance on hover. */
+        .sidebar-brand-row {
+          position: relative;
+          border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+        }
+        .sidebar-brand-action {
+          position: relative;
+          min-width: 0;
+          border-radius: 10px;
+          outline: none;
+        }
+        .sidebar-brand-action:focus-visible {
+          box-shadow: 0 0 0 2px var(--menu-selected-edge);
+        }
+        .sidebar-brand-action.is-collapsed {
+          width: 44px;
+          height: 44px;
+          justify-content: center;
+        }
+        .sidebar-brand-expand-icon {
+          position: absolute;
+          color: var(--text-primary);
+          opacity: 0;
+          transform: scale(.82);
+          transition: opacity 150ms ease, transform 180ms cubic-bezier(.22,1,.36,1);
+        }
+        .sidebar-brand-action.is-collapsed .sidebar-brand-logo {
+          transition: opacity 150ms ease, transform 180ms cubic-bezier(.22,1,.36,1);
+        }
+        .sidebar-brand-action.is-collapsed:hover .sidebar-brand-logo,
+        .sidebar-brand-action.is-collapsed:focus-visible .sidebar-brand-logo {
+          opacity: 0;
+          transform: scale(.82);
+        }
+        .sidebar-brand-action.is-collapsed:hover .sidebar-brand-expand-icon,
+        .sidebar-brand-action.is-collapsed:focus-visible .sidebar-brand-expand-icon {
+          opacity: .9;
+          transform: scale(1);
+        }
+        .sidebar-toggle-btn.ant-btn {
+          color: var(--text-primary);
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          opacity: 0.8;
+          transition: opacity 160ms ease, background-color 160ms ease;
+        }
+        .sidebar-toggle-btn.ant-btn:hover {
+          opacity: 1;
+          background: var(--menu-hover-bg) !important;
+        }
+        .sidebar-collapse-btn.ant-btn {
+          position: absolute;
+          right: 2px;
+          width: 28px;
+          min-width: 28px;
+          opacity: .32;
+        }
+        .sidebar-brand-row:hover .sidebar-collapse-btn.ant-btn,
+        .sidebar-collapse-btn.ant-btn:focus-visible {
+          opacity: .78;
+        }
         `}</style>
         <Sidebar
           siderWidth={siderWidth}
@@ -358,28 +482,37 @@ export default function BasicLayout({
           setSiderWidthCustomized={setSiderWidthCustomized}
           canAccess={canAccess}
           onNavigate={(path) => router.push(path)}
+          account={{
+            username,
+            impersonation,
+            isReadonly: !!rbacMe?.is_readonly,
+            isDarkTheme: uiTheme === 'dark',
+            onToggleTheme: handleToggleTheme,
+            onOpenProfile: () => router.push('/profile'),
+            onClearImpersonation: clearImpersonation,
+            onLogout: handleLogout,
+          }}
         />
 
+        <AssistantWorkspace pathname={pathname} readonly={rbacMe?.is_readonly !== false}>
         <Layout style={{ flex: 1, minWidth: 0, background: 'var(--bg-main)', transition: 'background-color 180ms ease' }}>
-          <Header style={{ background: 'var(--bg-header)', padding: 0, borderBottom: 'none', color: 'var(--text-primary)' }}>
-            <HeaderBar
-              username={username}
-              impersonation={impersonation}
-              isReadonly={!!rbacMe?.is_readonly}
-              isDarkTheme={uiTheme === 'dark'}
-              onToggleTheme={handleToggleTheme}
-              onOpenProfile={() => router.push('/profile')}
-              onClearImpersonation={clearImpersonation}
-              onLogout={handleLogout}
-            />
-          </Header>
-          <Content style={{ padding: 24, background: 'var(--bg-main)', color: 'var(--text-primary)' }}>
-            <div key={pathname} className="siem-page-transition">
+          <Content style={{ minWidth: 0, padding: '20px 24px 24px', overflowX: 'hidden', background: 'var(--bg-main)', color: 'var(--text-primary)' }}>
+            <div id="argus-page-content" key={pathname} className="siem-page-transition argus-page" style={{ minWidth: 0, maxWidth: '100%' }}>
+              {accessAllowed && hasPageHeader(selectedKey, pathname) ? (
+                <>
+                  <div className="argus-guide-slot"><GuideButton /></div>
+                  <PageHeader routeKey={selectedKey} />
+                </>
+              ) : (
+                <div className="argus-guide-row"><GuideButton /></div>
+              )}
               {content}
             </div>
           </Content>
         </Layout>
+        </AssistantWorkspace>
       </Layout>
+      </AssistantPageContextProvider>
     </ConfigProvider>
   );
 }

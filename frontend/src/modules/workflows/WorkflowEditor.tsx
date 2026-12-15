@@ -33,11 +33,15 @@ import {
   getAvailableActions,
   executeWorkflow,
   Workflow,
+  type WorkflowWritePayload,
   WorkflowStep,
   ActionInfo,
 } from 'services/workflows';
 import { listInterfaceEndpoints } from 'services/interfaces';
 import type { InterfaceEndpoint } from 'services/interfaces';
+import WorkflowVariablesPanel, { VariableReference } from './components/WorkflowVariablesPanel';
+import { declarationsToPayload, getWorkflowVariableOptions, variablesToDeclarations } from './variables';
+import type { VariableDeclaration } from './variables';
 
 const { TextArea } = Input;
 const { Panel } = Collapse;
@@ -90,7 +94,14 @@ const getApiErrorMessage = (err: any, fallback: string): string => {
   if (typeof data === 'string') return data;
   if (typeof data?.detail === 'string') return data.detail;
   if (typeof data?.error === 'string') return data.error;
-  return fallback;
+  const messages: string[] = [];
+  const collect = (value: any) => {
+    if (typeof value === 'string') messages.push(value);
+    else if (Array.isArray(value)) value.forEach(collect);
+    else if (value && typeof value === 'object') Object.values(value).forEach(collect);
+  };
+  collect(data);
+  return messages[0] || fallback;
 };
 
 const WorkflowEditor: React.FC<WorkflowEditorProps> = ({ workflowId, onBack, onSaved }) => {
@@ -106,6 +117,13 @@ const WorkflowEditor: React.FC<WorkflowEditorProps> = ({ workflowId, onBack, onS
   const [webhookInterfaces, setWebhookInterfaces] = useState<InterfaceEndpoint[]>([]);
 
   const isNew = !workflowId;
+  const variableDeclarations: VariableDeclaration[] = Form.useWatch('variableDeclarations', form) || [];
+  const triggerType = Form.useWatch('trigger_type', form) || 'manual';
+  const variableOptions = getWorkflowVariableOptions(
+    Object.fromEntries(variableDeclarations.filter(row => row.type !== 'secret').map(row => [row.name, row.value])),
+    triggerType,
+    variableDeclarations.filter(row => row.type === 'secret').map(row => row.name),
+  );
 
   // Load available actions
   useEffect(() => {
@@ -143,6 +161,7 @@ const WorkflowEditor: React.FC<WorkflowEditorProps> = ({ workflowId, onBack, onS
         is_active: false,
         is_draft: true,
         tags: [],
+        variableDeclarations: [],
       });
       setSteps([]);
       return;
@@ -151,7 +170,7 @@ const WorkflowEditor: React.FC<WorkflowEditorProps> = ({ workflowId, onBack, onS
     const loadWorkflow = async () => {
       setLoading(true);
       try {
-        const data = await getWorkflow(workflowId);
+        const data: Workflow = await getWorkflow(workflowId);
         setWorkflow(data);
         form.setFieldsValue({
           name: data.name,
@@ -162,6 +181,7 @@ const WorkflowEditor: React.FC<WorkflowEditorProps> = ({ workflowId, onBack, onS
           is_active: data.is_active,
           is_draft: data.is_draft,
           tags: data.tags?.join(', ') || '',
+          variableDeclarations: variablesToDeclarations(data.variables, data.configured_secret_variables),
         });
         setSteps(data.steps || []);
       } catch (err) {
@@ -180,7 +200,7 @@ const WorkflowEditor: React.FC<WorkflowEditorProps> = ({ workflowId, onBack, onS
 
       const tags = normalizeTags(values.tags);
 
-      const payload: Partial<Workflow> = {
+      const payload: WorkflowWritePayload = {
         name: values.name,
         description: values.description || '',
         trigger_type: values.trigger_type,
@@ -192,11 +212,12 @@ const WorkflowEditor: React.FC<WorkflowEditorProps> = ({ workflowId, onBack, onS
         is_active: activate || values.is_active,
         is_draft: !activate && values.is_draft,
         tags,
+        ...declarationsToPayload(values.variableDeclarations),
         steps: steps.map((step, index) => ({
           ...step,
           order: index,
         })),
-      };
+      } satisfies Partial<Workflow>;
 
       let savedWorkflow: Workflow;
       if (isNew) {
@@ -207,6 +228,7 @@ const WorkflowEditor: React.FC<WorkflowEditorProps> = ({ workflowId, onBack, onS
         message.success('Workflow updated successfully');
       }
 
+      form.setFieldValue('variableDeclarations', variablesToDeclarations(savedWorkflow.variables, savedWorkflow.configured_secret_variables));
       onSaved?.(savedWorkflow);
       if (isNew) {
         onBack();
@@ -338,7 +360,7 @@ const WorkflowEditor: React.FC<WorkflowEditorProps> = ({ workflowId, onBack, onS
   }, {} as Record<string, ActionInfo[]>);
 
   return (
-    <div style={{ padding: 24 }}>
+    <div>
       {/* Header */}
       <Card style={{ marginBottom: 16 }}>
         <Row justify="space-between" align="middle">
@@ -353,17 +375,49 @@ const WorkflowEditor: React.FC<WorkflowEditorProps> = ({ workflowId, onBack, onS
               {workflow && (
                 <Tag color="blue">v{workflow.version}</Tag>
               )}
+              {workflow?.published_version ? (
+                <Tooltip title={workflow.published_at ? `Published at ${workflow.published_at}` : 'Published manifest available'}>
+                  <Tag color="green">Published v{workflow.published_version}</Tag>
+                </Tooltip>
+              ) : (
+                workflow ? <Tag>Unpublished</Tag> : null
+              )}
+              {workflow?.has_unpublished_changes ? (
+                <Tooltip title="Workflow has been modified since the last publish. Re-publish to push the latest definition to Prefect.">
+                  <Tag color="red">Unpublished Changes</Tag>
+                </Tooltip>
+              ) : null}
+              {workflow?.execution_engine === 'local' && (
+                <Tag color="red">Legacy Local / unavailable</Tag>
+              )}
             </Space>
           </Col>
           <Col>
             <Space>
-              {!isNew && workflow?.is_active && (
-                <Button
-                  icon={<PlayCircleOutlined />}
-                  onClick={handleExecute}
+              {!isNew && (
+                <Tooltip
+                  title={
+                    workflow?.execution_engine === 'local'
+                      ? 'Legacy Local execution is unavailable. Publish this workflow to use Prefect.'
+                      : !workflow?.is_active
+                      ? 'Activate this workflow before execution'
+                      : !workflow?.published_version
+                        ? 'Publish this workflow before execution'
+                        : workflow.has_unpublished_changes
+                          ? `Execute the last published version (v${workflow.published_version})`
+                          : `Execute published version v${workflow.published_version}`
+                  }
                 >
-                  Execute
-                </Button>
+                  <span>
+                    <Button
+                      icon={<PlayCircleOutlined />}
+                      onClick={handleExecute}
+                      disabled={workflow?.execution_engine === 'local' || !workflow?.is_active || !workflow?.published_version}
+                    >
+                      Execute
+                    </Button>
+                  </span>
+                </Tooltip>
               )}
               <Button
                 icon={<SaveOutlined />}
@@ -462,6 +516,13 @@ const WorkflowEditor: React.FC<WorkflowEditorProps> = ({ workflowId, onBack, onS
                   </Form.Item>
                 </Col>
               </Row>
+              <Form.Item
+                name="variableDeclarations"
+                label="Variables"
+                rules={[{ validator: async (_, rows) => { declarationsToPayload(rows); } }]}
+              >
+                <WorkflowVariablesPanel options={variableOptions} />
+              </Form.Item>
             </Form>
           </Card>
 
@@ -644,11 +705,12 @@ const WorkflowEditor: React.FC<WorkflowEditorProps> = ({ workflowId, onBack, onS
               >
                 <TextArea rows={8} style={{ fontFamily: 'monospace' }} />
               </Form.Item>
+              <VariableReference options={variableOptions} />
 
               <Row gutter={16}>
                 <Col span={8}>
                   <Form.Item name="timeout_seconds" label="Timeout (seconds)">
-                    <InputNumber min={1} max={3600} style={{ width: '100%' }} />
+                    <InputNumber min={1} max={3601} style={{ width: '100%' }} />
                   </Form.Item>
                 </Col>
                 <Col span={8}>
@@ -675,4 +737,3 @@ const WorkflowEditor: React.FC<WorkflowEditorProps> = ({ workflowId, onBack, onS
 };
 
 export default WorkflowEditor;
-

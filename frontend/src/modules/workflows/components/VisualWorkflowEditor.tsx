@@ -25,6 +25,8 @@ import ReactFlow, {
 } from 'reactflow';
 import 'reactflow/dist/style.css';
 import {
+  App,
+  ConfigProvider,
   Card,
   Form,
   Input,
@@ -35,7 +37,6 @@ import {
   Row,
   Col,
   Switch,
-  message,
   Modal,
   InputNumber,
   Drawer,
@@ -44,6 +45,8 @@ import {
   Typography,
   List,
   Popconfirm,
+  Empty,
+  Tooltip,
 } from 'antd';
 import {
   SaveOutlined,
@@ -55,32 +58,82 @@ import {
   PlusOutlined,
   SettingOutlined,
   BranchesOutlined,
+  TagsOutlined,
 } from '@ant-design/icons';
 import {
   getWorkflow,
   createWorkflow,
   updateWorkflow,
+  listPrefectDeployments,
+  deleteWorkflowSchedule,
   getAvailableActions,
   executeWorkflow,
   listSavedWorkflowNodes,
   createSavedWorkflowNode,
   updateSavedWorkflowNode,
   deleteSavedWorkflowNode,
+  listTicketWorkflowBindings,
+  createTicketWorkflowBinding,
+  updateTicketWorkflowBinding,
+  deleteTicketWorkflowBinding,
 } from 'services/workflows';
 import { fetchSlaTicketFieldChoices } from 'services/tickets';
 import { listInterfaceEndpoints } from 'services/interfaces';
 import type {
   Workflow,
+  PrefectDeployment,
+  WorkflowSchedule,
   WorkflowStep,
   ActionInfo,
   WorkflowEdge,
   SavedWorkflowNode,
+  TicketWorkflowBinding,
+  WorkflowWritePayload,
 } from 'services/workflows';
 import type { InterfaceEndpoint } from 'services/interfaces';
 import { nodeTypes } from './CustomNodes';
 import ActionPalette from './ActionPalette';
 import ConditionBuilder from './ConditionBuilder';
 import ActionConfigBuilder from './ActionConfigBuilder';
+import WorkflowVariablesPanel, { VariableReference } from './WorkflowVariablesPanel';
+import { declarationsToPayload, getWorkflowVariableOptions, variablesToDeclarations } from '../variables';
+import type { VariableDeclaration } from '../variables';
+import { clampSidebarWidth, getSidebarFontSize } from '../sidebar';
+import { useGuide } from 'components/layout/useGuide';
+import type { GuideStep } from 'components/layout/useGuide';
+
+const GUIDE_STEPS: GuideStep[] = [
+  {
+    selector: '[data-tour="we-header"]',
+    title: '1. Save your work',
+    description: 'Use Save Draft to keep your changes, or Save & Activate to turn the workflow on. Once it is published and active, Execute runs it.',
+    placement: 'bottom',
+  },
+  {
+    selector: '[data-tour="we-settings"]',
+    title: '2. Workflow settings',
+    description: 'Name the workflow, choose the execution deployment and the Trigger, and set Active or Draft. Variables you declare here can be reused in step configuration.',
+    placement: 'right',
+  },
+  {
+    selector: '[data-tour="we-labels"]',
+    title: '3. Ticket labels',
+    description: 'Bind ticket labels to this workflow so tickets carrying them are routed to it. Save Labels to apply the binding.',
+    placement: 'right',
+  },
+  {
+    selector: '[data-tour="we-palette"]',
+    title: '4. Action palette',
+    description: 'Drag an action or condition from here onto the canvas to add a step to the workflow.',
+    placement: 'right',
+  },
+  {
+    selector: '[data-tour="we-canvas"]',
+    title: '5. Build on the canvas',
+    description: 'Connect steps by dragging between their handles, and click a node to configure it. Select a node or connection and press Delete to remove it.',
+    placement: 'left',
+  },
+];
 
 const { Text } = Typography;
 
@@ -133,7 +186,7 @@ const alertTriggerFieldOptions = [
   { value: 'message', label: 'Message' },
 ];
 
-const hiddenSystemActionCategories = new Set(['containment', 'release']);
+const hiddenSystemActionCategories = new Set<string>();
 
 const defaultNodeCategoryOptions = [
   { value: 'notification', label: 'Actions' },
@@ -180,7 +233,24 @@ const getApiErrorMessage = (err: any, fallback: string): string => {
   if (typeof data === 'string') return data;
   if (typeof data?.detail === 'string') return data.detail;
   if (typeof data?.error === 'string') return data.error;
-  return fallback;
+  const messages: string[] = [];
+  const collect = (value: any) => {
+    if (typeof value === 'string') messages.push(value);
+    else if (Array.isArray(value)) value.forEach(collect);
+    else if (value && typeof value === 'object') Object.values(value).forEach(collect);
+  };
+  collect(data);
+  return messages[0] || fallback;
+};
+
+const normalizeBindingLabelFilters = (value: any): Array<{ label_name: string; label_value: string }> => {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item) => ({
+      label_name: String(item?.label_name || '').trim(),
+      label_value: item?.label_value == null ? '' : String(item.label_value).trim(),
+    }))
+    .filter((item) => item.label_name);
 };
 
 const normalizeTriggerRules = (value: any): TriggerRule[] => {
@@ -226,6 +296,7 @@ const stepsToNodes = (steps: WorkflowStep[]): Node[] => {
       actionType: step.action_type,
       category: step.node_category || 'utility',
       config: step.action_config,
+      configuredSecretFields: step.configured_secret_fields || [],
       condition: step.condition,
       isActive: step.is_active,
     },
@@ -300,6 +371,7 @@ const nodesToSteps = (nodes: Node[], edges: Edge[]): WorkflowStep[] => {
         timeout_seconds: node.data.timeout || 300,
         on_failure: node.data.onFailure || 'stop',
         retry_count: node.data.retryCount || 0,
+        retry_delay_seconds: node.data.retryDelaySeconds || 30,
         condition: node.data.condition || {},
         next_step_true: trueEdge?.target,
         next_step_false: falseEdge?.target,
@@ -341,11 +413,17 @@ const VisualWorkflowEditor: React.FC<VisualWorkflowEditorProps> = ({
   onBack,
   onSaved,
 }) => {
+  const { message } = App.useApp();
   const [modal, modalContextHolder] = Modal.useModal();
+  const guide = useGuide(GUIDE_STEPS);
   const [form] = Form.useForm();
+  const [bindingForm] = Form.useForm();
   const [saving, setSaving] = useState(false);
   const [availableActions, setAvailableActions] = useState<ActionInfo[]>([]);
   const [workflow, setWorkflow] = useState<Workflow | null>(null);
+  const [deployments, setDeployments] = useState<PrefectDeployment[]>([]);
+  const [deploymentsLoading, setDeploymentsLoading] = useState(true);
+  const [deletingScheduleId, setDeletingScheduleId] = useState<string | null>(null);
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
   const [selectedNode, setSelectedNode] = useState<Node | null>(null);
@@ -362,10 +440,53 @@ const VisualWorkflowEditor: React.FC<VisualWorkflowEditorProps> = ({
   const [nodeForm] = Form.useForm();
   const [savedNodeForm] = Form.useForm();
   const reactFlowWrapper = useRef<HTMLDivElement>(null);
+  const sidebarRef = useRef<HTMLDivElement>(null);
+  const [sidebarWidth, setSidebarWidth] = useState(280);
+  const sidebarFontSize = getSidebarFontSize(sidebarWidth);
+  const [sidebarBounds, setSidebarBounds] = useState({ min: 240, max: 600 });
   const [reactFlowInstance, setReactFlowInstance] = useState<ReactFlowInstance | null>(null);
   const [deleteConfirmVisible, setDeleteConfirmVisible] = useState(false);
+  const [ticketBinding, setTicketBinding] = useState<TicketWorkflowBinding | null>(null);
+  const [bindingLoading, setBindingLoading] = useState(false);
+  const [bindingSaving, setBindingSaving] = useState(false);
 
   const isNew = !workflowId;
+  const variableDeclarations: VariableDeclaration[] = Form.useWatch('variableDeclarations', form) || [];
+  const triggerType = Form.useWatch('trigger_type', form) || 'manual';
+  const deploymentId = Form.useWatch('prefect_deployment_id', form);
+  const selectedDeployment = deployments.find(item => item.id === deploymentId);
+  const schedules = workflow?.schedules || [];
+  const deploymentOptions = deployments.map(item => ({
+    value: item.id,
+    label: `${item.name}${item.work_pool_name || item.work_queue_name ? ` (${[item.work_pool_name, item.work_queue_name].filter(Boolean).join(' / ')})` : ''}${item.is_available ? '' : ' — unavailable'}`,
+    disabled: !item.is_available,
+  }));
+  if (deploymentId && !selectedDeployment) {
+    deploymentOptions.push({ value: deploymentId, label: `${deploymentId} — unavailable`, disabled: true });
+  }
+  const variableOptions = getWorkflowVariableOptions(
+    Object.fromEntries(variableDeclarations.filter(row => row.type !== 'secret').map(row => [row.name, row.value])),
+    triggerType,
+    variableDeclarations.filter(row => row.type === 'secret').map(row => row.name),
+  );
+
+  const resizeSidebar = (width: number) => {
+    const available = sidebarRef.current?.parentElement?.clientWidth || 0;
+    setSidebarWidth(clampSidebarWidth(width, available));
+  };
+
+  useEffect(() => {
+    const sidebar = sidebarRef.current;
+    if (!sidebar) return;
+    const observer = new ResizeObserver(() => {
+      const available = sidebar.parentElement?.clientWidth || 0;
+      setSidebarWidth(sidebar.getBoundingClientRect().width);
+      setSidebarBounds({ min: clampSidebarWidth(0, available), max: clampSidebarWidth(Infinity, available) });
+    });
+    observer.observe(sidebar);
+    if (sidebar.parentElement) observer.observe(sidebar.parentElement);
+    return () => observer.disconnect();
+  }, []);
 
   const onNodesDelete = useCallback(
     (deleted: Node[]) => {
@@ -382,6 +503,24 @@ const VisualWorkflowEditor: React.FC<VisualWorkflowEditorProps> = ({
     [selectedNode, setEdges]
   );
 
+  // Hook fired by ReactFlow after edges are removed (via Delete/Backspace key,
+  // programmatic onEdgesChange, or our onEdgeDoubleClick handler). Kept as a
+  // no-op placeholder so we own the lifecycle and can plug in side effects
+  // (e.g. analytics, persisted-state cleanup) in the future without rewiring.
+  const onEdgesDelete = useCallback((_deleted: Edge[]) => {
+    // intentional no-op: useEdgesState already drops the edges from state
+  }, []);
+
+  // Double-click an edge to delete it. This is the primary, focus-independent
+  // delete affordance — keyboard delete only fires when ReactFlow has focus,
+  // which fails as soon as the user is typing in the left-hand config form.
+  const onEdgeDoubleClick = useCallback(
+    (_event: React.MouseEvent, edge: Edge) => {
+      setEdges((eds) => eds.filter((e) => e.id !== edge.id));
+    },
+    [setEdges]
+  );
+
   const getCurrentNodeById = useCallback(
     (nodeId: string) => nodes.find((node) => String(node.id) === nodeId),
     [nodes]
@@ -395,6 +534,35 @@ const VisualWorkflowEditor: React.FC<VisualWorkflowEditorProps> = ({
       setSavedNodes([]);
     }
   }, []);
+
+  const refreshTicketBinding = useCallback(async () => {
+    if (!workflowId) {
+      setTicketBinding(null);
+      bindingForm.resetFields();
+      return;
+    }
+
+    setBindingLoading(true);
+    try {
+      const data = await listTicketWorkflowBindings({ workflow: workflowId });
+      const existing = Array.isArray(data) ? data[0] || null : null;
+      setTicketBinding(existing);
+      bindingForm.setFieldsValue({
+        name: existing?.name || `${workflow?.name || 'Workflow'} ticket binding`,
+        label_filter_logic: existing?.label_filter_logic || 'AND',
+        label_filters: existing?.label_filters?.length ? existing.label_filters : [{ label_name: '', label_value: '' }],
+      });
+    } catch {
+      setTicketBinding(null);
+      bindingForm.setFieldsValue({
+        name: `${workflow?.name || 'Workflow'} ticket binding`,
+        label_filter_logic: 'AND',
+        label_filters: [{ label_name: '', label_value: '' }],
+      });
+    } finally {
+      setBindingLoading(false);
+    }
+  }, [workflowId, workflow?.name, bindingForm]);
 
   const handleTriggerTypeChange = useCallback(
     (triggerType: string) => {
@@ -518,6 +686,37 @@ const VisualWorkflowEditor: React.FC<VisualWorkflowEditorProps> = ({
     } as Record<string, Array<{ value: string; label: string }>>;
   }, [ticketFieldChoices]);
 
+  const loadDeployments = useCallback(async () => {
+    setDeploymentsLoading(true);
+    try {
+      setDeployments(await listPrefectDeployments());
+    } catch (err) {
+      message.error(getApiErrorMessage(err, 'Failed to load deployments'));
+    } finally {
+      setDeploymentsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void loadDeployments(); }, [loadDeployments]);
+
+  const handleDeleteSchedule = async (schedule: WorkflowSchedule) => {
+    setDeletingScheduleId(schedule.id);
+    try {
+      await deleteWorkflowSchedule(schedule.id);
+      setWorkflow(current => current ? {
+        ...current,
+        schedules: current.schedules?.filter(item => item.id !== schedule.id),
+        schedule_cron: schedule.name === 'default' ? null : current.schedule_cron,
+      } : current);
+      if (schedule.name === 'default') form.setFieldValue('schedule_cron', undefined);
+      message.success('Schedule deleted');
+    } catch (err) {
+      message.error(getApiErrorMessage(err, 'Failed to delete schedule'));
+    } finally {
+      setDeletingScheduleId(null);
+    }
+  };
+
   // Load available actions
   useEffect(() => {
     const loadActions = async () => {
@@ -534,6 +733,10 @@ const VisualWorkflowEditor: React.FC<VisualWorkflowEditorProps> = ({
   useEffect(() => {
     refreshSavedNodes();
   }, [refreshSavedNodes]);
+
+  useEffect(() => {
+    refreshTicketBinding();
+  }, [refreshTicketBinding]);
 
   useEffect(() => {
     const loadInterfaces = async () => {
@@ -573,7 +776,9 @@ const VisualWorkflowEditor: React.FC<VisualWorkflowEditorProps> = ({
         ticket_filter_logic: 'AND',
         is_active: false,
         is_draft: true,
+        prefect_deployment_id: undefined,
         tags: [],
+        variableDeclarations: [],
       });
       // Add default start node
       setNodes([
@@ -590,11 +795,12 @@ const VisualWorkflowEditor: React.FC<VisualWorkflowEditorProps> = ({
 
     const loadWorkflow = async () => {
       try {
-        const data = await getWorkflow(workflowId);
+        const data: Workflow = await getWorkflow(workflowId);
         setWorkflow(data);
         form.setFieldsValue({
           name: data.name,
           description: data.description,
+          prefect_deployment_id: data.prefect_deployment_id || undefined,
           trigger_type: data.trigger_type,
           webhook_source_id: data.trigger_conditions?.webhook_source_id,
           alert_filters: Array.isArray(data.trigger_conditions?.alert_filters) ? data.trigger_conditions.alert_filters : [],
@@ -605,6 +811,7 @@ const VisualWorkflowEditor: React.FC<VisualWorkflowEditorProps> = ({
           is_active: data.is_active,
           is_draft: data.is_draft,
           tags: data.tags?.join(', ') || '',
+          variableDeclarations: variablesToDeclarations(data.variables, data.configured_secret_variables),
         });
 
         // Convert steps to nodes directly using backend IDs
@@ -740,10 +947,12 @@ const VisualWorkflowEditor: React.FC<VisualWorkflowEditorProps> = ({
             category: template.node_category,
             actionType: template.action_type,
             config: template.action_config || {},
+            configuredSecretFields: template.configured_secret_fields || [],
             condition: template.condition || {},
             timeout: template.timeout_seconds,
             onFailure: template.on_failure,
             retryCount: template.retry_count,
+            retryDelaySeconds: template.retry_delay_seconds,
             isActive: template.is_active,
           },
         };
@@ -798,6 +1007,7 @@ const VisualWorkflowEditor: React.FC<VisualWorkflowEditorProps> = ({
         timeout_seconds: node.data.timeout || 300,
         on_failure: node.data.onFailure || 'stop',
         retry_count: node.data.retryCount || 0,
+        retry_delay_seconds: node.data.retryDelaySeconds || 30,
         is_active: node.data.isActive !== false,
       });
     } else {
@@ -807,6 +1017,7 @@ const VisualWorkflowEditor: React.FC<VisualWorkflowEditorProps> = ({
         timeout_seconds: node.data.timeout || 300,
         on_failure: node.data.onFailure || 'stop',
         retry_count: node.data.retryCount || 0,
+        retry_delay_seconds: node.data.retryDelaySeconds || 30,
         is_active: node.data.isActive !== false,
       });
     }
@@ -860,6 +1071,7 @@ const VisualWorkflowEditor: React.FC<VisualWorkflowEditorProps> = ({
                 timeout: values.timeout_seconds,
                 onFailure: values.on_failure,
                 retryCount: values.retry_count,
+                retryDelaySeconds: values.retry_delay_seconds,
                 isActive: values.is_active,
               },
             };
@@ -880,6 +1092,57 @@ const VisualWorkflowEditor: React.FC<VisualWorkflowEditorProps> = ({
   const onConditionEdit = () => {
     if (selectedNode?.type === 'condition') {
       setConditionModalVisible(true);
+    }
+  };
+
+  const saveTicketBinding = async () => {
+    if (!workflowId) return;
+    setBindingSaving(true);
+    try {
+      const values = await bindingForm.validateFields();
+      const labelFilters = normalizeBindingLabelFilters(values.label_filters);
+      const labelFilterLogic: TicketWorkflowBinding['label_filter_logic'] = values.label_filter_logic === 'OR' ? 'OR' : 'AND';
+      const payload: Partial<TicketWorkflowBinding> = {
+        name: values.name,
+        workflow: workflowId,
+        label_filter_logic: labelFilterLogic,
+        label_filters: labelFilters,
+      };
+
+      const saved = ticketBinding
+        ? await updateTicketWorkflowBinding(ticketBinding.id, payload)
+        : await createTicketWorkflowBinding(payload);
+      setTicketBinding(saved);
+      bindingForm.setFieldsValue({
+        name: saved.name,
+        label_filter_logic: saved.label_filter_logic,
+        label_filters: saved.label_filters?.length ? saved.label_filters : [{ label_name: '', label_value: '' }],
+      });
+      message.success('Ticket label binding saved');
+    } catch (err: any) {
+      if (err?.errorFields) return;
+      message.error(getApiErrorMessage(err, 'Failed to save ticket label binding'));
+    } finally {
+      setBindingSaving(false);
+    }
+  };
+
+  const removeTicketBinding = async () => {
+    if (!ticketBinding) return;
+    setBindingSaving(true);
+    try {
+      await deleteTicketWorkflowBinding(ticketBinding.id);
+      setTicketBinding(null);
+      bindingForm.setFieldsValue({
+        name: `${workflow?.name || 'Workflow'} ticket binding`,
+        label_filter_logic: 'AND',
+        label_filters: [{ label_name: '', label_value: '' }],
+      });
+      message.success('Ticket label binding deleted');
+    } catch (err: any) {
+      message.error(getApiErrorMessage(err, 'Failed to delete ticket label binding'));
+    } finally {
+      setBindingSaving(false);
     }
   };
 
@@ -943,6 +1206,11 @@ const VisualWorkflowEditor: React.FC<VisualWorkflowEditorProps> = ({
   const handleSave = async (activate: boolean = false) => {
     try {
       const values = await form.validateFields();
+      if (values.trigger_type !== 'scheduled' && (activate || (values.is_active && !values.is_draft)) && !values.prefect_deployment_id) {
+        form.setFields([{ name: 'prefect_deployment_id', errors: ['Select an execution deployment before activating this workflow.'] }]);
+        message.error('Select an execution deployment before activating this workflow');
+        return;
+      }
       setSaving(true);
 
       const tags = normalizeTags(values.tags);
@@ -955,18 +1223,22 @@ const VisualWorkflowEditor: React.FC<VisualWorkflowEditorProps> = ({
       const steps = nodesToSteps(nodes, sanitizedEdges);
       const workflowEdges = flowEdgesToWorkflowEdges(sanitizedEdges);
 
-      const payload: Partial<Workflow> = {
+      const payload: WorkflowWritePayload = {
         name: values.name,
         description: values.description || '',
+        prefect_deployment_id: values.prefect_deployment_id || '',
         trigger_type: values.trigger_type,
         trigger_conditions: buildTriggerConditions(values),
         schedule_cron: values.schedule_cron || null,
-        is_active: activate || values.is_active,
+        ...(values.trigger_type === 'scheduled'
+          ? (isNew || workflow?.trigger_type !== 'scheduled' ? { is_active: false } : {})
+          : { is_active: activate || values.is_active }),
         is_draft: !activate && values.is_draft,
         tags,
+        ...declarationsToPayload(values.variableDeclarations),
         edges: workflowEdges,
         steps,
-      };
+      } satisfies Partial<Workflow>;
 
       let savedWorkflow: Workflow;
       if (isNew) {
@@ -977,6 +1249,22 @@ const VisualWorkflowEditor: React.FC<VisualWorkflowEditorProps> = ({
         message.success('Workflow updated successfully');
       }
 
+      try {
+        savedWorkflow = await getWorkflow(savedWorkflow.id);
+      } catch {
+        message.warning('Workflow saved, but its schedules could not be refreshed. Reopen the editor before changing deployment.');
+        onSaved?.(savedWorkflow);
+        onBack();
+        return;
+      }
+      setWorkflow(savedWorkflow);
+      form.setFieldsValue({
+        prefect_deployment_id: savedWorkflow.prefect_deployment_id || undefined,
+        schedule_cron: savedWorkflow.schedule_cron || undefined,
+        is_active: savedWorkflow.is_active,
+        is_draft: savedWorkflow.is_draft,
+        variableDeclarations: variablesToDeclarations(savedWorkflow.variables, savedWorkflow.configured_secret_variables),
+      });
       onSaved?.(savedWorkflow);
       if (isNew) {
         onBack();
@@ -985,7 +1273,21 @@ const VisualWorkflowEditor: React.FC<VisualWorkflowEditorProps> = ({
       if (err.errorFields) {
         message.error('Please fill in all required fields');
       } else {
+        const data = err?.response?.data;
+        if (data && typeof data === 'object') {
+          form.setFields(Object.entries(data)
+            .filter(([, errors]) => Array.isArray(errors) && errors.every(item => typeof item === 'string'))
+            .map(([name, errors]) => ({ name, errors: errors as string[] })));
+        }
         message.error(getApiErrorMessage(err, 'Failed to save workflow'));
+        if (workflowId) {
+          try {
+            const latest = await getWorkflow(workflowId);
+            setWorkflow(current => current ? { ...current, schedules: latest.schedules } : latest);
+          } catch {
+            message.warning('Could not refresh schedules. Reopen the editor before changing deployment.');
+          }
+        }
       }
     } finally {
       setSaving(false);
@@ -1015,7 +1317,7 @@ const VisualWorkflowEditor: React.FC<VisualWorkflowEditorProps> = ({
         timeout_seconds: values.timeout_seconds || 300,
         on_failure: values.on_failure || 'stop',
         retry_count: values.retry_count || 0,
-        retry_delay_seconds: 30,
+        retry_delay_seconds: values.retry_delay_seconds || 30,
         condition: currentNode.data.condition || {},
         is_active: values.is_active !== false,
       });
@@ -1044,6 +1346,7 @@ const VisualWorkflowEditor: React.FC<VisualWorkflowEditorProps> = ({
       timeout_seconds: 300,
       on_failure: 'stop',
       retry_count: 0,
+      retry_delay_seconds: 30,
       is_active: true,
     });
     setSavedNodeFormVisible(true);
@@ -1059,6 +1362,7 @@ const VisualWorkflowEditor: React.FC<VisualWorkflowEditorProps> = ({
       timeout_seconds: node.timeout_seconds,
       on_failure: node.on_failure,
       retry_count: node.retry_count,
+      retry_delay_seconds: node.retry_delay_seconds,
       is_active: node.is_active,
     });
     setSavedNodeFormVisible(true);
@@ -1075,7 +1379,7 @@ const VisualWorkflowEditor: React.FC<VisualWorkflowEditorProps> = ({
         timeout_seconds: values.timeout_seconds || 300,
         on_failure: values.on_failure || 'stop',
         retry_count: values.retry_count || 0,
-        retry_delay_seconds: 30,
+        retry_delay_seconds: values.retry_delay_seconds || 30,
         action_config: editingSavedNode?.action_config || {},
         condition: editingSavedNode?.condition || {},
         is_active: values.is_active !== false,
@@ -1154,6 +1458,7 @@ const VisualWorkflowEditor: React.FC<VisualWorkflowEditorProps> = ({
       {modalContextHolder}
       {/* Header */}
       <Card
+        data-tour="we-header"
         style={{ borderRadius: 0, borderBottom: '1px solid var(--workflow-border, #f0f0f0)' }}
         styles={{ body: { padding: '12px 24px' } }}
       >
@@ -1167,39 +1472,83 @@ const VisualWorkflowEditor: React.FC<VisualWorkflowEditorProps> = ({
                 {isNew ? 'Create Visual Workflow' : `Edit: ${workflow?.name || ''}`}
               </span>
               {workflow && <Tag color="blue">v{workflow.version}</Tag>}
+              {workflow?.published_version ? (
+                <Tag color="green" title={workflow.published_at ? `Published at ${workflow.published_at}` : undefined}>
+                  Published v{workflow.published_version}
+                </Tag>
+              ) : (
+                workflow ? <Tag>Unpublished</Tag> : null
+              )}
+              {workflow?.has_unpublished_changes ? (
+                <Tag color="red" title="Workflow has been modified since the last publish.">Unpublished Changes</Tag>
+              ) : null}
+              {workflow?.execution_engine === 'local' && (
+                <Tag color="red">Legacy Local / unavailable</Tag>
+              )}
             </Space>
           </Col>
           <Col>
             <Space>
-              {!isNew && workflow?.is_active && (
-                <Button icon={<PlayCircleOutlined />} onClick={handleExecute}>
-                  Execute
-                </Button>
+              {!isNew && triggerType !== 'scheduled' && (
+                <Tooltip
+                  title={
+                    workflow?.execution_engine === 'local'
+                      ? 'Legacy Local execution is unavailable. Publish this workflow to use Prefect.'
+                      : !workflow?.is_active
+                      ? 'Activate this workflow before execution'
+                      : !workflow?.published_version
+                        ? 'Publish this workflow before execution'
+                        : workflow.has_unpublished_changes
+                          ? `Execute the last published version (v${workflow.published_version})`
+                          : `Execute published version v${workflow.published_version}`
+                  }
+                >
+                  <span>
+                    <Button
+                      icon={<PlayCircleOutlined />}
+                      onClick={handleExecute}
+                      disabled={workflow?.execution_engine === 'local' || !workflow?.is_active || !workflow?.published_version}
+                    >
+                      Execute
+                    </Button>
+                  </span>
+                </Tooltip>
               )}
-              <Button icon={<SaveOutlined />} onClick={() => handleSave(false)} loading={saving}>
+              <Button icon={<SaveOutlined />} onClick={() => handleSave(false)} loading={saving} disabled={Boolean(deletingScheduleId)}>
                 Save Draft
               </Button>
-              <Button type="primary" icon={<CheckOutlined />} onClick={() => handleSave(true)} loading={saving}>
-                Save & Activate
-              </Button>
+              {triggerType !== 'scheduled' && (
+                <Button type="primary" icon={<CheckOutlined />} onClick={() => handleSave(true)} loading={saving} disabled={Boolean(deletingScheduleId)}>
+                  Save & Activate
+                </Button>
+              )}
             </Space>
           </Col>
         </Row>
       </Card>
 
       {/* Main Content */}
-      <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
+      <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex', overflow: 'hidden' }}>
         {/* Left Sidebar - Settings & Actions */}
         <div
+          ref={sidebarRef}
+          id="workflow-sidebar"
           style={{
-            width: 280,
+            width: sidebarWidth,
+            minWidth: 'min(240px, 40%)',
+            maxWidth: 'min(600px, 60%)',
+            flexShrink: 0,
+            boxSizing: 'border-box',
             background: 'var(--workflow-sidebar-bg, #fafafa)',
             borderRight: '1px solid var(--workflow-border, #f0f0f0)',
             overflow: 'auto',
             padding: 16,
-          }}
+            fontSize: sidebarFontSize,
+            '--workflow-sidebar-font-size': `${sidebarFontSize}px`,
+          } as React.CSSProperties}
         >
-          <Card title="Workflow Settings" size="small" style={{ marginBottom: 16 }}>
+          <ConfigProvider theme={{ token: { fontSize: sidebarFontSize, controlHeight: 32 * sidebarFontSize / 14 } }}>
+          <Card data-tour="we-settings" title="Workflow Settings" size="small" style={{ marginBottom: 16 }}>
             <Form form={form} layout="vertical" size="small">
               <Form.Item name="name" label="Name" rules={[{ required: true }]}>
                 <Input placeholder="Workflow Name" />
@@ -1207,6 +1556,67 @@ const VisualWorkflowEditor: React.FC<VisualWorkflowEditorProps> = ({
               <Form.Item name="description" label="Description">
                 <Input.TextArea rows={2} placeholder="Description..." />
               </Form.Item>
+              <Form.Item
+                name="prefect_deployment_id"
+                label="Execution deployment"
+                extra={schedules.length
+                  ? 'Delete all schedules, including paused schedules, before changing deployment.'
+                  : 'Choose where this workflow runs. Drafts may be saved without a deployment.'}
+              >
+                <Select
+                  allowClear
+                  showSearch
+                  optionFilterProp="label"
+                  placeholder="Select deployment"
+                  options={deploymentOptions}
+                  loading={deploymentsLoading}
+                  disabled={schedules.length > 0 || saving || Boolean(deletingScheduleId)}
+                  notFoundContent="No registered deployments"
+                  onDropdownVisibleChange={open => { if (open) void loadDeployments(); }}
+                />
+              </Form.Item>
+              {deploymentId && !deploymentsLoading && !selectedDeployment?.is_available && (
+                <Text type="warning" style={{ display: 'block', marginBottom: 12 }}>
+                  The selected deployment is unavailable. Choose an available deployment before running this workflow.
+                </Text>
+              )}
+              {schedules.length > 0 && (
+                <List
+                  size="small"
+                  header="Schedules"
+                  dataSource={schedules}
+                  style={{ marginBottom: 12 }}
+                  renderItem={schedule => (
+                    <List.Item actions={[
+                      <Popconfirm
+                        key="delete"
+                        title={`Delete schedule "${schedule.name}"?`}
+                        description={schedule.name === 'default' ? 'This also clears the workflow Cron setting.' : undefined}
+                        onConfirm={() => handleDeleteSchedule(schedule)}
+                        okText="Delete"
+                        okButtonProps={{ danger: true }}
+                      >
+                        <Button
+                          danger
+                          type="text"
+                          size="small"
+                          icon={<DeleteOutlined />}
+                          aria-label={`Delete schedule ${schedule.name}`}
+                          loading={deletingScheduleId === schedule.id}
+                          disabled={saving || Boolean(deletingScheduleId)}
+                        />
+                      </Popconfirm>,
+                    ]}>
+                      <List.Item.Meta
+                        title={<>{schedule.name} <Tag>{schedule.is_active ? 'Active' : 'Paused'}</Tag></>}
+                        description={schedule.schedule_type === 'cron'
+                          ? `${schedule.cron} (${schedule.timezone})`
+                          : `Every ${schedule.interval_seconds} seconds`}
+                      />
+                    </List.Item>
+                  )}
+                />
+              )}
               <Form.Item name="trigger_type" label="Trigger" rules={[{ required: true }]}>
                 <Select
                   options={triggerTypes}
@@ -1226,19 +1636,21 @@ const VisualWorkflowEditor: React.FC<VisualWorkflowEditorProps> = ({
                 Trigger details are configured in Start Node {'->'} Configure Node.
               </Text>
               <Row gutter={8}>
-                <Col span={12}>
-                  <Form.Item noStyle shouldUpdate={(prev, curr) => prev.is_active !== curr.is_active}>
-                    {({ getFieldValue, setFieldValue }) => (
-                      <Form.Item label="Active">
-                        <Switch
-                          size="small"
-                          checked={Boolean(getFieldValue('is_active'))}
-                          onChange={(checked) => setFieldValue('is_active', checked)}
-                        />
-                      </Form.Item>
-                    )}
-                  </Form.Item>
-                </Col>
+                {triggerType !== 'scheduled' && (
+                  <Col span={12}>
+                    <Form.Item noStyle shouldUpdate={(prev, curr) => prev.is_active !== curr.is_active}>
+                      {({ getFieldValue, setFieldValue }) => (
+                        <Form.Item label="Active">
+                          <Switch
+                            size="small"
+                            checked={Boolean(getFieldValue('is_active'))}
+                            onChange={(checked) => setFieldValue('is_active', checked)}
+                          />
+                        </Form.Item>
+                      )}
+                    </Form.Item>
+                  </Col>
+                )}
                 <Col span={12}>
                   <Form.Item noStyle shouldUpdate={(prev, curr) => prev.is_draft !== curr.is_draft}>
                     {({ getFieldValue, setFieldValue }) => (
@@ -1253,24 +1665,153 @@ const VisualWorkflowEditor: React.FC<VisualWorkflowEditorProps> = ({
                   </Form.Item>
                 </Col>
               </Row>
+              <Form.Item
+                name="variableDeclarations"
+                label={<Text strong>Variables</Text>}
+                rules={[{
+                  validator: async (_, rows) => { declarationsToPayload(rows); },
+                }]}
+              >
+                <WorkflowVariablesPanel options={variableOptions} />
+              </Form.Item>
             </Form>
           </Card>
 
+          {!isNew && (
+            <Card
+              data-tour="we-labels"
+              title={
+                <Space>
+                  <TagsOutlined />
+                  Ticket Labels
+                </Space>
+              }
+              size="small"
+              style={{ marginBottom: 16 }}
+              loading={bindingLoading}
+            >
+              <Form form={bindingForm} layout="vertical" size="small" preserve={false}>
+                <Form.Item name="name" label="Binding Name" rules={[{ required: true, message: 'Binding name is required' }]}>
+                  <Input placeholder="e.g. Critical ticket routing" />
+                </Form.Item>
+                <Form.Item name="label_filter_logic" label="Label Logic" rules={[{ required: true }]}>
+                  <Select
+                    options={[
+                      { value: 'AND', label: 'AND' },
+                      { value: 'OR', label: 'OR' },
+                    ]}
+                  />
+                </Form.Item>
+                <Form.List name="label_filters">
+                  {(fields, { add, remove }) => (
+                    <div>
+                      {fields.length === 0 && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No labels" />}
+                      {fields.map((field) => (
+                        <div
+                          key={field.key}
+                          style={{
+                            padding: 8,
+                            marginBottom: 8,
+                            border: '1px solid var(--workflow-border, #f0f0f0)',
+                            borderRadius: 6,
+                          }}
+                        >
+                          <Form.Item
+                            name={[field.name, 'label_name']}
+                            rules={[{ required: true, message: 'Required' }]}
+                            style={{ marginBottom: 8 }}
+                          >
+                            <Input placeholder="label_name" />
+                          </Form.Item>
+                          <Form.Item name={[field.name, 'label_value']} style={{ marginBottom: 8 }}>
+                            <Input placeholder="label_value" />
+                          </Form.Item>
+                          <Button danger size="small" block onClick={() => remove(field.name)}>
+                            Remove
+                          </Button>
+                        </div>
+                      ))}
+                      <Button size="small" onClick={() => add({ label_name: '', label_value: '' })} style={{ marginBottom: 12 }}>
+                        Add Label
+                      </Button>
+                    </div>
+                  )}
+                </Form.List>
+                <Space wrap>
+                  <Button type="primary" size="small" loading={bindingSaving} onClick={saveTicketBinding}>
+                    Save Labels
+                  </Button>
+                  {ticketBinding && (
+                    <Popconfirm
+                      title="Delete this ticket label binding?"
+                      onConfirm={removeTicketBinding}
+                      okText="Yes"
+                      cancelText="No"
+                    >
+                      <Button danger size="small" loading={bindingSaving}>
+                        Delete Binding
+                      </Button>
+                    </Popconfirm>
+                  )}
+                </Space>
+              </Form>
+            </Card>
+          )}
+
+          <div data-tour="we-palette">
           <ActionPalette
             actions={availableActions}
             savedNodes={savedNodes}
             onManageSavedNodes={() => setSavedNodesManagerVisible(true)}
           />
+          </div>
+          </ConfigProvider>
         </div>
 
+        <div
+          role="separator"
+          aria-label="Resize workflow sidebar"
+          aria-controls="workflow-sidebar"
+          aria-orientation="vertical"
+          aria-valuenow={Math.round(sidebarWidth)}
+          aria-valuemin={Math.round(sidebarBounds.min)}
+          aria-valuemax={Math.round(sidebarBounds.max)}
+          aria-valuetext={`${Math.round(sidebarWidth)} pixels`}
+          tabIndex={0}
+          title="Drag to resize; use Left/Right arrow keys when focused"
+          style={{ flex: '0 0 8px', cursor: 'col-resize', touchAction: 'none', userSelect: 'none', background: 'var(--workflow-border, #f0f0f0)' }}
+          onPointerDown={(event) => {
+            if (event.button !== 0) return;
+            event.preventDefault();
+            event.currentTarget.focus();
+            event.currentTarget.setPointerCapture(event.pointerId);
+          }}
+          onPointerMove={(event) => {
+            if (event.currentTarget.hasPointerCapture(event.pointerId) && sidebarRef.current) {
+              resizeSidebar(event.clientX - sidebarRef.current.getBoundingClientRect().left);
+            }
+          }}
+          onPointerUp={(event) => {
+            if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+              event.preventDefault();
+              resizeSidebar(sidebarWidth + (event.key === 'ArrowRight' ? 16 : -16));
+            }
+          }}
+        />
+
         {/* Canvas */}
-        <div ref={reactFlowWrapper} style={{ flex: 1 }}>
+        <div ref={reactFlowWrapper} data-tour="we-canvas" style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
           <ReactFlow
             nodes={nodes}
             edges={edges}
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
             onNodesDelete={onNodesDelete}
+            onEdgesDelete={onEdgesDelete}
+            onEdgeDoubleClick={onEdgeDoubleClick}
             onConnect={onConnect}
             onInit={setReactFlowInstance}
             onDrop={onDrop}
@@ -1280,6 +1821,11 @@ const VisualWorkflowEditor: React.FC<VisualWorkflowEditorProps> = ({
             fitView
             snapToGrid
             snapGrid={[15, 15]}
+            // Accept both keys so Windows users (Delete) and Mac users
+            // (Backspace) can remove the selected edge/node consistently.
+            deleteKeyCode={['Delete', 'Backspace']}
+            edgesFocusable
+            elementsSelectable
             defaultEdgeOptions={{
               type: 'smoothstep',
               markerEnd: { type: MarkerType.ArrowClosed },
@@ -1329,7 +1875,7 @@ const VisualWorkflowEditor: React.FC<VisualWorkflowEditorProps> = ({
         }
       >
         {selectedNode && (
-          <Form form={nodeForm} layout="vertical">
+          <Form form={nodeForm} layout="vertical" component={false}>
             <Form.Item name="name" label="Node Name" rules={[{ required: true }]}>
               <Input />
             </Form.Item>
@@ -1516,9 +2062,15 @@ const VisualWorkflowEditor: React.FC<VisualWorkflowEditorProps> = ({
                   <Input value={selectedNode.data.actionType} disabled />
                 </Form.Item>
                 <Divider>Action Configuration</Divider>
+                <div style={{ marginBottom: 16 }}><VariableReference options={variableOptions} /></div>
                 <ActionConfigBuilder
                   actionType={selectedNode.data.actionType || ''}
+                  actionInfo={availableActions.find(
+                    (action) => action.action_type === selectedNode.data.actionType
+                  )}
                   config={actionConfig}
+                  configKey={String(selectedNode.id)}
+                  configuredSecretFields={selectedNode.data.configuredSecretFields || []}
                   onChange={(newConfig) => {
                     setActionConfig(newConfig);
                   }}
@@ -1527,7 +2079,7 @@ const VisualWorkflowEditor: React.FC<VisualWorkflowEditorProps> = ({
                 <Row gutter={16}>
                   <Col span={12}>
                     <Form.Item name="timeout_seconds" label="Timeout (s)">
-                      <InputNumber min={1} max={3600} style={{ width: '100%' }} />
+                      <InputNumber min={1} max={3601} style={{ width: '100%' }} />
                     </Form.Item>
                   </Col>
                   <Col span={12}>
@@ -1538,6 +2090,9 @@ const VisualWorkflowEditor: React.FC<VisualWorkflowEditorProps> = ({
                 </Row>
                 <Form.Item name="retry_count" label="Retry Count">
                   <InputNumber min={0} max={5} style={{ width: '100%' }} />
+                </Form.Item>
+                <Form.Item name="retry_delay_seconds" label="Retry Delay (s)">
+                  <InputNumber min={0} max={3600} style={{ width: '100%' }} />
                 </Form.Item>
               </>
             )}
@@ -1591,6 +2146,7 @@ const VisualWorkflowEditor: React.FC<VisualWorkflowEditorProps> = ({
       <ConditionBuilder
         visible={conditionModalVisible}
         condition={selectedNode?.data?.condition}
+        variableOptions={variableOptions}
         onSave={saveCondition}
         onCancel={() => setConditionModalVisible(false)}
       />
@@ -1724,12 +2280,17 @@ const VisualWorkflowEditor: React.FC<VisualWorkflowEditorProps> = ({
           <Row gutter={12}>
             <Col span={8}>
               <Form.Item name="timeout_seconds" label="Timeout (s)">
-                <InputNumber min={1} max={3600} style={{ width: '100%' }} />
+                <InputNumber min={1} max={3601} style={{ width: '100%' }} />
               </Form.Item>
             </Col>
             <Col span={8}>
               <Form.Item name="retry_count" label="Retry">
                 <InputNumber min={0} max={5} style={{ width: '100%' }} />
+              </Form.Item>
+            </Col>
+            <Col span={8}>
+              <Form.Item name="retry_delay_seconds" label="Retry Delay (s)">
+                <InputNumber min={0} max={3600} style={{ width: '100%' }} />
               </Form.Item>
             </Col>
             <Col span={8}>
@@ -1764,6 +2325,7 @@ const VisualWorkflowEditor: React.FC<VisualWorkflowEditorProps> = ({
       >
         <p>Are you sure you want to delete "{selectedNode?.data?.label || 'this node'}"?</p>
       </Modal>
+      {guide}
     </div>
   );
 };

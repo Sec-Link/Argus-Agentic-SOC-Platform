@@ -1,11 +1,14 @@
 export {
   login,
+  logout,
   register,
   registerEmail,
   getGuestEmailStatus,
   requestOtp,
   verifyOtp,
   clearAccessToken,
+  isCurrentBrowserSession,
+  readStoredAccessToken,
   getRbacMe,
   changePassword,
   listUsers,
@@ -30,5 +33,8 @@ export {
   rejectRegistrationRequest,
   getSystemSettings,
   updateSystemSettings,
+  getEnabledModules,
+  getModuleManagement,
+  updateModuleManagement,
   listAuditLogs,
 } from '../../api';

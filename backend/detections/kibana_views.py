@@ -8,10 +8,12 @@ from accounts.permissions import HasDjangoPermissions
 from .kibana_service import (
     create_published_rule,
     delete_published_rule,
+    fetch_rule_preview_alert_summary,
     kibana_proxy,
     serialize_published_rule,
     update_published_rule,
     rollback_published_rule,
+    sync_rules_from_kibana,
 )
 from .models import LocalDetectionRule
 from .serializers import KibanaPublishedRuleListQuerySerializer, KibanaRollbackSerializer
@@ -76,7 +78,13 @@ class KibanaDetectionRuleDetailView(APIView):
     }
 
     def _get_rule(self, rule_id: str) -> LocalDetectionRule | None:
-        return LocalDetectionRule.objects.filter(rule_uuid=rule_id, is_deleted=False).first()
+        return (
+            LocalDetectionRule.objects.filter(rule_uuid=rule_id, is_deleted=False).first()
+            or LocalDetectionRule.objects.filter(payload__rule_id=rule_id, is_deleted=False).order_by("-updated_at", "-id").first()
+            or LocalDetectionRule.objects.filter(payload__kibana_rule_id=rule_id, is_deleted=False).order_by("-updated_at", "-id").first()
+            or LocalDetectionRule.objects.filter(payload__kibana_remote_id=rule_id, is_deleted=False).order_by("-updated_at", "-id").first()
+            or LocalDetectionRule.objects.filter(payload__kibana_metadata__remote_id=rule_id, is_deleted=False).order_by("-updated_at", "-id").first()
+        )
 
     def get(self, request, rule_id: str):
         rule = self._get_rule(rule_id)
@@ -147,8 +155,14 @@ class KibanaDetectionRulePreviewView(APIView):
 
     def post(self, request):
         status_code, body = kibana_proxy("POST", "/api/detection_engine/rules/preview", payload=request.data or {})
-        if status_code == 404:
-            status_code, body = kibana_proxy("POST", "/api/detection_engine/rules/_preview", payload=request.data or {})
+        if status_code < 400 and isinstance(body, dict):
+            rule_id = str((request.data or {}).get("rule_id") or (request.data or {}).get("id") or "").strip()
+            preview_id = str(body.get("previewId") or body.get("preview_id") or "").strip()
+            if rule_id:
+                body = {
+                    **body,
+                    "alert_summary": fetch_rule_preview_alert_summary(rule_id=rule_id, preview_id=preview_id or None),
+                }
         return Response(body, status=status_code)
 
 
@@ -159,3 +173,14 @@ class KibanaConnectorsView(APIView):
     def get(self, request):
         status_code, body = kibana_proxy("GET", "/api/actions/connectors")
         return Response(body, status=status_code)
+
+
+class KibanaRulesSyncView(APIView):
+    """POST: pull enabled state of published rules from Kibana into the local rule library."""
+
+    permission_classes = [IsAuthenticated, HasDjangoPermissions]
+    required_permissions = {"POST": "integrations.change_integration"}
+
+    def post(self, request):
+        status_code, result = sync_rules_from_kibana(user_name_from_request(request))
+        return Response(result, status=status_code)

@@ -22,11 +22,19 @@ import {
   updateIntegration,
 } from 'services/integrations';
 import { getIsReadonly } from 'lib/auth';
+import SplunkIntegrations from './SplunkIntegrations';
+import { useGuide } from 'components/layout/useGuide';
+import type { GuideStep } from 'components/layout/useGuide';
+import ClickHouseIntegrations from './ClickHouseIntegrations';
+import ClickStackIntegrations from './ClickStackIntegrations';
+import { Database } from 'lucide-react';
+import type { ClickHouseIntegration, ClickStackIntegration } from 'services/integrations';
 
 const { Title, Text } = Typography;
 
 type AuthType = 'none' | 'basic' | 'api_key';
 type ProtocolType = 'https' | 'http';
+type ConnectorKind = 'elasticsearch' | 'kibana';
 
 type ElasticFormData = {
   name: string;
@@ -41,27 +49,76 @@ type ElasticFormData = {
   path: string;
 };
 
-const DEFAULT_FORM: ElasticFormData = {
-  name: 'Elastic Stack (ELK)',
-  protocol: 'https',
-  host: '',
-  port: 9200,
-  authType: 'none',
-  username: '',
-  password: '',
-  apiKey: '',
-  index: 'alerts',
-  path: '/_cluster/health',
+const CONNECTOR_DEFAULTS: Record<ConnectorKind, ElasticFormData> = {
+  elasticsearch: {
+    name: 'Elastic Stack (ELK)',
+    protocol: 'https',
+    host: '',
+    port: 9200,
+    authType: 'none',
+    username: '',
+    password: '',
+    apiKey: '',
+    index: 'alerts',
+    path: '/_cluster/health',
+  },
+  kibana: {
+    name: 'Kibana',
+    protocol: 'https',
+    host: '',
+    port: 5601,
+    authType: 'none',
+    username: '',
+    password: '',
+    apiKey: '',
+    index: '',
+    path: '/api/status',
+  },
 };
+
+const GUIDE_STEPS: GuideStep[] = [
+  {
+    selector: '[data-tour="page-header"]',
+    title: '1. Connect your SIEM',
+    description: 'This page manages the connectors that bring data and detection rules in and out of the platform.',
+    placement: 'bottom',
+  },
+  {
+    selector: '[data-tour="in-grid"]',
+    title: '2. Available connectors',
+    description: 'Each card is one connector, such as Elasticsearch, Kibana, Splunk or the Splunk Rule Publisher. Click a card to open its settings.',
+    placement: 'top',
+  },
+  {
+    selector: '[data-tour="in-status"]',
+    title: '3. Check the status',
+    description: 'A card is marked Installed once it has been configured, and Available if it has not been set up yet.',
+    placement: 'left',
+  },
+  {
+    selector: '[data-tour="in-actions"]',
+    title: '4. Setup or configure',
+    description: 'Use Setup Integration to add a connector, or Configure to change its connection details. Delete removes an installed connector (not shown for read-only accounts).',
+    placement: 'top',
+  },
+];
 
 const HOST_PATTERN = /^(localhost|(([a-zA-Z0-9-]+\.)*[a-zA-Z0-9-]+)|(\d{1,3}(\.\d{1,3}){3}))$/;
 
 const Integrations: React.FC = () => {
   const [items, setItems] = useState<any[]>([]);
+  const [splunkOpen, setSplunkOpen] = useState(false);
+  const [clickhouseOpen, setClickhouseOpen] = useState(false);
+  const [clickhouseId, setClickhouseId] = useState('');
+  const [clickstackOpen, setClickstackOpen] = useState(false);
+  const [clickstackId, setClickstackId] = useState('');
+  const [publisherOpen, setPublisherOpen] = useState(false);
+  const [publisherId, setPublisherId] = useState('');
   const [isReadonly, setIsReadonly] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
+  const [connectorKind, setConnectorKind] = useState<ConnectorKind>('elasticsearch');
   const [editingItem, setEditingItem] = useState<any | null>(null);
-  const [formData, setFormData] = useState<ElasticFormData>(DEFAULT_FORM);
+  const [formData, setFormData] = useState<ElasticFormData>(CONNECTOR_DEFAULTS.elasticsearch);
   const [testing, setTesting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [hostTouched, setHostTouched] = useState(false);
@@ -70,6 +127,7 @@ const Integrations: React.FC = () => {
   // - indicesList: fetched index options to populate combobox
   const [indicesLoading, setIndicesLoading] = useState(false);
   const [indicesList, setIndicesList] = useState<string[]>([]);
+  const guide = useGuide(GUIDE_STEPS);
   const [testResult, setTestResult] = useState({
     open: false,
     ok: true,
@@ -84,6 +142,10 @@ const Integrations: React.FC = () => {
 
   const elkItems = useMemo(
     () => (Array.isArray(items) ? items.filter((item: any) => item?.type === 'elasticsearch') : []),
+    [items]
+  );
+  const kibanaItems = useMemo(
+    () => (Array.isArray(items) ? items.filter((item: any) => item?.type === 'kibana') : []),
     [items]
   );
 
@@ -110,59 +172,63 @@ const Integrations: React.FC = () => {
   };
 
   // Parse persisted integration config into UI-friendly fields.
-  const normalizeFromItem = (item: any): ElasticFormData => {
+  const normalizeFromItem = (item: any, kind: ConnectorKind): ElasticFormData => {
+    const defaults = CONNECTOR_DEFAULTS[kind];
     const cfg = item?.config || {};
     const hostRaw = String(cfg.host || item?.host || '').trim();
-    let protocol: ProtocolType = 'https';
+    let protocol: ProtocolType = defaults.protocol;
     let host = '';
-    let port = 9200;
+    let port = defaults.port;
     try {
       const parsed = new URL(hostRaw);
       protocol = parsed.protocol === 'http:' ? 'http' : 'https';
       host = parsed.hostname;
-      port = parsed.port ? Number(parsed.port) : 9200;
+      port = parsed.port ? Number(parsed.port) : defaults.port;
     } catch {
       host = hostRaw.replace(/^https?:\/\//, '').split(':')[0] || '';
       const maybePort = Number(hostRaw.split(':').pop());
-      port = Number.isFinite(maybePort) && maybePort > 0 ? maybePort : 9200;
+      port = Number.isFinite(maybePort) && maybePort > 0 ? maybePort : defaults.port;
     }
 
     const authType: AuthType = cfg.auth_type === 'basic' || cfg.auth_type === 'api_key' ? cfg.auth_type : 'none';
 
     return {
-      name: item?.name || 'Elastic Stack (ELK)',
+      name: item?.name || defaults.name,
       protocol,
       host,
-      port: port >= 1 && port <= 65535 ? port : 9200,
+      port: port >= 1 && port <= 65535 ? port : defaults.port,
       authType,
       username: String(cfg.username || ''),
       password: String(cfg.password || ''),
       apiKey: String(cfg.api_key || ''),
-      index: String(cfg.index || 'alerts'),
-      path: String(cfg.path || '/_cluster/health'),
+      index: String(cfg.index || defaults.index),
+      path: String(cfg.path || defaults.path),
     };
   };
 
   const resetModalState = () => {
     setEditingItem(null);
-    setFormData(DEFAULT_FORM);
+    setConnectorKind('elasticsearch');
+    setFormData(CONNECTOR_DEFAULTS.elasticsearch);
     setHostTouched(false);
     setTesting(false);
     setSaving(false);
   };
 
-  // Clicking ELK card (or edit) opens modal with existing values if available.
-  const openFromCard = (item?: any) => {
+  // Clicking a connector card opens modal with existing values if available.
+  const openFromCard = (kind: ConnectorKind, item?: any) => {
+    const defaults = CONNECTOR_DEFAULTS[kind];
+    setConnectorKind(kind);
     setHostTouched(false);
     if (item) {
       setEditingItem(item);
-      const normalized = normalizeFromItem(item);
+      const normalized = normalizeFromItem(item, kind);
       setFormData(normalized);
       setIndicesList(normalized.index ? [normalized.index] : []);
     } else {
       setEditingItem(null);
-      setFormData(DEFAULT_FORM);
-      setIndicesList([DEFAULT_FORM.index]);
+      setFormData(defaults);
+      setIndicesList(defaults.index ? [defaults.index] : []);
     }
     setModalOpen(true);
   };
@@ -195,7 +261,7 @@ const Integrations: React.FC = () => {
       return false;
     }
     if (!forTesting) {
-      if (!formData.index.trim()) {
+      if (connectorKind === 'elasticsearch' && !formData.index.trim()) {
         message.warning('Target index is required.');
         return false;
       }
@@ -220,16 +286,19 @@ const Integrations: React.FC = () => {
 
   // Serialize form into backend payload contract.
   const toIntegrationPayload = () => {
+    const defaults = CONNECTOR_DEFAULTS[connectorKind];
     const host = buildHostUrl();
     const cfg: any = {
       host,
-      index: formData.index.trim() || 'alerts',
-      path: formData.path.trim() || '/_cluster/health',
+      path: formData.path.trim() || defaults.path,
       protocol: formData.protocol,
       port: formData.port,
       auth_type: formData.authType,
       verify_certs: formData.protocol === 'https',
     };
+    if (connectorKind === 'elasticsearch') {
+      cfg.index = formData.index.trim() || defaults.index;
+    }
 
     if (formData.authType === 'basic') {
       cfg.username = formData.username.trim();
@@ -246,8 +315,8 @@ const Integrations: React.FC = () => {
     }
 
     return {
-      name: formData.name.trim() || 'Elastic Stack (ELK)',
-      type: 'elasticsearch',
+      name: formData.name.trim() || defaults.name,
+      type: connectorKind,
       config: cfg,
     };
   };
@@ -370,16 +439,21 @@ const Integrations: React.FC = () => {
     }
   };
 
-  const handleSplunkSetup = () => {
-    message.info('Splunk Integration is currently in our development backlog and will be available in a future version update.');
-  };
+  const splunkItem = items.find((item: any) => item?.type === 'splunk_search');
+  const clickhouseItems = items.filter((item: any) => item?.type === 'clickhouse') as ClickHouseIntegration[];
+  const clickhouseItem = clickhouseId === 'new' ? undefined : clickhouseItems.find(item => item.id === clickhouseId) || clickhouseItems[0];
+  const publisherItems = items.filter((item: any) => item?.type === 'splunk_rule_publisher');
+  const clickstackItems = items.filter(item => item?.type === 'clickstack_rule_publisher') as ClickStackIntegration[];
+  const clickstackItem = clickstackId === 'new' ? undefined : clickstackItems.find(item => item.id === clickstackId) || clickstackItems[0];
+  const publisherItem = publisherId === 'new' ? undefined : publisherItems.find((item: any) => item.id === publisherId) || publisherItems[0];
 
   type IntegrationCardConfig = {
-    key: 'elastic' | 'splunk';
+    key: 'elastic' | 'kibana' | 'splunk' | 'splunk-publisher' | 'clickhouse' | 'clickstack-publisher';
     title: string;
     subtitle: string;
     description: string;
-    logo: string;
+    logo?: string;
+    icon?: React.ReactNode;
     isInstalled: boolean;
     onConfigure: () => void;
     onUninstall?: () => void;
@@ -387,7 +461,20 @@ const Integrations: React.FC = () => {
   };
 
   const elasticInstalled = Boolean(elkItems[0]?.id && elkItems[0]?.config?.host);
+  const kibanaInstalled = Boolean(kibanaItems[0]?.id && kibanaItems[0]?.config?.host);
   const integrationCards: IntegrationCardConfig[] = [
+    {
+      key: 'clickstack-publisher', title: 'ClickStack / HyperDX', subtitle: 'Rule Publisher', description: 'HyperDX External API v2',
+      icon: <Database size={32} color="#db456c" />, isInstalled: Boolean(clickstackItems.length),
+      onConfigure: () => { setClickstackId(clickstackItems[0]?.id || 'new'); setClickstackOpen(true); },
+      onUninstall: clickstackItem?.id ? () => handleDelete(clickstackItem) : undefined,
+    },
+    {
+      key: 'clickhouse', title: 'ClickHouse', subtitle: 'Alert Data Connector', description: 'ClickHouse HTTP API',
+      icon: <Database size={32} color="#f4d338" />, isInstalled: Boolean(clickhouseItems.length),
+      onConfigure: () => { setClickhouseId(clickhouseItems[0]?.id || 'new'); setClickhouseOpen(true); },
+      onUninstall: clickhouseItem?.id ? () => handleDelete(clickhouseItem) : undefined,
+    },
     {
       key: 'elastic',
       title: 'Elastic Stack',
@@ -395,45 +482,65 @@ const Integrations: React.FC = () => {
       description: 'Ingest and analyze security event logs and system metrics via automated cluster pipelines.',
       logo: '/elastic-logo.png',
       isInstalled: elasticInstalled,
-      onConfigure: () => openFromCard(elkItems[0]),
+      onConfigure: () => openFromCard('elasticsearch', elkItems[0]),
       onUninstall: elkItems[0]?.id ? () => handleDelete(elkItems[0]) : undefined,
+    },
+    {
+      key: 'kibana',
+      title: 'Kibana',
+      subtitle: 'Kibana Connector',
+      description: 'Publish detection rules and actions through Kibana APIs without configuring an ingestion target mapping.',
+      logo: '/elastic-logo.png',
+      isInstalled: kibanaInstalled,
+      onConfigure: () => openFromCard('kibana', kibanaItems[0]),
+      onUninstall: kibanaItems[0]?.id ? () => handleDelete(kibanaItems[0]) : undefined,
     },
     {
       key: 'splunk',
       title: 'Splunk',
       subtitle: 'SIEM Sync Connector',
-      description: 'Synchronize raw log indices and complex correlation findings directly from Splunk deployments.',
+      description: 'Splunk management API',
       logo: '/splunk-logo.svg',
-      isInstalled: false,
-      onConfigure: handleSplunkSetup,
-      onUnavailable: handleSplunkSetup,
+      isInstalled: Boolean(splunkItem?.id),
+      onConfigure: () => setSplunkOpen(true),
+      onUninstall: splunkItem?.id ? () => handleDelete(splunkItem) : undefined,
+    },
+    {
+      key: 'splunk-publisher',
+      title: 'Splunk Rule Publisher',
+      subtitle: 'Splunk Enterprise',
+      description: 'Detection rule publishing',
+      logo: '/splunk-logo.svg',
+      isInstalled: Boolean(publisherItem?.id),
+      onConfigure: () => { setPublisherId(publisherItems[0]?.id || 'new'); setPublisherOpen(true); },
+      onUninstall: publisherItem?.id ? () => handleDelete(publisherItem) : undefined,
     },
   ];
 
   const renderIntegrationCard = (card: IntegrationCardConfig) => {
     const badgeStyle: React.CSSProperties = card.isInstalled
       ? {
-          background: '#ecfdf3',
-          border: '1px solid #86efac',
-          color: '#166534',
+          background: 'rgba(34, 197, 94, 0.12)',
+          border: '1px solid rgba(34, 197, 94, 0.5)',
+          color: '#16a34a',
         }
       : {
-          background: '#f8fafc',
-          border: '1px solid #cbd5e1',
-          color: '#475569',
+          background: 'rgba(127, 127, 127, 0.12)',
+          border: '1px solid rgba(127, 127, 127, 0.35)',
+          color: 'var(--ui-muted, #64748b)',
         };
 
     return (
       <Card
         key={card.key}
+        data-tour="in-card"
         hoverable
-        onClick={card.key === 'splunk' ? card.onUnavailable : card.onConfigure}
+        onClick={card.onConfigure}
         style={{
           width: '100%',
-          maxWidth: 440,
-          minHeight: 276,
+          minHeight: 216,
           position: 'relative',
-          borderRadius: 8,
+          borderRadius: 16,
           border: '1px solid rgba(100,116,139,0.58)',
           background: 'rgba(15,23,42,0.46)',
           boxShadow: '0 1px 0 rgba(148,163,184,0.12) inset',
@@ -442,7 +549,7 @@ const Integrations: React.FC = () => {
         styles={{
           body: {
             height: '100%',
-            padding: 24,
+            padding: 20,
             display: 'flex',
             flexDirection: 'column',
           },
@@ -460,6 +567,7 @@ const Integrations: React.FC = () => {
       >
         {/* Pill badge is absolutely positioned so Ant Design card layout cannot stretch it into a distorted circle. */}
         <span
+          data-tour="in-status"
           style={{
             ...badgeStyle,
             position: 'absolute',
@@ -483,9 +591,9 @@ const Integrations: React.FC = () => {
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, paddingRight: 96 }}>
           <div
             style={{
-              width: 78,
-              height: 78,
-              borderRadius: 8,
+              width: 56,
+              height: 56,
+              borderRadius: 14,
               border: '1px solid rgba(148,163,184,0.34)',
               background: 'rgba(2,6,23,0.32)',
               display: 'flex',
@@ -494,12 +602,12 @@ const Integrations: React.FC = () => {
               flexShrink: 0,
             }}
           >
-            <img src={card.logo} alt={`${card.title} logo`} style={{ width: 54, height: 54, objectFit: 'contain' }} />
+            {card.icon || <img src={card.logo} alt={`${card.title} logo`} style={{ width: 38, height: 38, objectFit: 'contain' }} />}
           </div>
         </div>
 
         <div style={{ marginTop: 16 }}>
-          <Title level={4} style={{ margin: 0, fontSize: 22, lineHeight: 1.2 }}>
+          <Title level={4} style={{ margin: 0, fontSize: 18, lineHeight: 1.25 }}>
             {card.title}
           </Title>
           <Text type="secondary" style={{ display: 'block', marginTop: 4 }}>
@@ -507,14 +615,14 @@ const Integrations: React.FC = () => {
           </Text>
         </div>
 
-        <Text style={{ display: 'block', marginTop: 12, lineHeight: 1.55, color: 'var(--text-secondary)' }}>
+        <Text style={{ display: 'block', marginTop: 10, fontSize: 13, lineHeight: 1.55, color: 'var(--text-secondary)' }}>
           {card.description}
         </Text>
 
         <div style={{ flex: 1 }} />
 
         {/* Conditional lifecycle actions: installed cards can be configured and uninstalled; available cards only start setup. */}
-        <Space style={{ marginTop: 18 }}>
+        <Space style={{ marginTop: 14 }} data-tour="in-actions">
           <Button type="primary" onClick={(e) => { e.stopPropagation(); card.onConfigure(); }}>
             {card.isInstalled ? 'Configure' : 'Setup Integration'}
           </Button>
@@ -529,8 +637,8 @@ const Integrations: React.FC = () => {
   };
 
   return (
-    <div style={{ padding: 12 }}>
-      <Card title="Integrations">
+    <div>
+      <Card>
         {isReadonly && (
           <Alert
             type="info"
@@ -541,29 +649,34 @@ const Integrations: React.FC = () => {
           />
         )}
 
-        <Text type="secondary">
-          Manage and configure your SIEM data ingestion pipelines and connectors.
-        </Text>
-
         <div
+          data-tour="in-grid"
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 440px))',
-            gap: 20,
-            marginTop: 10,
+            gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))',
+            gap: 16,
+            marginTop: 14,
             alignItems: 'stretch',
-            justifyContent: 'start',
           }}
         >
           {integrationCards.map(renderIntegrationCard)}
         </div>
       </Card>
+      {guide}
+
+      <SplunkIntegrations open={splunkOpen} item={splunkItem} isReadonly={isReadonly} onClose={() => setSplunkOpen(false)} onChanged={fetchList} />
+      <ClickHouseIntegrations open={clickhouseOpen} item={clickhouseItem} items={clickhouseItems} onSelect={setClickhouseId}
+        isReadonly={isReadonly} onClose={() => setClickhouseOpen(false)} onChanged={fetchList} />
+      <ClickStackIntegrations open={clickstackOpen} item={clickstackItem} items={clickstackItems} onSelect={setClickstackId}
+        isReadonly={isReadonly} onClose={() => setClickstackOpen(false)} onChanged={fetchList} />
+      <SplunkIntegrations publisher open={publisherOpen} item={publisherItem} publisherItems={publisherItems}
+        onSelectPublisher={setPublisherId} isReadonly={isReadonly} onClose={() => setPublisherOpen(false)} onChanged={fetchList} />
 
       <Modal
         title={
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <img src="/elastic-logo.png" alt="Elastic logo" style={{ width: 22, height: 22, objectFit: 'contain' }} />
-            <span>Configure Elasticsearch</span>
+            <span>{connectorKind === 'kibana' ? 'Configure Kibana' : 'Configure Elasticsearch'}</span>
           </div>
         }
         open={modalOpen && !isReadonly}
@@ -699,33 +812,37 @@ const Integrations: React.FC = () => {
             </div>
           )}
 
-          <Divider style={{ margin: '2px 0' }}>Target Mapping</Divider>
+          {connectorKind === 'elasticsearch' && (
+            <>
+              <Divider style={{ margin: '2px 0' }}>Target Mapping</Divider>
 
-          <div style={{ maxWidth: 560 }}>
-            <Text strong>Target Index / Index Pattern</Text>
-            <Space.Compact style={{ width: '100%', marginTop: 6 }}>
-              <Select
-                showSearch
-                allowClear
-                value={formData.index || undefined}
-                placeholder="e.g., alerts-linux-*"
-                disabled={testing || saving}
-                loading={indicesLoading}
-                style={{ width: '100%' }}
-                options={indicesList.map((idx) => ({ label: idx, value: idx }))}
-                onChange={(v) => setField('index', String(v || ''))}
-                onSearch={(v) => setField('index', v)}
-                filterOption={(input, option) =>
-                  String(option?.label || '')
-                    .toLowerCase()
-                    .includes(input.toLowerCase())
-                }
-              />
-              <Button onClick={handleFetchIndices} loading={indicesLoading} disabled={testing || saving}>
-                Fetch Indices
-              </Button>
-            </Space.Compact>
-          </div>
+              <div style={{ maxWidth: 560 }}>
+                <Text strong>Target Index / Index Pattern</Text>
+                <Space.Compact style={{ width: '100%', marginTop: 6 }}>
+                  <Select
+                    showSearch
+                    allowClear
+                    value={formData.index || undefined}
+                    placeholder="e.g., alerts-linux-*"
+                    disabled={testing || saving}
+                    loading={indicesLoading}
+                    style={{ width: '100%' }}
+                    options={indicesList.map((idx) => ({ label: idx, value: idx }))}
+                    onChange={(v) => setField('index', String(v || ''))}
+                    onSearch={(v) => setField('index', v)}
+                    filterOption={(input, option) =>
+                      String(option?.label || '')
+                        .toLowerCase()
+                        .includes(input.toLowerCase())
+                    }
+                  />
+                  <Button onClick={handleFetchIndices} loading={indicesLoading} disabled={testing || saving}>
+                    Fetch Indices
+                  </Button>
+                </Space.Compact>
+              </div>
+            </>
+          )}
 
           <div>
             <Text type="secondary" style={{ fontSize: 12, opacity: 0.8 }}>

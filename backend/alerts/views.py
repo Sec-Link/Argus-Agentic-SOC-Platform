@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import logging
 import time
+from datetime import timezone as dt_timezone
 from typing import Any
 from django.utils.dateparse import parse_datetime
 from django.utils import timezone
+from django.db import DatabaseError
 
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
@@ -16,6 +18,7 @@ from rest_framework.views import APIView
 from .models import ESIntegrationConfig
 from .services import AlertService, _detect_es_major_version, _http_search, _index_has_field
 from .tasks import get_or_create_alert_sync_schedule, sync_es_alerts_to_db
+from dashboards.source_scope import dashboard_platform
 
 logger = logging.getLogger(__name__)
 
@@ -28,35 +31,45 @@ def _boolify(value: Any, *, default: bool = False) -> bool:
         return bool(value)
     return str(value).strip().lower() in {'1', 'true', 'yes', 'on'}
 
+def _parse_range_bound(raw):
+    """ISO-8601 query value -> aware datetime; blank means unbounded, malformed raises ValueError (-> 400)."""
+    value = str(raw or '').strip()
+    if not value:
+        return None
+    parsed = parse_datetime(value)
+    if parsed is None:
+        raise ValueError('Invalid time range.')
+    return timezone.make_aware(parsed, dt_timezone.utc) if timezone.is_naive(parsed) else parsed
+
+
 class AlertListView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        alerts, source = AlertService.list_alerts(force_db=True)
-        page = int(request.GET.get('page', 1))
-        page_size = int(request.GET.get('page_size', 20))
-        start = (page - 1) * page_size
-        end = start + page_size
-        resp = {
-            'alerts': alerts[start:end],
-            'page': page,
-            'page_size': page_size,
-            'total': len(alerts),
-            'source': source,
-        }
-        if source == 'mock' and len(alerts) == 0:
-            try:
-                sample_alerts = AlertService.load_mock_alerts()
-                resp['mock_total_available'] = len(sample_alerts)
-            except Exception:
-                pass
-        return Response(resp)
+        try:
+            data = AlertService.paginate_alerts(
+                page=request.GET.get('page', 1),
+                page_size=request.GET.get('page_size', 20),
+                query=request.GET.get('q', ''),
+                severity=request.GET.get('severity', ''),
+                ordering=request.GET.get('ordering', '-timestamp'),
+                start=_parse_range_bound(request.GET.get('start_time')),
+                end=_parse_range_bound(request.GET.get('end_time')),
+                all_time=_boolify(request.GET.get('all_time')),
+            )
+            return Response(data)
+        except (TypeError, ValueError):
+            return Response({'detail': 'Invalid pagination or time range parameters.'}, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as exc:
+            logger.exception('Unable to paginate alerts: %s', exc)
+            return Response({'detail': 'Unable to load alerts.'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
 class AlertDashboardView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
+        platform = dashboard_platform(request.query_params)
         try:
             all_time_raw = request.GET.get('all_time')
             start_time_raw = request.GET.get('start_time')
@@ -75,8 +88,12 @@ class AlertDashboardView(APIView):
                 start_time=start_time,
                 end_time=end_time,
                 all_time=all_time,
+                platform=platform,
             )
             return Response(data)
+        except DatabaseError:
+            logger.warning('Dashboard base query unavailable')
+            return Response({'error': 'Dashboard data is temporarily unavailable.'}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
         except Exception as exc:
             logger.exception('Error in dashboard_alerts: %s', exc)
             return Response(

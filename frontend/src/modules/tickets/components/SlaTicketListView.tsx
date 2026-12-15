@@ -1,15 +1,22 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import dayjs from 'dayjs';
-import { App, Button, Card, Col, DatePicker, Form, Grid, Input, Modal, Row, Segmented, Select, Space, Table, Tag, Typography } from 'antd';
+import { useSearchParams } from 'next/navigation';
+import { App, Button, Card, DatePicker, Form, Grid, Input, Modal, Segmented, Select, Space, Table, Tag, Typography } from 'antd';
 import type { ColumnsType, TableProps } from 'antd/es/table';
-import { Pie } from '@ant-design/plots';
-import { batchDeleteSlaTickets, batchUpdateSlaTickets, createSlaTicket, updateSlaTicket, updateSlaTicketStatus } from 'services/tickets';
+import DonutBreakdown from '../../dashboards/DonutBreakdown';
+import { BarChartOutlined } from '@ant-design/icons';
+import { batchDeleteSlaTickets, batchUpdateSlaTickets, createSlaTicket, dispatchTicketPlaybooks, updateSlaTicket, updateSlaTicketStatus } from 'services/tickets';
 import { listUsers } from 'services/accounts';
+import { useResizableColumns } from 'components/table/resizableColumns';
 import type { SlaTicketListItem } from 'types';
+import { useRegisterAssistantContext } from '../../aiAssistant/AssistantPageContext';
+import { buildTicketListContext } from '../aiContext';
+import layoutStyles from './TicketLayout.module.css';
 
 type Props = {
   tickets: SlaTicketListItem[];
   loading?: boolean;
+  appliedQuery?: Record<string, string>;
   onRefresh: (query?: Record<string, string | number | undefined | null>) => void;
   onOpenDetail: (ticketNumber: string) => void;
 };
@@ -134,7 +141,7 @@ const parseQuery = (raw: string): QueryFilters => {
 
 export default function SlaTicketListView(props: Props) {
   const { tickets, loading, onRefresh, onOpenDetail } = props;
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const storedUsername = useMemo(() => {
     if (typeof window === 'undefined') return '';
     try {
@@ -160,11 +167,18 @@ export default function SlaTicketListView(props: Props) {
   const [editUserId, setEditUserId] = useState<number | null>(null);
   const [editPriority, setEditPriority] = useState<string | null>(null);
   const [editStatus, setEditStatus] = useState<string | null>(null);
-  const [filters, setFilters] = useState<IncidentFilters>({
-    severity: [],
-    status: [],
-    owner: [],
-    sla: [],
+  // Deep links (e.g. from the dashboard flow diagram): ?status=open | ?priority=critical,high | ?result=true_positive
+  const urlParams = useSearchParams();
+  const [resultFilter] = useState<string | null>(urlParams?.get('result') || null);
+  const [filters, setFilters] = useState<IncidentFilters>(() => {
+    const status = urlParams?.get('status');
+    const priority = urlParams?.get('priority');
+    return {
+      severity: priority ? priority.split(',').filter(Boolean) : [],
+      status: status === 'open' ? ['new', 'acknowledged', 'triaged', 'contained'] : status ? status.split(',').filter(Boolean) : [],
+      owner: [],
+      sla: [],
+    };
   });
   const [pageSize, setPageSize] = useState<number>(20);
   const [quickRange, setQuickRange] = useState<TimeRangeKey | null>(null);
@@ -179,6 +193,7 @@ export default function SlaTicketListView(props: Props) {
       if (parsedQuery.status && t.status !== parsedQuery.status) return false;
       if (parsedQuery.priority && t.priority !== parsedQuery.priority) return false;
       if (parsedQuery.owner && owner !== parsedQuery.owner) return false;
+      if (resultFilter && t.event_result !== resultFilter) return false;
 
       if (!text) return true;
       const hay = `${t.ticket_number} ${t.title} ${t.status} ${t.priority} ${owner}`.toLowerCase();
@@ -226,6 +241,14 @@ export default function SlaTicketListView(props: Props) {
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
   const selectedIds = useMemo(() => selectedRowKeys.map((key) => String(key)), [selectedRowKeys]);
   const hasSelection = selectedIds.length > 0;
+  const assistantContext = useMemo(() => buildTicketListContext({
+    tickets: filtered,
+    filters: { query, facets: filters, time_range: quickRange, applied_query: props.appliedQuery },
+    selectedIds,
+    loadedCount: tickets.length,
+    loading: Boolean(loading),
+  }), [filtered, query, filters, quickRange, props.appliedQuery, selectedIds, tickets.length, loading]);
+  useRegisterAssistantContext(assistantContext);
   const disableBatchActions = bulkLoading || loading || !hasSelection;
   const rowSelection: TableProps<SlaTicketListItem>['rowSelection'] = {
     selectedRowKeys,
@@ -340,7 +363,7 @@ export default function SlaTicketListView(props: Props) {
       message.warning('Select tickets first');
       return;
     }
-    Modal.confirm({
+    modal.confirm({
       title: 'Close selected incidents?',
       content: `Close ${selectedIds.length} selected incidents?`,
       okText: 'Close',
@@ -367,7 +390,7 @@ export default function SlaTicketListView(props: Props) {
       message.warning('Select tickets first');
       return;
     }
-    Modal.confirm({
+    modal.confirm({
       title: 'Delete selected incidents?',
       content: `Are you sure you want to delete ${selectedIds.length} selected incidents? This action cannot be undone from the UI.`,
       okText: 'Delete',
@@ -452,9 +475,26 @@ export default function SlaTicketListView(props: Props) {
     return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
   };
 
+  const mitreTagColor = (tag: string) => {
+    const t = tag.toLowerCase();
+    if (t.includes('credential')) return 'red';
+    if (t.includes('privilege')) return 'volcano';
+    if (t.includes('initial')) return 'orange';
+    if (t.includes('execution')) return 'gold';
+    if (t.includes('persistence')) return 'lime';
+    if (t.includes('defense')) return 'green';
+    if (t.includes('discovery')) return 'cyan';
+    if (t.includes('lateral')) return 'blue';
+    if (t.includes('collection')) return 'geekblue';
+    if (t.includes('command')) return 'purple';
+    if (t.includes('exfiltration')) return 'magenta';
+    if (t.includes('impact')) return '#f50';
+    return 'default';
+  };
+
   const columns: ColumnsType<SlaTicketListItem> = [
     { title: 'ID', dataIndex: 'ticket_number', key: 'ticket_number', width: 180, render: (v: string) => <a onClick={() => onOpenDetail(v)}>{v}</a> },
-    { title: 'Name', dataIndex: 'title', key: 'title', ellipsis: true },
+    { title: 'Name', dataIndex: 'title', key: 'title', width: 260, ellipsis: true },
     { title: 'Severity', dataIndex: 'priority', key: 'priority', width: 140, render: (p: string) => renderSeverityTag(p) },
     { title: 'Status', dataIndex: 'status', key: 'status', width: 140, render: (s: string) => renderStatusTag(s) },
     { title: 'Owner', dataIndex: 'assigned_user_username', key: 'assigned_user_username', width: 160, render: (v: string | null | undefined) => v || 'Unassigned' },
@@ -468,8 +508,35 @@ export default function SlaTicketListView(props: Props) {
         </span>
       ),
     },
+    {
+      title: 'MITRE ATT&CK',
+      key: 'mitre_tags',
+      width: 240,
+      render: (_: any, r: SlaTicketListItem) => {
+        const tags = r.mitre_tags;
+        if (!tags || tags.length === 0) return <span style={{ color: 'rgba(127,127,127,0.5)' }}>—</span>;
+        const tacticTags = tags.filter((t) => !t.match(/attack\.t\d{4}/i));
+        const shown = tacticTags.slice(0, 3);
+        const rest = tacticTags.length - shown.length;
+        return (
+          <Space size={4} wrap>
+            {shown.map((tag) => {
+              const label = tag.replace('attack.', '').replace(/-/g, ' ');
+              return (
+                <Tag key={tag} color={mitreTagColor(tag)} style={{ fontSize: 11, padding: '0 6px', margin: 0 }}>
+                  {label}
+                </Tag>
+              );
+            })}
+            {rest > 0 && <Tag style={{ fontSize: 11, padding: '0 6px', margin: 0 }}>+{rest}</Tag>}
+          </Space>
+        );
+      },
+    },
     { title: 'Created', dataIndex: 'created_time', key: 'created_time', width: 200, render: (v: string | null | undefined) => formatTimestamp(v) },
   ];
+
+  const { columns: resizableColumns, components: resizableComponents } = useResizableColumns(columns as any[]);
 
   const toPieData = (rec: Record<string, number>, order?: string[]) => {
     const keys = order?.length ? order : Object.keys(rec);
@@ -663,6 +730,18 @@ export default function SlaTicketListView(props: Props) {
       form.resetFields();
       onRefresh();
       if (created?.ticket_number) {
+        dispatchTicketPlaybooks({
+          trigger_event: 'on_create',
+          ticket: {
+            ticket_number: created.ticket_number,
+            title: created.title,
+            status: created.status,
+            priority: created.priority,
+            event_category: created.event_category,
+            event_result: created.event_result,
+            labels: created.labels || [],
+          },
+        }).catch(() => undefined);
         onOpenDetail(created.ticket_number);
       }
     } catch (err: any) {
@@ -675,81 +754,66 @@ export default function SlaTicketListView(props: Props) {
   };
 
   return (
-    <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 12 }}>
-          <Typography.Title level={3} style={{ margin: 0 }}>Incidents</Typography.Title>
-          <Typography.Text type="secondary">
-            Showing {totalCount}{baseCount !== totalCount ? ` of ${baseCount}` : ''} incidents
-          </Typography.Text>
+    <div className={`${layoutStyles.list} tickets-shell`}>
+      <div className="tk-head">
+        <div data-tour="tk-header" className="tk-count">
+          Showing {totalCount}{baseCount !== totalCount ? ` of ${baseCount}` : ''} incidents
         </div>
-        <Space wrap>
-          <Button type="primary" onClick={() => setCreateOpen(true)}>New Incident</Button>
+        <div className="tk-head-actions">
+          <div className="tk-refresh">
+            <span className="sla-refresh-label">Auto-refresh</span>
+            <Segmented
+              size="small"
+              value={autoRefresh}
+              onChange={(v) => setAutoRefresh(v as any)}
+              options={[
+                { label: 'Off', value: 'off' },
+                { label: '1m', value: '1m' },
+                { label: '5m', value: '5m' },
+                { label: '10m', value: '10m' },
+              ]}
+            />
+          </div>
+          <Segmented
+            size="small"
+            value={viewMode}
+            onChange={(v) => setViewMode(v as any)}
+            options={[
+              { label: 'Table', value: 'table' },
+              { label: 'Summary', value: 'summary' },
+            ]}
+          />
+          <Button
+            className="tk-chart-toggle"
+            type={showChartPanel ? 'primary' : 'default'}
+            icon={<BarChartOutlined />}
+            aria-pressed={showChartPanel}
+            aria-label={showChartPanel ? 'Hide charts' : 'Show charts'}
+            title={showChartPanel ? 'Hide charts' : 'Show charts'}
+            onClick={() => setShowChartPanel((v) => !v)}
+          />
+          <span className="tk-divider" aria-hidden="true" />
           <Button onClick={() => onRefresh()} loading={loading}>Refresh</Button>
-        </Space>
+          <Button type="primary" data-tour="tk-new" onClick={() => setCreateOpen(true)}>New Incident</Button>
+        </div>
       </div>
 
-      <div className="incident-workspace-controls">
-        <div className="incident-filter-bar">
-          <Select
-            mode="multiple"
-            allowClear
-            maxTagCount="responsive"
-            placeholder="Severity: Any"
-            value={filters.severity}
-            options={severityOptions}
-            onChange={(values) => setFilterValues('severity', values)}
-            style={{ width: 170 }}
-          />
-          <Select
-            mode="multiple"
-            allowClear
-            maxTagCount="responsive"
-            placeholder="Status: Any"
-            value={filters.status}
-            options={statusOptions}
-            onChange={(values) => setFilterValues('status', values)}
-            style={{ width: 170 }}
-          />
-          <Select
-            mode="multiple"
-            allowClear
-            maxTagCount="responsive"
-            placeholder="Owner: Any"
-            value={filters.owner}
-            options={ownerOptions}
-            onChange={(values) => setFilterValues('owner', values)}
-            style={{ width: 190 }}
-          />
-          <Select
-            mode="multiple"
-            allowClear
-            maxTagCount="responsive"
-            placeholder="SLA: Any"
-            value={filters.sla}
-            options={slaOptions}
-            onChange={(values) => setFilterValues('sla', values as SlaBucket[])}
-            style={{ width: 150 }}
-          />
-          <Button disabled={!hasActiveFilters} onClick={clearFilters}>
-            Clear filters
-          </Button>
-          <a onClick={() => setShowChartPanel((v) => !v)}>{showChartPanel ? 'Hide Chart Panel' : 'Show Chart Panel'}</a>
-        </div>
-
-        <Space wrap size={8} className="incident-control-right">
+      <div className="tk-toolbar">
+        <div className="tk-toolbar-row" data-tour="tk-filters">
           <Input.Search
             allowClear
-            placeholder="Search in Incidents (e.g. status:pending owner:alice)"
-            style={{ width: 340 }}
+            placeholder="Search incidents, e.g. status:pending owner:alice"
+            data-tour="tk-search"
+            className="tk-search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
           <Select
             value={quickRange || undefined}
-            placeholder="Time Range"
+            placeholder="Time range"
+            data-tour="tk-range"
             onChange={(value) => applyQuickRange(value as TimeRangeKey)}
-            style={{ width: 160 }}
+            className="tk-range"
             options={[
               { value: '15m', label: 'Last 15 Mins' },
               { value: '1h', label: 'Last 1 Hour' },
@@ -764,173 +828,104 @@ export default function SlaTicketListView(props: Props) {
               showTime
               allowClear
               onChange={(values) => applyCustomRange(values as null | [dayjs.Dayjs | null, dayjs.Dayjs | null])}
-              style={{ width: 360 }}
+              style={{ width: 340 }}
             />
           ) : null}
-          <span className="sla-refresh-label">Refresh every</span>
-          <Segmented
-            size="small"
-            value={autoRefresh}
-            onChange={(v) => setAutoRefresh(v as any)}
-            options={[
-              { label: 'Off', value: 'off' },
-              { label: '1m', value: '1m' },
-              { label: '5m', value: '5m' },
-              { label: '10m', value: '10m' },
-            ]}
+          <Select
+            mode="multiple"
+            allowClear
+            maxTagCount="responsive"
+            placeholder="Severity"
+            value={filters.severity}
+            options={severityOptions}
+            onChange={(values) => setFilterValues('severity', values)}
+            className="tk-filter"
           />
-          <Segmented
-            size="small"
-            value={viewMode}
-            onChange={(v) => setViewMode(v as any)}
-            options={[
-              { label: 'Table View', value: 'table' },
-              { label: 'Summary View', value: 'summary' },
-            ]}
+          <Select
+            mode="multiple"
+            allowClear
+            maxTagCount="responsive"
+            placeholder="Status"
+            value={filters.status}
+            options={statusOptions}
+            onChange={(values) => setFilterValues('status', values)}
+            className="tk-filter"
           />
-        </Space>
+          <Select
+            mode="multiple"
+            allowClear
+            maxTagCount="responsive"
+            placeholder="Owner"
+            value={filters.owner}
+            options={ownerOptions}
+            onChange={(values) => setFilterValues('owner', values)}
+            className="tk-filter"
+          />
+          <Select
+            mode="multiple"
+            allowClear
+            maxTagCount="responsive"
+            placeholder="SLA"
+            value={filters.sla}
+            options={slaOptions}
+            onChange={(values) => setFilterValues('sla', values as SlaBucket[])}
+            className="tk-filter"
+          />
+          {hasActiveFilters ? (
+            <Button type="link" className="tk-clear" onClick={clearFilters}>Clear filters</Button>
+          ) : null}
+        </div>
       </div>
 
       {showChartPanel && (
-        <div style={{ marginTop: 10 }}>
+        <div style={{ marginTop: 10 }} data-tour="tk-charts">
           <Space direction="vertical" style={{ width: '100%' }} size={10}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(220px, 1fr))', gap: 12 }}>
-              <Card size="small" title="Severity" styles={{ body: { padding: '8px 12px 10px' } }}>
-                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(112px, 42%)', gap: 12, alignItems: 'center' }}>
-                  <LegendList
-                    items={severityData}
-                    selected={filters.severity}
-                    colorFor={(t) => priorityHex[t] || '#8c8c8c'}
-                    onSelect={(t) => toggleFilterValue('severity', t)}
-                  />
-                  <div style={{ width: '100%', maxWidth: 158, justifySelf: 'end', marginTop: -8, marginBottom: -8 }}>
-                    <Pie
-                      data={severityData}
-                      angleField="value"
-                      colorField="type"
-                      radius={1}
-                      innerRadius={0.68}
-                      legend={false}
-                      autoFit
-                      height={donutHeight}
-                      tooltip={pieTooltip}
-                      statistic={{
-                        title: { content: 'Total' },
-                        content: {
-                          style: { fontSize: 16, fontWeight: 700, color: isDarkTheme ? '#dbe6ff' : '#1f2d3d' },
-                          formatter: () => String(sumRec(stats.byPriority)),
-                        },
-                      }}
-                      color={(d: any) => priorityHex[String(d?.type)] || '#8c8c8c'}
-                      interactions={[{ type: 'element-active' }, { type: 'element-single-selected' }]}
-                      onEvent={(_chart, evt) => handlePieEvent(evt, (t) => toggleFilterValue('severity', t))}
-                    />
-                  </div>
-                </div>
+            <div className={layoutStyles.chartGrid}>
+              <Card size="small" title="Severity" styles={{ body: { padding: '6px 10px 10px' } }}>
+                <DonutBreakdown
+                  compact
+                  keepOrder
+                  centerLabel="Tickets"
+                  data={severityData}
+                  colorFor={(t) => priorityHex[t] || '#8c8c8c'}
+                  selected={filters.severity}
+                  onSelect={(t) => toggleFilterValue('severity', t)}
+                />
               </Card>
 
-              <Card size="small" title="Status" styles={{ body: { padding: '8px 12px 10px' } }}>
-                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(112px, 42%)', gap: 12, alignItems: 'center' }}>
-                  <LegendList
-                    items={statusData}
-                    selected={filters.status}
-                    colorFor={(t) => statusHex[t] || '#8c8c8c'}
-                    onSelect={(t) => toggleFilterValue('status', t)}
-                  />
-                  <div style={{ width: '100%', maxWidth: 158, justifySelf: 'end', marginTop: -8, marginBottom: -8 }}>
-                    <Pie
-                      data={statusData}
-                      angleField="value"
-                      colorField="type"
-                      radius={1}
-                      innerRadius={0.68}
-                      legend={false}
-                      autoFit
-                      height={donutHeight}
-                      tooltip={pieTooltip}
-                      statistic={{
-                        title: { content: 'Total' },
-                        content: {
-                          style: { fontSize: 16, fontWeight: 700, color: isDarkTheme ? '#dbe6ff' : '#1f2d3d' },
-                          formatter: () => String(sumRec(stats.byStatus)),
-                        },
-                      }}
-                      color={(d: any) => statusHex[String(d?.type)] || '#8c8c8c'}
-                      interactions={[{ type: 'element-active' }, { type: 'element-single-selected' }]}
-                      onEvent={(_chart, evt) => handlePieEvent(evt, (t) => toggleFilterValue('status', t))}
-                    />
-                  </div>
-                </div>
+              <Card size="small" title="Status" styles={{ body: { padding: '6px 10px 10px' } }}>
+                <DonutBreakdown
+                  compact
+                  keepOrder
+                  centerLabel="Tickets"
+                  data={statusData}
+                  colorFor={(t) => statusHex[t] || '#8c8c8c'}
+                  selected={filters.status}
+                  onSelect={(t) => toggleFilterValue('status', t)}
+                />
               </Card>
 
-              <Card size="small" title="SLA" styles={{ body: { padding: '8px 12px 10px' } }}>
-                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(112px, 42%)', gap: 12, alignItems: 'center' }}>
-                  <LegendList
-                    items={slaData}
-                    selected={filters.sla}
-                    colorFor={(t) => slaHex[t] || '#8c8c8c'}
-                    onSelect={(t) => toggleFilterValue('sla', t as SlaBucket)}
-                  />
-                  <div style={{ width: '100%', maxWidth: 158, justifySelf: 'end', marginTop: -8, marginBottom: -8 }}>
-                    <Pie
-                      data={slaData}
-                      angleField="value"
-                      colorField="type"
-                      radius={1}
-                      innerRadius={0.68}
-                      legend={false}
-                      autoFit
-                      height={donutHeight}
-                      tooltip={pieTooltip}
-                      statistic={{
-                        title: { content: 'Total' },
-                        content: {
-                          style: { fontSize: 16, fontWeight: 700, color: isDarkTheme ? '#dbe6ff' : '#1f2d3d' },
-                          formatter: () => String(sumRec(stats.bySla)),
-                        },
-                      }}
-                      color={(d: any) => slaHex[String(d?.type)] || '#8c8c8c'}
-                      interactions={[{ type: 'element-active' }, { type: 'element-single-selected' }]}
-                      onEvent={(_chart, evt) => handlePieEvent(evt, (t) => toggleFilterValue('sla', t as SlaBucket))}
-                    />
-                  </div>
-                </div>
+              <Card size="small" title="SLA" styles={{ body: { padding: '6px 10px 10px' } }}>
+                <DonutBreakdown
+                  compact
+                  keepOrder
+                  centerLabel="Tickets"
+                  data={slaData}
+                  colorFor={(t) => slaHex[t] || '#8c8c8c'}
+                  selected={filters.sla}
+                  onSelect={(t) => toggleFilterValue('sla', t as SlaBucket)}
+                />
               </Card>
 
-              <Card size="small" title="Owner" styles={{ body: { padding: '8px 12px 10px' } }}>
-                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(112px, 42%)', gap: 12, alignItems: 'center' }}>
-                  <div style={{ maxHeight: 140, overflow: 'auto' }}>
-                    <LegendList
-                      items={ownerData}
-                      selected={filters.owner}
-                      colorFor={() => '#1f6fd1'}
-                      onSelect={(t) => toggleFilterValue('owner', t)}
-                    />
-                  </div>
-                  <div style={{ width: '100%', maxWidth: 158, justifySelf: 'end', marginTop: -8, marginBottom: -8 }}>
-                    <Pie
-                      data={ownerData}
-                      angleField="value"
-                      colorField="type"
-                      radius={1}
-                      innerRadius={0.68}
-                      legend={false}
-                      autoFit
-                      height={donutHeight}
-                      tooltip={pieTooltip}
-                      statistic={{
-                        title: { content: 'Total' },
-                        content: {
-                          style: { fontSize: 16, fontWeight: 700, color: isDarkTheme ? '#dbe6ff' : '#1f2d3d' },
-                          formatter: () => String(sumRec(stats.byOwner)),
-                        },
-                      }}
-                      color={() => '#1f6fd1'}
-                      interactions={[{ type: 'element-active' }, { type: 'element-single-selected' }]}
-                      onEvent={(_chart, evt) => handlePieEvent(evt, (t) => toggleFilterValue('owner', t))}
-                    />
-                  </div>
-                </div>
+              <Card size="small" title="Owner" styles={{ body: { padding: '6px 10px 10px' } }}>
+                <DonutBreakdown
+                  compact
+                  
+                  centerLabel="Tickets"
+                  data={ownerData}
+                  selected={filters.owner}
+                  onSelect={(t) => toggleFilterValue('owner', t)}
+                />
               </Card>
             </div>
           </Space>
@@ -938,60 +933,27 @@ export default function SlaTicketListView(props: Props) {
       )}
 
       <div style={{ marginTop: 12 }}>
-        <Space wrap style={{ padding: '8px 0' }}>
-          <Button
-            onClick={openAssign}
-            disabled={disableBatchActions}
-            style={{ borderColor: '#93c5fd', color: disableBatchActions ? undefined : '#1d4ed8', fontWeight: 600 }}
-          >
-            Assign
-          </Button>
-          <Button
-            onClick={openEdit}
-            disabled={disableBatchActions}
-            style={{ borderColor: '#cbd5e1', color: disableBatchActions ? undefined : '#334155', fontWeight: 600 }}
-          >
-            Edit
-          </Button>
-          <Button
-            onClick={exportSelected}
-            disabled={disableBatchActions}
-            style={{ borderColor: '#93c5fd', color: disableBatchActions ? undefined : '#1d4ed8', fontWeight: 600 }}
-          >
-            Export
-          </Button>
-          <Button
-            onClick={confirmClose}
-            disabled={disableBatchActions}
-            style={{ borderColor: '#f59e0b', color: disableBatchActions ? undefined : '#92400e', fontWeight: 700 }}
-          >
-            Close
-          </Button>
-          <Button
-            danger
-            onClick={confirmDelete}
-            disabled={disableBatchActions}
-            style={{
-              background: disableBatchActions ? undefined : '#fff1f2',
-              borderColor: disableBatchActions ? undefined : '#fb7185',
-              color: disableBatchActions ? undefined : '#be123c',
-              fontWeight: 800,
-            }}
-          >
-            Delete
-          </Button>
+        <Space wrap className="tk-batch-bar" data-tour="tk-batch">
+          <Button className="tk-batch-btn tk-batch-assign" onClick={openAssign} disabled={disableBatchActions}>Assign</Button>
+          <Button className="tk-batch-btn tk-batch-edit" onClick={openEdit} disabled={disableBatchActions}>Edit</Button>
+          <Button className="tk-batch-btn tk-batch-export" onClick={exportSelected} disabled={disableBatchActions}>Export</Button>
+          <Button className="tk-batch-btn tk-batch-close" onClick={confirmClose} disabled={disableBatchActions}>Close</Button>
+          <Button className="tk-batch-btn tk-batch-delete" danger onClick={confirmDelete} disabled={disableBatchActions}>Delete</Button>
           <Typography.Text type="secondary">
             {hasSelection ? `${selectedIds.length} selected` : 'Select incidents to enable batch actions'}
           </Typography.Text>
         </Space>
 
+        <div data-tour="tk-table">
         {viewMode === 'table' ? (
           <Table
             rowKey="ticket_number"
             size="middle"
+            scroll={{ x: 'max-content' }}
             loading={loading}
             dataSource={filtered}
-            columns={columns}
+            columns={resizableColumns as ColumnsType<SlaTicketListItem>}
+            components={resizableComponents}
             rowSelection={rowSelection}
             pagination={{
               pageSize,
@@ -1001,9 +963,9 @@ export default function SlaTicketListView(props: Props) {
             }}
           />
         ) : (
-          <Row gutter={[12, 12]}>
+          <div className={layoutStyles.summaryGrid}>
             {filtered.slice(0, 60).map((t) => (
-              <Col key={t.ticket_number} xs={24} md={12} xl={8}>
+              <div key={t.ticket_number}>
                 {/* Summary cards use explicit text hierarchy classes so dark mode can raise contrast safely. */}
                 <Card
                   className="sla-summary-ticket-card"
@@ -1025,10 +987,11 @@ export default function SlaTicketListView(props: Props) {
                     Created: {formatTimestamp(t.created_time)}
                   </div>
                 </Card>
-              </Col>
+              </div>
             ))}
-          </Row>
+          </div>
         )}
+        </div>
       </div>
 
       <Modal

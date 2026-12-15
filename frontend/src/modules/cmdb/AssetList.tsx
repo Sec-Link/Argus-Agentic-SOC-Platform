@@ -21,10 +21,59 @@ import {
   createAssetColumn,
   deleteAssetColumn,
 } from 'services/cmdb';
+import { useResizableColumns } from 'components/table/resizableColumns';
+import { useGuide } from 'components/layout/useGuide';
+import type { GuideStep } from 'components/layout/useGuide';
+
+const GUIDE_STEPS: GuideStep[] = [
+  {
+    selector: '[data-tour="cm-table"]',
+    title: '1. Asset inventory',
+    description: 'Every asset (CI) known to the platform is listed here with its hostname, IP address, type, level and whether it is alive. Click a column header to sort.',
+    placement: 'top',
+  },
+  {
+    selector: '[data-tour="cm-search"]',
+    title: '2. Search',
+    description: 'Type to filter assets by text; the list reloads as you type. The search also applies to Export.',
+    placement: 'bottom',
+  },
+  {
+    selector: '[data-tour="cm-add"]',
+    title: '3. Add Asset',
+    description: 'Create a single asset by hand with its hostname, IP address, type, level and any custom attributes.',
+    placement: 'bottom',
+  },
+  {
+    selector: '[data-tour="cm-import"]',
+    title: '4. Import Excel',
+    description: 'Upload an Excel file to create or update many assets at once. A message reports how many were created, updated or failed.',
+    placement: 'bottom',
+  },
+  {
+    selector: '[data-tour="cm-export"]',
+    title: '5. Export',
+    description: 'Download the assets as an Excel (.xlsx) or CSV file.',
+    placement: 'bottom',
+  },
+  {
+    selector: '[data-tour="cm-columns"]',
+    title: '6. Custom columns',
+    description: 'Add your own fields (for example location) to track extra details. They show up as new table columns and in the asset form.',
+    placement: 'bottom',
+  },
+  {
+    selector: '[data-tour="cm-actions"]',
+    title: '7. Edit or delete',
+    description: 'Use the pencil to edit an asset, or the trash icon to delete it after confirming.',
+    placement: 'left',
+  },
+];
 
 const { Option } = Select;
 
 export default function AssetList() {
+  const guide = useGuide(GUIDE_STEPS);
   const [assets, setAssets] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [columnsDef, setColumnsDef] = useState<any[]>([]);
@@ -34,6 +83,7 @@ export default function AssetList() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [search, setSearch] = useState('');
+  const [ordering, setOrdering] = useState('-updated_at');
 
   // Modals
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -52,7 +102,7 @@ export default function AssetList() {
       const colRes = await fetchAssetColumns();
       setColumnsDef(colRes || []);
 
-      const res = await fetchAssets(page, pageSize, search);
+      const res = await fetchAssets(page, pageSize, search, ordering);
       setAssets(res.results || []);
       setTotal(res.count || 0);
     } catch (error) {
@@ -65,7 +115,23 @@ export default function AssetList() {
 
   useEffect(() => {
     loadData();
-  }, [page, pageSize, search]);
+  }, [page, pageSize, search, ordering]);
+
+  // Server-side sorting (DRF OrderingFilter) + pagination via one handler.
+  const handleTableChange = (pagination: any, _filters: any, sorter: any) => {
+    const s = Array.isArray(sorter) ? sorter[0] : sorter;
+    const field = s?.field ? String(s.field) : '';
+    const order = s?.order as 'ascend' | 'descend' | undefined;
+    const nextOrdering = field && order ? (order === 'descend' ? `-${field}` : field) : '-updated_at';
+    const nextPageSize = Number(pagination?.pageSize || pageSize);
+    if (nextOrdering !== ordering) {
+      setOrdering(nextOrdering);
+      setPage(1);
+    } else {
+      setPage(Number(pagination?.current || page));
+    }
+    setPageSize(nextPageSize);
+  };
 
   const handleSave = async (values: any) => {
     try {
@@ -190,24 +256,27 @@ export default function AssetList() {
       key: 'hostname',
       sorter: true,
       width: 150,
-      render: (val: string | null) => val || <span style={{color:'#999'}}>—</span>,
+      render: (val: string | null) => val || <span style={{color:'var(--ui-muted, #999)'}}>—</span>,
     },
     {
       title: 'IP Address',
       dataIndex: 'ip_address',
       key: 'ip_address',
+      sorter: true,
       width: 130,
     },
     {
       title: 'Type',
       dataIndex: 'asset_type',
       key: 'asset_type',
+      sorter: true,
       width: 100,
     },
     {
       title: 'Level',
       dataIndex: 'asset_level',
       key: 'asset_level',
+      sorter: true,
       width: 100,
       render: (text: string) => (
         <span style={{
@@ -244,8 +313,8 @@ export default function AssetList() {
       key: 'actions',
       fixed: 'right',
       width: 100,
-      render: (_: any, record: any) => (
-        <Space>
+      render: (_: any, record: any, index: number) => (
+        <Space data-tour={index === 0 ? 'cm-actions' : undefined}>
           <Button
             type="text"
             icon={<EditOutlined />}
@@ -269,12 +338,15 @@ export default function AssetList() {
     }
   ];
 
+  const { columns: resizableColumns, components: resizableComponents } = useResizableColumns(tableColumns);
+
   return (
-    <div style={{ padding: 20 }}>
+    <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
         <Space>
           <Button
             type="primary"
+            data-tour="cm-add"
             icon={<PlusOutlined />}
             onClick={() => {
               setEditingAsset(null);
@@ -285,7 +357,7 @@ export default function AssetList() {
             Add Asset
           </Button>
           <Upload customRequest={handleImport} showUploadList={false}>
-            <Button icon={<UploadOutlined />} loading={importing}>Import Excel</Button>
+            <Button icon={<UploadOutlined />} loading={importing} data-tour="cm-import">Import Excel</Button>
           </Upload>
           <Dropdown
             menu={{
@@ -297,7 +369,7 @@ export default function AssetList() {
             }}
             trigger={['click']}
           >
-            <Button icon={<DownloadOutlined />} loading={exporting}>Export</Button>
+            <Button icon={<DownloadOutlined />} loading={exporting} data-tour="cm-export">Export</Button>
           </Dropdown>
           <Button icon={<ReloadOutlined />} onClick={loadData} />
         </Space>
@@ -305,20 +377,24 @@ export default function AssetList() {
         <Space>
            <Input
             placeholder="Search..."
+            data-tour="cm-search"
             prefix={<SearchOutlined />}
             value={search}
             onChange={e => setSearch(e.target.value)}
             onPressEnter={loadData}
           />
-           <Button icon={<SettingOutlined />} onClick={() => setIsColumnModalOpen(true)}>
+           <Button icon={<SettingOutlined />} onClick={() => setIsColumnModalOpen(true)} data-tour="cm-columns">
             Columns
           </Button>
         </Space>
       </div>
 
+      <div data-tour="cm-table">
       <Table
         dataSource={assets}
-        columns={tableColumns}
+        columns={resizableColumns}
+        components={resizableComponents}
+        onChange={handleTableChange}
         rowKey="id"
         loading={loading}
         scroll={{ x: 1000 }}
@@ -326,9 +402,9 @@ export default function AssetList() {
             current: page,
             pageSize: pageSize,
             total: total,
-            onChange: (p, ps) => { setPage(p); setPageSize(ps); },
         }}
       />
+      </div>
 
       {/* Audit Log Hint or Link? - omitted for brevity, maybe add a separate tab or view */}
 
@@ -367,9 +443,9 @@ export default function AssetList() {
             <Input.TextArea rows={2} />
           </Form.Item>
 
-          <div style={{ marginTop: 16, borderTop: '1px solid #f0f0f0', paddingTop: 16 }}>
+          <div style={{ marginTop: 16, borderTop: '1px solid var(--ui-card-border, rgba(127,127,127,0.2))', paddingTop: 16 }}>
              <h4>Custom Attributes</h4>
-             {columnsDef.length === 0 && <p style={{color: '#999'}}>No custom columns defined. Use table settings to add columns.</p>}
+             {columnsDef.length === 0 && <p style={{color: 'var(--ui-muted, #999)'}}>No custom columns defined. Use table settings to add columns.</p>}
              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
                {columnsDef.map(col => (
                  <Form.Item key={col.id} name={col.name} label={col.label} rules={[{ required: col.is_required }]}>
@@ -421,13 +497,14 @@ export default function AssetList() {
               <div>
                 <strong>{col.label}</strong> ({col.data_type})
                 <br />
-                <span style={{ fontSize: 12, color: '#999' }}>{col.name}</span>
+                <span style={{ fontSize: 12, color: 'var(--ui-muted, #999)' }}>{col.name}</span>
               </div>
               <Button type="text" danger icon={<DeleteOutlined />} onClick={() => handleDeleteColumn(col.id)} />
             </div>
           ))}
         </div>
       </Drawer>
+      {guide}
     </div>
   );
 }

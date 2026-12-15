@@ -1,7 +1,15 @@
-import React, { useEffect, useState } from 'react';
-import { Button, Input, Modal, Select, Space, Table, Tag, Tooltip, Typography } from 'antd';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { Button, Input, Modal, Select, Space, Table, Tag, Tooltip, Typography, message } from 'antd';
+import { SearchOutlined, FilterOutlined, ReloadOutlined, CopyOutlined } from '@ant-design/icons';
+import { Resizable } from 'react-resizable';
+import type { ResizeCallbackData } from 'react-resizable';
 import { fetchAlerts } from 'services/alerts';
 import type { Alert } from 'types';
+import AlertTimeRange, { DEFAULT_ALERT_RANGE, alertRangeParams } from './AlertTimeRange';
+import type { AlertTimeRangeValue } from './AlertTimeRange';
+import { getRiskObjects, riskTagColor } from 'utils/riskObjects';
 
 const { Text } = Typography;
 
@@ -55,22 +63,47 @@ const formatTime = (value: any) => {
   return dt.toLocaleString();
 };
 
-const ellipsisNode = (value: string, title?: string) => (
-  <Tooltip title={title || value}>
-    <span
-      style={{
-        display: 'inline-block',
-        width: '100%',
-        overflow: 'hidden',
-        textOverflow: 'ellipsis',
-        whiteSpace: 'nowrap',
-        verticalAlign: 'bottom',
-      }}
+// Field accessors — keep alert shape resolution in one place.
+const getId = (row: any) => normalizeText(pick(row, ['alert_id', '_id']));
+const getTime = (row: any) => pick(row, ['timestamp', '@timestamp', 'event_time', 'time']);
+const getSeverity = (row: any) => String(pick(row, ['severity', 'level', 'log.level']) || 'unknown');
+const getMessage = (row: any) => normalizeText(pick(row, ['description', 'body.description', 'details', 'message', 'title', 'event.original', 'log.message', 'summary']));
+const getDetails = (row: any) => normalizeText(pick(row, ['description', 'details', 'event.reason', 'raw_message']));
+const getHost = (row: any) => normalizeText(pick(row, ['host_name', 'body.host_name', 'host.name', 'host', 'hostname', 'agent.name']));
+const getSourceIp = (row: any) => normalizeText(pick(row, ['source_ip', 'body.source_ip', 'source.ip', 'src_ip', 'client.ip']));
+
+// Resizable header cell (react-resizable + AntD components override).
+const ResizableTitle: React.FC<any> = (props) => {
+  const { onResize, width, ...restProps } = props;
+  if (!width) return <th {...restProps} />;
+  return (
+    <Resizable
+      width={width}
+      height={0}
+      handle={
+        <span
+          className="react-resizable-handle"
+          onClick={(e) => e.stopPropagation()}
+        />
+      }
+      onResize={onResize}
+      draggableOpts={{ enableUserSelectHack: false }}
     >
-      {value}
-    </span>
-  </Tooltip>
-);
+      <th {...restProps} />
+    </Resizable>
+  );
+};
+
+const DEFAULT_WIDTHS: Record<string, number> = {
+  severity: 120,
+  alert_id: 150,
+  timestamp: 190,
+  message: 260,
+  rule_name: 200,
+  host_name: 160,
+  source_ip: 150,
+  risk_objects: 220,
+};
 
 const AlertList: React.FC = () => {
   const [alerts, setAlerts] = useState<Alert[]>([]);
@@ -78,157 +111,263 @@ const AlertList: React.FC = () => {
   const [page, setPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(20);
   const [total, setTotal] = useState<number>(0);
-  const [source, setSource] = useState<string | null>(null);
-  const [lastLoadMs, setLastLoadMs] = useState<number | null>(null);
-  const [activeIndex, setActiveIndex] = useState<string | null>(null);
-  const [searchText, setSearchText] = useState<string>('');
-  const [severityFilter, setSeverityFilter] = useState<string | undefined>(undefined);
+  // Deep links (e.g. from the dashboard flow diagram) seed the filters: /alerts?q=<text>&severity=<level>
+  const urlParams = useSearchParams();
+  const [searchText, setSearchText] = useState<string>(urlParams?.get('q') || '');
+  const [severityFilter, setSeverityFilter] = useState<string | undefined>(urlParams?.get('severity') || undefined);
   const [ordering, setOrdering] = useState<string>('-timestamp');
+  const [timeRange, setTimeRange] = useState<AlertTimeRangeValue>(DEFAULT_ALERT_RANGE);
+  const [widths, setWidths] = useState<Record<string, number>>(DEFAULT_WIDTHS);
   const [detailOpen, setDetailOpen] = useState<boolean>(false);
   const [selectedAlert, setSelectedAlert] = useState<any>(null);
+  const requestId = useRef(0);
 
-  const load = async (
-    p = page,
-    ps = pageSize,
-    opts?: { q?: string; severity?: string; ordering?: string }
-  ) => {
+  const load = useCallback(async () => {
+    const currentRequest = ++requestId.current;
     setLoading(true);
-    const start = performance.now();
     try {
-      const res = await fetchAlerts(p, ps, undefined, {
-        q: opts?.q ?? searchText,
-        severity: opts?.severity ?? severityFilter,
-        ordering: opts?.ordering ?? ordering,
+      const res = await fetchAlerts(page, pageSize, undefined, {
+        q: searchText,
+        severity: severityFilter,
+        ordering,
+        ...alertRangeParams(timeRange),
       });
+      if (currentRequest !== requestId.current) return;
       setAlerts(res.alerts || []);
-      setTotal(res.total || (res.alerts || []).length);
-      setSource(res.source || null);
-      setActiveIndex(res.applied_index || res.active_index || null);
-      if (res.ordering) setOrdering(String(res.ordering));
+      setTotal(Math.max(0, Number(res.total) || 0));
+      const resolvedPage = Math.max(1, Number(res.page) || 1);
+      if (resolvedPage !== page) setPage(resolvedPage);
     } catch (err) {
+      if (currentRequest !== requestId.current) return;
       console.error('Failed to load alerts', err);
       setAlerts([]);
       setTotal(0);
-      setSource(null);
-      setActiveIndex(null);
     } finally {
-      setLoading(false);
-      const ms = Math.round(performance.now() - start);
-      setLastLoadMs(ms);
-      if (ms > 1000) console.warn(`AlertList load took ${ms}ms`);
+      if (currentRequest === requestId.current) setLoading(false);
     }
-  };
+  }, [ordering, page, pageSize, searchText, severityFilter, timeRange]);
 
   useEffect(() => {
-    load(1, pageSize);
-    setPage(1);
+    // Invalidate an in-flight page immediately when query state changes;
+    // the replacement request may be intentionally delayed for typing debounce.
+    requestId.current += 1;
+    const timer = window.setTimeout(() => void load(), searchText.trim() ? 280 : 0);
+    return () => window.clearTimeout(timer);
+  }, [load, searchText]);
 
-    const onConnectorSwitch = () => {
-      setPage(1);
-      load(1, pageSize);
-    };
+  useEffect(() => {
+    const onConnectorSwitch = () => void load();
     window.addEventListener('siem_es_connector_switched', onConnectorSwitch as EventListener);
-    return () => {
-      window.removeEventListener('siem_es_connector_switched', onConnectorSwitch as EventListener);
-    };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    return () => window.removeEventListener('siem_es_connector_switched', onConnectorSwitch as EventListener);
+  }, [load]);
 
-  const orderingToSortOrder = (field: string): 'ascend' | 'descend' | null => {
-    if (ordering === field) return 'ascend';
-    if (ordering === `-${field}`) return 'descend';
-    return null;
+  const resetFilters = () => {
+    setSearchText('');
+    setSeverityFilter(undefined);
+    setOrdering('-timestamp');
+    setTimeRange(DEFAULT_ALERT_RANGE);
+    setPage(1);
   };
 
-  const onTableChange = (pagination: any, _filters: any, sorter: any) => {
-    const s = Array.isArray(sorter) ? sorter[0] : sorter;
-    let nextOrdering = ordering;
-    const field = String(s?.field || '');
-    const order = s?.order as 'ascend' | 'descend' | undefined;
-    if (field && order) nextOrdering = order === 'descend' ? `-${field}` : field;
-    if (field && !order && (field === 'timestamp' || field === 'severity' || field === 'message' || field === 'source_index' || field === 'alert_id')) {
-      nextOrdering = '-timestamp';
+  const sortOrderFor = (field: string) => (
+    ordering === field ? 'ascend' : ordering === `-${field}` ? 'descend' : null
+  );
+
+  const copyId = (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    try {
+      navigator.clipboard?.writeText(id);
+      message.success('Alert ID copied');
+    } catch {
+      message.error('Copy failed');
     }
-    const nextPageSize = Number(pagination?.pageSize || pageSize);
-    const clickedPage = Number(pagination?.current || page);
-    const sortChanged = nextOrdering !== ordering;
-    const nextPage = sortChanged ? 1 : clickedPage;
-
-    setOrdering(nextOrdering);
-    setPageSize(nextPageSize);
-    setPage(nextPage);
-    load(nextPage, nextPageSize, { ordering: nextOrdering });
   };
+
+  const handleResize = (key: string) => (_e: React.SyntheticEvent, data: ResizeCallbackData) => {
+    setWidths((w) => ({ ...w, [key]: Math.max(60, Math.round(data.size.width)) }));
+  };
+
+  const baseColumns: any[] = [
+    {
+      title: 'Severity',
+      key: 'severity',
+      dataIndex: 'severity',
+      width: widths.severity,
+      sorter: true,
+      sortOrder: sortOrderFor('severity'),
+      render: (_: any, row: any) => renderSeverityTag(getSeverity(row)),
+    },
+    {
+      title: 'ID',
+      key: 'alert_id',
+      dataIndex: 'alert_id',
+      width: widths.alert_id,
+      sorter: true,
+      sortOrder: sortOrderFor('alert_id'),
+      render: (_: any, row: any) => {
+        const id = getId(row);
+        if (id === '-') return <span style={{ color: 'rgba(127,127,127,0.6)' }}>—</span>;
+        return (
+          <span className="alert-id-cell">
+            <Tooltip title={id}>
+              <span className="alert-id-text">{id}</span>
+            </Tooltip>
+            <Tooltip title="Copy full ID">
+              <CopyOutlined className="alert-id-copy" onClick={(e) => copyId(id, e)} />
+            </Tooltip>
+          </span>
+        );
+      },
+    },
+    {
+      title: 'Time',
+      key: 'timestamp',
+      dataIndex: 'timestamp',
+      width: widths.timestamp,
+      sorter: true,
+      sortOrder: sortOrderFor('timestamp'),
+      render: (_: any, row: any) => <span style={{ whiteSpace: 'nowrap' }}>{formatTime(getTime(row))}</span>,
+    },
+    {
+      title: 'Message',
+      key: 'message',
+      dataIndex: 'message',
+      width: widths.message,
+      ellipsis: true,
+      sorter: true,
+      sortOrder: sortOrderFor('message'),
+      render: (_: any, row: any) => {
+        const msg = getMessage(row);
+        return (
+          <Tooltip title={msg === '-' ? '' : msg}>
+            <span className="alert-msg-title">{msg}</span>
+          </Tooltip>
+        );
+      },
+    },
+    {
+      title: 'Detection Rule',
+      key: 'rule_name',
+      width: widths.rule_name,
+      ellipsis: true,
+      render: (_: any, row: any) => {
+        const detectionId = row.detection_rule_id;
+        if (!detectionId) return <span style={{ color: 'rgba(127,127,127,0.6)' }}>—</span>;
+        return (
+          <Link
+            href={`/settings/detection/rules/${encodeURIComponent(String(detectionId))}`}
+            className="alert-rule-link"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {String(row.rule_name || detectionId)}
+          </Link>
+        );
+      },
+    },
+    {
+      title: 'Risk Objects',
+      key: 'risk_objects',
+      width: widths.risk_objects,
+      ellipsis: true,
+      render: (_: any, row: any) => {
+        const entities = getRiskObjects(row);
+        if (!entities.length) return <span style={{ color: 'rgba(127,127,127,0.6)' }}>—</span>;
+        const shown = entities.slice(0, 2);
+        const rest = entities.length - shown.length;
+        return (
+          <Space size={4} wrap>
+            {shown.map((e, i) => (
+              <Tag key={i} color={riskTagColor(e.type)} style={{ margin: 0, fontFamily: 'ui-monospace, monospace', fontSize: 11 }}>
+                {e.value}
+              </Tag>
+            ))}
+            {rest > 0 && (
+              <Tooltip title={entities.slice(2).map((e) => `${e.type}: ${e.value}`).join('\n')}>
+                <Tag style={{ margin: 0 }}>+{rest}</Tag>
+              </Tooltip>
+            )}
+          </Space>
+        );
+      },
+    },
+  ];
+
+  const columns = baseColumns.map((col) => ({
+    ...col,
+    onHeaderCell: (column: any) => ({
+      width: column.width,
+      onResize: handleResize(col.key),
+    }),
+  }));
 
   return (
-    <div>
-      <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div>
-          <Text strong>Alerts</Text>
-          {source && <Text type="secondary" style={{ marginLeft: 12 }}>Source: {source}{lastLoadMs ? ` • ${lastLoadMs}ms` : ''}</Text>}
-          {activeIndex && <Text type="secondary" style={{ marginLeft: 12 }}>Index: {activeIndex}</Text>}
-        </div>
-        <Space>
-          <Input.Search
-            allowClear
-            placeholder="Filter by id/message/details/rule"
-            style={{ width: 320 }}
-            value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
-            onSearch={() => {
-              setPage(1);
-              load(1, pageSize, { q: searchText, severity: severityFilter, ordering });
-            }}
-          />
-          <Select
-            allowClear
-            placeholder="Severity"
-            style={{ width: 140 }}
-            value={severityFilter}
-            onChange={(v) => {
-              setSeverityFilter(v);
-              setPage(1);
-              load(1, pageSize, { q: searchText, severity: v, ordering });
-            }}
-            options={[
-              { label: 'Critical', value: 'critical' },
-              { label: 'High', value: 'high' },
-              { label: 'Medium', value: 'medium' },
-              { label: 'Low', value: 'low' },
-              { label: 'Unknown', value: 'unknown' },
-            ]}
-          />
-          <Button
-            onClick={() => {
-              setSearchText('');
-              setSeverityFilter(undefined);
-              setOrdering('-timestamp');
-              setPage(1);
-              load(1, pageSize, { q: '', severity: '', ordering: '-timestamp' });
-            }}
-          >
-            Reset
-          </Button>
-        </Space>
+    <div className="alerts-shell">
+      {/* Slim toolbar — no title / debug text */}
+      <div className="alerts-toolbar" data-tour="al-toolbar">
+        <Input
+          allowClear
+          prefix={<SearchOutlined style={{ color: 'rgba(127,127,127,0.7)' }} />}
+          placeholder="Filter by id / message / details / rule / host / ip"
+          className="alerts-search"
+          data-tour="al-search"
+          value={searchText}
+          onChange={(e) => { setSearchText(e.target.value); setPage(1); }}
+        />
+        <Select
+          allowClear
+          suffixIcon={<FilterOutlined />}
+          placeholder="Severity"
+          className="alerts-severity-select"
+          data-tour="al-severity"
+          value={severityFilter}
+          onChange={(v) => { setSeverityFilter(v); setPage(1); }}
+          options={[
+            { label: 'Critical', value: 'critical' },
+            { label: 'High', value: 'high' },
+            { label: 'Medium', value: 'medium' },
+            { label: 'Low', value: 'low' },
+            { label: 'Unknown', value: 'unknown' },
+          ]}
+        />
+        <AlertTimeRange value={timeRange} onChange={(v) => { setTimeRange(v); setPage(1); }} />
+        <Button icon={<ReloadOutlined />} onClick={resetFilters} data-tour="al-reset">
+          Reset
+        </Button>
       </div>
 
-      <div style={{ width: '100%', overflowX: 'hidden' }}>
+      <div className="alerts-table-wrap" data-tour="al-table">
         <Table
+          className="alerts-resizable-table"
           rowKey="alert_id"
           dataSource={alerts}
           loading={loading}
-          tableLayout="fixed"
-          style={{ width: '100%' }}
-          scroll={{ x: 1080 }}
+          size="middle"
+          scroll={{ x: 1300 }}
+          components={{ header: { cell: ResizableTitle } }}
+          columns={columns as any}
           pagination={{
             current: page,
-            pageSize: pageSize,
-            total: total,
+            pageSize,
+            total,
             showSizeChanger: true,
-            showQuickJumper: { goButton: <Button size="small">Go</Button> },
+            pageSizeOptions: ['10', '20', '50', '100'],
             showTotal: (t) => `${t} alerts`,
           }}
-          onChange={onTableChange}
+          onChange={(pagination, _filters, sorter, extra) => {
+            const nextSize = Number(pagination.pageSize || pageSize);
+            setPageSize(nextSize);
+            setPage(nextSize !== pageSize ? 1 : Number(pagination.current || 1));
+            if (extra.action === 'sort') {
+              const activeSorter = Array.isArray(sorter) ? sorter[0] : sorter;
+              const field = String(activeSorter?.field || activeSorter?.columnKey || '');
+              if (activeSorter?.order && ['timestamp', 'severity', 'alert_id', 'message'].includes(field)) {
+                setOrdering(`${activeSorter.order === 'descend' ? '-' : ''}${field}`);
+              } else {
+                setOrdering('-timestamp');
+              }
+              setPage(1);
+            }
+          }}
           onRow={(record: any) => ({
             onClick: () => {
               setSelectedAlert(record);
@@ -236,77 +375,6 @@ const AlertList: React.FC = () => {
             },
             style: { cursor: 'pointer' },
           })}
-          columns={[
-          {
-            title: 'ID',
-            dataIndex: 'alert_id',
-            key: 'alert_id',
-            sorter: true,
-            sortOrder: orderingToSortOrder('alert_id') as any,
-            width: 260,
-            ellipsis: true,
-            render: (_: any, row: any) => {
-              const id = normalizeText(pick(row, ['alert_id', '_id']));
-              return (
-                <span style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' }}>
-                  {ellipsisNode(id, id === '-' ? '' : id)}
-                </span>
-              );
-            },
-          },
-          {
-            title: 'Time',
-            dataIndex: 'timestamp',
-            key: 'timestamp',
-            sorter: true,
-            sortOrder: orderingToSortOrder('timestamp') as any,
-            width: 150,
-            ellipsis: true,
-            render: (_: any, row: any) => formatTime(pick(row, ['timestamp', '@timestamp', 'event_time', 'time'])),
-          },
-          {
-            title: 'Severity',
-            dataIndex: 'severity',
-            key: 'severity',
-            sorter: true,
-            sortOrder: orderingToSortOrder('severity') as any,
-            width: 110,
-            render: (_: any, row: any) => renderSeverityTag(String(pick(row, ['severity', 'level', 'log.level']) || 'unknown')),
-          },
-          {
-            title: 'Message',
-            dataIndex: 'message',
-            key: 'message',
-            sorter: true,
-            sortOrder: orderingToSortOrder('message') as any,
-            width: 210,
-            ellipsis: true,
-            render: (_: any, row: any) => {
-              const msg = normalizeText(pick(row, ['message', 'title', 'event.original', 'log.message', 'summary']));
-              return ellipsisNode(msg, msg === '-' ? '' : msg);
-            },
-          },
-          {
-            title: 'Details',
-            dataIndex: 'description',
-            width: 250,
-            ellipsis: true,
-            render: (_: any, row: any) => {
-              const d = normalizeText(pick(row, ['description', 'details', 'event.reason', 'raw_message']));
-              return ellipsisNode(d, d === '-' ? '' : d);
-            },
-          },
-          {
-            title: 'Source Index',
-            dataIndex: 'source_index',
-            key: 'source_index',
-            sorter: true,
-            sortOrder: orderingToSortOrder('source_index') as any,
-            width: 100,
-            ellipsis: true,
-            render: (_: any, row: any) => normalizeText(pick(row, ['source_index', '_index'])),
-          }
-          ]}
         />
       </div>
 
@@ -315,64 +383,101 @@ const AlertList: React.FC = () => {
         open={detailOpen}
         onCancel={() => setDetailOpen(false)}
         footer={<Button type="primary" onClick={() => setDetailOpen(false)}>Close</Button>}
-        width={860}
+        width="min(900px, calc(100vw - 32px))"
+        centered
+        className="alert-detail-modal"
+        // Cap the body to the viewport so long content scrolls inside the dialog instead of running off-screen.
+        styles={{ body: { maxHeight: 'calc(100vh - 220px)', overflowY: 'auto', overflowX: 'hidden' } }}
       >
-        {selectedAlert && (
-          <div style={{ display: 'grid', gap: 14 }}>
-            <div
-              style={{
-                borderRadius: 12,
-                padding: 14,
-                background: 'linear-gradient(135deg, rgba(22,119,255,0.15) 0%, rgba(22,119,255,0.05) 100%)',
-                border: '1px solid rgba(22,119,255,0.3)',
-              }}
-            >
-              <Space size={10} wrap>
-                {renderSeverityTag(String(pick(selectedAlert, ['severity', 'level', 'log.level']) || 'unknown'))}
-                <Tag color="blue">{normalizeText(pick(selectedAlert, ['source_index', '_index']))}</Tag>
-                <Tag>{formatTime(pick(selectedAlert, ['timestamp', '@timestamp', 'event_time', 'time']))}</Tag>
-              </Space>
-              <div style={{ marginTop: 10 }}>
-                <Text strong>ID:</Text>{' '}
-                <Text code style={{ wordBreak: 'break-all' }}>
-                  {normalizeText(pick(selectedAlert, ['alert_id', '_id']))}
-                </Text>
-              </div>
-            </div>
+        {selectedAlert && (() => {
+          const message_ = getMessage(selectedAlert);
+          const details = getDetails(selectedAlert);
+          const entities = getRiskObjects(selectedAlert);
+          const raw = JSON.stringify(selectedAlert, null, 2);
+          return (
+            <div className="alert-detail">
+              <section className="alert-detail-hero">
+                <div className="alert-detail-hero-tags">
+                  {renderSeverityTag(getSeverity(selectedAlert))}
+                  <Tag className="alert-detail-chip">{normalizeText(pick(selectedAlert, ['source_index', '_index']))}</Tag>
+                  <span className="alert-detail-time">{formatTime(getTime(selectedAlert))}</span>
+                </div>
+                <div className="alert-detail-id">
+                  <span className="alert-detail-label">ID</span>
+                  <code>{getId(selectedAlert)}</code>
+                  <Tooltip title="Copy ID">
+                    <Button type="text" size="small" icon={<CopyOutlined />} onClick={(e) => copyId(getId(selectedAlert), e)} aria-label="Copy alert ID" />
+                  </Tooltip>
+                </div>
+              </section>
 
-            <div>
-              <Text strong>Message</Text>
-              <div style={{ marginTop: 6, whiteSpace: 'pre-wrap', lineHeight: 1.6 }}>
-                {normalizeText(pick(selectedAlert, ['message', 'title', 'event.original', 'log.message', 'summary']))}
-              </div>
-            </div>
+              <section className="alert-detail-block">
+                <div className="alert-detail-label">Message</div>
+                <div className="alert-detail-text">{message_}</div>
+              </section>
 
-            <div>
-              <Text strong>Details</Text>
-              <div style={{ marginTop: 6, whiteSpace: 'pre-wrap', lineHeight: 1.6 }}>
-                {normalizeText(pick(selectedAlert, ['description', 'details', 'event.reason', 'raw_message']))}
-              </div>
-            </div>
+              {details !== '-' && details !== message_ ? (
+                <section className="alert-detail-block">
+                  <div className="alert-detail-label">Details</div>
+                  <div className="alert-detail-text">{details}</div>
+                </section>
+              ) : null}
 
-            <div>
-              <Text strong>Raw Context</Text>
-              <pre
-                style={{
-                  marginTop: 6,
-                  maxHeight: 260,
-                  overflow: 'auto',
-                  padding: 12,
-                  borderRadius: 10,
-                  border: '1px solid rgba(127,127,127,0.25)',
-                  background: 'rgba(0,0,0,0.18)',
-                  whiteSpace: 'pre-wrap',
-                }}
-              >
-{JSON.stringify(selectedAlert, null, 2)}
-              </pre>
+              <section className="alert-detail-meta">
+                <div>
+                  <div className="alert-detail-label">Host</div>
+                  <div className="alert-detail-value mono">{getHost(selectedAlert)}</div>
+                </div>
+                <div>
+                  <div className="alert-detail-label">Source IP</div>
+                  <div className="alert-detail-value mono">{getSourceIp(selectedAlert)}</div>
+                </div>
+                <div>
+                  <div className="alert-detail-label">Detection Rule</div>
+                  <div className="alert-detail-value">
+                    {selectedAlert.detection_rule_id ? (
+                      <Link href={`/settings/detection/rules/${encodeURIComponent(String(selectedAlert.detection_rule_id))}`}>
+                        {selectedAlert.rule_name || selectedAlert.detection_rule_id}
+                      </Link>
+                    ) : (
+                      <span style={{ color: 'rgba(127,127,127,0.6)' }}>—</span>
+                    )}
+                  </div>
+                </div>
+              </section>
+
+              {entities.length ? (
+                <section className="alert-detail-block">
+                  <div className="alert-detail-label">Risk Objects</div>
+                  <div className="alert-detail-chips">
+                    {entities.map((e, i) => (
+                      <Tag key={i} color={riskTagColor(e.type)} className="alert-detail-risk">
+                        <span style={{ opacity: 0.7 }}>{e.field || e.type}:</span> {e.value}
+                      </Tag>
+                    ))}
+                  </div>
+                </section>
+              ) : null}
+
+              <section className="alert-detail-block">
+                <div className="alert-detail-rawhead">
+                  <div className="alert-detail-label">Raw Context</div>
+                  <Button
+                    type="text"
+                    size="small"
+                    icon={<CopyOutlined />}
+                    onClick={() => {
+                      try { navigator.clipboard?.writeText(raw); message.success('Raw context copied'); } catch { message.error('Copy failed'); }
+                    }}
+                  >
+                    Copy JSON
+                  </Button>
+                </div>
+                <pre className="alert-detail-raw">{raw}</pre>
+              </section>
             </div>
-          </div>
-        )}
+          );
+        })()}
       </Modal>
     </div>
   );

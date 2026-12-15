@@ -64,6 +64,8 @@ class UserAuthProfile(models.Model):
         OTP = "otp", "OTP"
 
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="user_auth_profile")
+    # Non-guessable identifier used in URLs instead of the sequential auth_user id.
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     auth_method = models.CharField(max_length=16, choices=AuthMethod.choices, default=AuthMethod.PASSWORD)
     is_readonly = models.BooleanField(default=False, db_index=True)
     email_verified_at = models.DateTimeField(null=True, blank=True)
@@ -120,6 +122,12 @@ class AuditLog(models.Model):
         ADMIN_REJECT = "admin_reject", "Admin reject"
         REGISTRATION = "registration", "Registration"
         EMAIL_SENT = "email_sent", "Email sent"
+        ACTIVITY = "activity", "Activity"
+
+    class ActionType(models.TextChoices):
+        AUTH = "auth", "Auth"
+        PAGE_VIEW = "page_view", "Page view"
+        FEATURE_EXEC = "feature_exec", "Feature exec"
 
     class Status(models.TextChoices):
         SUCCESS = "success", "Success"
@@ -127,6 +135,10 @@ class AuditLog(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     event_type = models.CharField(max_length=32, choices=EventType.choices, db_index=True)
+    action_type = models.CharField(max_length=16, choices=ActionType.choices, default=ActionType.AUTH, db_index=True)
+    path = models.CharField(max_length=512, blank=True, default="")
+    method = models.CharField(max_length=8, blank=True, default="")
+    details = models.JSONField(default=dict, blank=True)
     user_email = models.EmailField(null=True, blank=True, db_index=True)
     admin_email = models.EmailField(null=True, blank=True, db_index=True)
     ip_address = models.CharField(max_length=64, blank=True, default="")
@@ -149,6 +161,11 @@ class AuditLog(models.Model):
 
 class SystemSettings(models.Model):
     auto_approve_enabled = models.BooleanField(default=True)
+    workflow_http_allowlist = models.JSONField(default=list, blank=True)
+    # Desired state from the Module Management page: keys of optional modules
+    # that should not be loaded. Read by settings.py at startup (see
+    # siem_project/modules.py), so a change applies at the next restart.
+    disabled_modules = models.JSONField(default=list, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
