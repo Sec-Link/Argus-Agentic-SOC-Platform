@@ -1,6 +1,7 @@
 # models.py
 
-from django.db import models
+from django.db import IntegrityError, models, router, transaction
+from django.db.models.functions import Length
 from django.contrib.auth.models import User
 from django.core.validators import MinValueValidator, MaxValueValidator
 from django.utils import timezone
@@ -295,32 +296,77 @@ class EventTicket(models.Model):
     def __str__(self):
         return f"{self.ticket_number}: {self.title}"
 
-    def save(self, *args, **kwargs):
+    # Each attempt re-reads the max under READ COMMITTED, so N simultaneous
+    # creates can need up to N attempts.
+    NUMBER_ALLOCATION_ATTEMPTS = 10
+
+    @classmethod
+    def _next_ticket_number(cls, using=None):
+        """Return the next free SECYYYYMMDDNNNNN number for today.
+
+        The sequence is zero-padded to at least 5 digits; once it passes 99999
+        the number simply gets more digits, so ordering uses length first and
+        value second to keep the "highest" lookup numerically correct. Only
+        numbers whose suffix has a generated shape (exactly 5 digits, or 6+
+        digits without a leading zero) are considered, so explicit tickets
+        such as "SEC20260101-TEST" or "SEC20260101000001" do not affect
+        allocation.
+        """
+        today = timezone.localdate()
+        prefix = f"SEC{today.strftime('%Y%m%d')}"
+        last = (
+            cls._base_manager.using(using)
+            .filter(ticket_number__regex=r'^' + prefix + r'([0-9]{5}|[1-9][0-9]{5,})$')
+            .order_by(Length('ticket_number').desc(), '-ticket_number')
+            .values_list('ticket_number', flat=True)
+            .first()
+        )
+        seq = int(last[len(prefix):]) + 1 if last else 1
+        return f"{prefix}{seq:05d}"
+
+    def save(self, *, force_insert=False, force_update=False, using=None, update_fields=None):
         """Auto-assign ticket_number if not provided.
 
         Format: SECYYYYMMDDNNNNN
         - Date part comes from local date (timestamp-derived)
-        - Sequence is a 5-digit incremental number scoped to the day
-        """
-        if not self.ticket_number:
-            today = timezone.localdate()
-            prefix = f"SEC{today.strftime('%Y%m%d')}"
-            last = (
-                EventTicket.objects.filter(ticket_number__startswith=prefix)
-                .order_by('-ticket_number')
-                .values_list('ticket_number', flat=True)
-                .first()
-            )
-            if last and last.startswith(prefix):
-                try:
-                    seq = int(last[len(prefix):]) + 1
-                except ValueError:
-                    seq = 1
-            else:
-                seq = 1
-            self.ticket_number = f"{prefix}{seq:05d}"
+        - Sequence is an incremental number scoped to the day, zero-padded to
+          at least 5 digits (it grows past 5 digits after 99999)
 
-        super().save(*args, **kwargs)
+        The number is the primary key, so a freshly allocated number is always
+        written with an INSERT. If a concurrent save took the same number the
+        INSERT fails (instead of updating that ticket) and a new number is
+        allocated, a bounded number of times. Other integrity errors are
+        raised immediately. On failure the instance state is restored.
+        """
+        if self.ticket_number or force_update or update_fields:
+            return super().save(
+                force_insert=force_insert, force_update=force_update,
+                using=using, update_fields=update_fields,
+            )
+
+        alias = using or router.db_for_write(self.__class__, instance=self)
+        original_number = self.ticket_number
+        original_adding = self._state.adding
+        original_db = self._state.db
+        for attempt in range(self.NUMBER_ALLOCATION_ATTEMPTS):
+            self.ticket_number = self._next_ticket_number(using=alias)
+            try:
+                with transaction.atomic(using=alias):
+                    return super().save(
+                        force_insert=True, force_update=force_update,
+                        using=alias, update_fields=update_fields,
+                    )
+            except Exception as exc:
+                number = self.ticket_number
+                self.ticket_number = original_number
+                self._state.adding = original_adding
+                self._state.db = original_db
+                if not isinstance(exc, IntegrityError):
+                    raise
+                if attempt == self.NUMBER_ALLOCATION_ATTEMPTS - 1:
+                    raise
+                if not self.__class__._base_manager.using(alias).filter(pk=number).exists():
+                    raise
 
 
 class EventTicketAttachment(models.Model):
