@@ -1,9 +1,14 @@
 # models.py
 
-from django.db import models
+from django.db import IntegrityError, models, transaction
 from django.contrib.auth.models import User
 from django.core.validators import MinValueValidator, MaxValueValidator
+from django.db.models.functions import Length
 from django.utils import timezone
+
+# Number of times ticket_number allocation is retried when a concurrent
+# create wins the primary-key race for the number we just allocated.
+TICKET_NUMBER_ALLOC_MAX_ATTEMPTS = 5
 
 
 class EventTicket(models.Model):
@@ -295,32 +300,60 @@ class EventTicket(models.Model):
     def __str__(self):
         return f"{self.ticket_number}: {self.title}"
 
-    def save(self, *args, **kwargs):
-        """Auto-assign ticket_number if not provided.
+    def _allocate_ticket_number(self):
+        """Assign the next ticket_number for today.
 
         Format: SECYYYYMMDDNNNNN
         - Date part comes from local date (timestamp-derived)
         - Sequence is a 5-digit incremental number scoped to the day
-        """
-        if not self.ticket_number:
-            today = timezone.localdate()
-            prefix = f"SEC{today.strftime('%Y%m%d')}"
-            last = (
-                EventTicket.objects.filter(ticket_number__startswith=prefix)
-                .order_by('-ticket_number')
-                .values_list('ticket_number', flat=True)
-                .first()
-            )
-            if last and last.startswith(prefix):
-                try:
-                    seq = int(last[len(prefix):]) + 1
-                except ValueError:
-                    seq = 1
-            else:
-                seq = 1
-            self.ticket_number = f"{prefix}{seq:05d}"
 
-        super().save(*args, **kwargs)
+        The daily maximum is ordered by length first and value second, so the
+        sequence keeps incrementing correctly once a day passes 99,999 tickets
+        (plain string ordering would keep ``...99999`` as the maximum forever
+        because ``'9' > '1'``).
+        """
+        today = timezone.localdate()
+        prefix = f"SEC{today.strftime('%Y%m%d')}"
+        last = (
+            EventTicket.objects.filter(ticket_number__startswith=prefix)
+            .order_by(Length('ticket_number').desc(), '-ticket_number')
+            .values_list('ticket_number', flat=True)
+            .first()
+        )
+        if last and last.startswith(prefix):
+            try:
+                seq = int(last[len(prefix):]) + 1
+            except ValueError:
+                seq = 1
+        else:
+            seq = 1
+        self.ticket_number = f"{prefix}{seq:05d}"
+
+    def save(self, *args, **kwargs):
+        """Auto-assign ticket_number if not provided.
+
+        The freshly allocated number is inserted with ``force_insert`` inside
+        a transaction. Without it, Django would try an UPDATE first for an
+        instance whose primary key is already set, so a concurrent create that
+        computed the same number could silently replace the winning row (or
+        trip the NOT NULL ``created_time``) instead of failing. On a
+        primary-key conflict the allocation is retried with the next free
+        number.
+        """
+        if self.ticket_number:
+            super().save(*args, **kwargs)
+            return
+
+        for attempt in range(TICKET_NUMBER_ALLOC_MAX_ATTEMPTS):
+            self._allocate_ticket_number()
+            kwargs['force_insert'] = True
+            try:
+                with transaction.atomic():
+                    super().save(*args, **kwargs)
+                return
+            except IntegrityError:
+                if attempt == TICKET_NUMBER_ALLOC_MAX_ATTEMPTS - 1:
+                    raise
 
 
 class EventTicketAttachment(models.Model):
