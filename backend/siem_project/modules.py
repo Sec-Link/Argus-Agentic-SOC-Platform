@@ -177,6 +177,13 @@ MODULES: tuple[ModuleSpec, ...] = (
         urls=(('api/v1/reports/', 'reports.urls'),),
         requires=('correlation', 'risk'),
     ),
+    ModuleSpec(
+        key='alert_ml',
+        label='Alert ML Triage',
+        description='Machine-learning true-positive scoring for alerts, trained on ticket verdicts.',
+        apps=('alert_ml',),
+        urls=(('api/v1/alert-ml/', 'alert_ml.urls'),),
+    ),
 )
 
 MODULES_BY_KEY: dict[str, ModuleSpec] = {spec.key: spec for spec in MODULES}
