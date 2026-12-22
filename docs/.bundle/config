@@ -1,5 +1,0 @@
----
-BUNDLE_JOBS: "1"
-BUNDLE_RETRY: "3"
-BUNDLE_MIRROR__HTTPS://RUBYGEMS__ORG/: "https://mirrors.ustc.edu.cn/rubygems/"
-BUNDLE_PATH: "vendor/bundle"

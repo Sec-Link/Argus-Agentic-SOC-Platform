@@ -86,6 +86,8 @@ backend/detections/mitre_attack_stub.json
 frontend/tsconfig.tsbuildinfo
 
 # Jekyll / GitHub Pages — local build artifacts
+docs/.bundle/
+docs/vendor/bundle/
 docs/_site/
 .sass-cache/
 docs/.jekyll-cache/
