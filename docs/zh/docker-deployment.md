@@ -39,34 +39,24 @@ Prefect Server 和 Prefect Worker **不在**本栈内。它们运行在其他位
 
 ### `argus_backend_app` 卷
 
-后端容器从具名卷 `argus_backend_app`（挂载到 `/app`）运行，而不是从镜像文件系统运行。每次执行 `make build-*` 时，`backend-app-init` 容器会清空该卷并把新构建的应用复制进去。需要同一份应用代码的 Prefect Worker 可以挂载此卷。
+后端容器从具名卷 `argus_backend_app`（挂载到 `/app`）运行，而不是从镜像文件系统运行。执行 `make build` 或 `make build-backend` 时，`backend-app-init` 容器会清空该卷并把新构建的应用复制进去。需要同一份应用代码的 Prefect Worker 可以挂载此卷。
 
-> **警告：** Makefile 会打印 "argus_backend_app will be cleared and replaced. Pause all Prefect workers using it first."。执行 `build-*` 目标前，请先暂停所有挂载该卷的 Worker。
-
----
-
-## 开发环境 vs. 生产环境
-
-| 方面 | 开发环境 | 生产环境 |
-|---|---|---|
-| Compose 文件 | `docker-compose.dev.yml` | `docker-compose.prod.yml` |
-| 后端服务器 | Django 开发服务器（镜像默认命令） | Gunicorn：4 个 worker，`gthread` worker 类型，8 个线程 |
-| 前端主机端口 | 3000 | 80（容器端口 3000） |
-| `DEBUG` | 在 `.env` 中设置 | `False`（生产必须） |
-| 后端代码 | 来自 `argus_backend_app` 卷；需重新构建才会更新（没有源码绑定挂载） | 相同 |
-| 额外的卷 | — | `static_volume`（`/app/staticfiles`）和 `media_volume`（`/app/media`） |
-| 重启策略 | `unless-stopped` | `always` |
+> **警告：** Makefile 会打印 "argus_backend_app will be cleared and replaced. Pause all Prefect workers using it first."。执行 `make build` 或 `make build-backend` 前，请先暂停所有挂载该卷的 Worker。
 
 ---
+
+## Compose 配置
+
+本地和生产部署共用仓库根目录的 `docker-compose.yaml` 和 Make 命令，后端均使用 Gunicorn。如果要与现有实例并行测试，请为测试服务单独分配容器名和卷名，包括显式命名的 `argus_backend_app`，并将发布端口绑定到未使用的回环端口。显式命名的资源不会随 Compose 项目名自动隔离。
 
 ## 生产部署
 
 ### 启动服务
 
 ```bash
-make build-prod
+make build
 # 不使用 Make 时，首次启动可以用：
-# docker-compose -f docker-compose.prod.yml up --build -d
+# docker compose -f docker-compose.yaml up --build -d
 ```
 
 ### 服务端口（生产）
@@ -80,14 +70,14 @@ make build-prod
 ### 查看日志
 
 ```bash
-make logs-prod
+make logs
 ```
 
 ### 停止与恢复
 
 ```bash
-make stop-prod     # 停止容器
-make start-prod    # 重新启动 db、backend、frontend（不会重新运行初始化容器）
+make stop     # 停止容器
+make start    # 重新启动 db、backend、frontend（不会重新运行初始化容器）
 ```
 
 ---
@@ -111,7 +101,7 @@ make start-prod    # 重新启动 db、backend、frontend（不会重新运行�
 - [ ] 在 HTTPS 之后，设置 `SECURE_SSL_REDIRECT`、`SECURE_HSTS_SECONDS`（视情况加上 `SECURE_HSTS_INCLUDE_SUBDOMAINS` / `SECURE_HSTS_PRELOAD`），并保持 `SESSION_COOKIE_SECURE` / `CSRF_COOKIE_SECURE` 为 `true`
 - [ ] 若 TLS 在代理或负载均衡器处终止，设置 `SECURE_PROXY_SSL_HEADER=HTTP_X_FORWARDED_PROTO,https`
 - [ ] 设置 `DJANGO_DEPLOY_CHECK=1`，在每次容器启动时运行 `manage.py check --deploy`
-- [ ] 若无需外部访问数据库，从 `docker-compose.prod.yml` 中移除 `5432` 端口暴露
+- [ ] 若无需外部访问数据库，从 `docker-compose.yaml` 中移除 `5432` 端口暴露
 - [ ] 在前端容器前放置终止 TLS 的反向代理（Nginx、Traefik）
 - [ ] 首次部署前替换 `.env` 中所有示例密码
 - [ ] 确认 `.env` 未提交到版本控制（检查 `.gitignore`）
@@ -162,28 +152,26 @@ Worker 必须能通过 `BACKEND_ORIGIN` 地址访问后端，因此运行在 Com
 
 ### Makefile 速查
 
-每个目标都有 `-dev` 和 `-prod` 两个版本（下表以 `<target>-prod` 为例）。
-
 | 命令 | 说明 |
 |---|---|
-| `make build-prod` | 构建镜像，清空并重新填充 `argus_backend_app`，启动 db、backend、frontend |
-| `make build-backend-prod` | 仅重新构建并重建后端（其他服务必须已在运行） |
-| `make build-frontend-prod` | 仅重新构建并重建前端 |
-| `make redeploy-prod` | 先 `down`，再重新构建并启动 |
-| `make stop-prod` / `make start-prod` | 停止，或恢复 db、backend、frontend |
-| `make restart-prod` | 重启所有容器 |
-| `make logs-prod` | 跟踪日志 |
-| `make clean-prod` | 删除容器、**卷**和镜像 |
-| `make clean-rebuild-prod` | 先 `clean`，再重新构建并启动 |
+| `make build` | 构建镜像，清空并重新填充 `argus_backend_app`，启动 db、backend、frontend |
+| `make build-backend` | 仅重新构建并重建后端（其他服务必须已在运行） |
+| `make build-frontend` | 仅重新构建并重建前端 |
+| `make redeploy` | 先 `down`，再重新构建并启动 |
+| `make stop` / `make start` | 停止，或恢复 db、backend、frontend |
+| `make restart` | 重启 db、backend 和 frontend |
+| `make logs` | 跟踪日志 |
+| `make clean` | 删除容器、**卷**和镜像 |
+| `make clean-rebuild` | 先 `clean`，再重新构建并启动 |
 
-基础镜像所用的仓库通过 `IMAGE_REGISTRY` 设置（默认 `docker.io/library`），例如 `make build-prod IMAGE_REGISTRY=<registry>/<namespace>`；不要包含 URL 协议。
+基础镜像所用的仓库通过 `IMAGE_REGISTRY` 设置（默认 `docker.io/library`），例如 `make build IMAGE_REGISTRY=<registry>/<namespace>`；不要包含 URL 协议。
 
-> `clean-*` 会删除卷，包括 `postgres_data` 和 `argus_backend_app`。请先备份数据库。
+> `make clean` 和 `make clean-rebuild` 会删除卷，包括 `postgres_data` 和 `argus_backend_app`。请先备份数据库。
 
 ### 重启单个服务
 
 ```bash
-docker-compose -f docker-compose.prod.yml restart backend
+docker compose -f docker-compose.yaml restart backend
 ```
 
 ### 重建单个服务
@@ -191,8 +179,8 @@ docker-compose -f docker-compose.prod.yml restart backend
 请使用 Makefile 目标，以便正确刷新后端卷：
 
 ```bash
-make build-backend-prod
-make build-frontend-prod
+make build-backend
+make build-frontend
 ```
 
 ### 运行 Django 管理命令
@@ -234,7 +222,7 @@ docker exec -i postgres psql -U <POSTGRES_USER> <POSTGRES_DB> < backup_YYYYMMDD.
 
 ### 数据持久化
 
-PostgreSQL 数据存储在具名 Docker 卷（`postgres_data`）中。它在 `docker-compose down` 和重启后依然保留，但使用 `docker-compose down --volumes` 以及每个 `clean-*` 目标时会被**删除**。
+PostgreSQL 数据存储在具名 Docker 卷（`postgres_data`）中。它在 `docker-compose down` 和重启后依然保留，但使用 `docker-compose down --volumes` 以及每个 `make clean` 和 `make clean-rebuild` 目标时会被**删除**。
 
 > 在执行任何 `down --volumes` 或 `clean` 命令前，请确保已有定期的异地备份。
 
@@ -257,7 +245,7 @@ PostgreSQL 数据存储在具名 Docker 卷（`postgres_data`）中。它在 `do
 生产环境启用 HTTPS 时，请在前端容器前放置反向代理。生产 Compose 文件将前端发布在主机 **80** 端口（容器端口 3000），因此同一主机上的代理除非修改映射，否则无法同时监听 80 端口。有两种方案：
 
 - 保持映射不变，让 Nginx 仅监听 443，并代理到 `127.0.0.1:80`。
-- 将 `docker-compose.prod.yml` 中的前端映射改为 `"127.0.0.1:3000:3000"`，代理到 `127.0.0.1:3000`，由 Nginx 占用 80 和 443 端口。
+- 将 `docker-compose.yaml` 中的前端映射改为 `"127.0.0.1:3000:3000"`，代理到 `127.0.0.1:3000`，由 Nginx 占用 80 和 443 端口。
 
 第一种方案的 Nginx server 配置示例：
 
@@ -336,7 +324,7 @@ docker logs <container-name>
 
 ### 重新构建后后端文件看起来是旧的
 
-后端从 `argus_backend_app` 卷运行。请使用 `make build-backend-<env>`（或 `make build-<env>`）重新构建，它会重建镜像并重新运行初始化容器，从而刷新该卷。
+后端从 `argus_backend_app` 卷运行。请使用 `make build-backend`（或 `make build`）重新构建，它会重建镜像并重新运行初始化容器，从而刷新该卷。
 
 ### 端口已被占用
 
@@ -351,10 +339,10 @@ netstat -ano | findstr :8000
 ### 完全清理重建
 
 ```bash
-make clean-rebuild-prod
+make clean-rebuild
 # 或手动执行：
-docker-compose -f docker-compose.prod.yml down --volumes --rmi all
-docker-compose -f docker-compose.prod.yml up --build -d
+docker compose -f docker-compose.yaml down --volumes --rmi all
+docker compose -f docker-compose.yaml up --build -d
 ```
 
 > 这会删除所有卷，包括数据库。请先备份。

@@ -11,11 +11,11 @@ lang_ref: reports
 
 **导航路径：** `Monitoring → Reports`
 
-<!-- TODO screenshot: assets/images/reports/report-designer.png (full Report Designer page: toolbar, Template data panel, Markdown Editor and Live Preview) -->
+![报告设计器工具栏和面板]({{ '/assets/images/reports/report-designer.png' | relative_url }})
 
 ## 页面布局
 
-页面标题为 **REPORT DESIGNER — Security report workspace**，副标题："Compose a reusable Markdown template with live SOC metrics and your organization branding."
+页面标题为 **Reports**，副标题："Compose a reusable Markdown report with live SOC metrics and your organization branding."
 
 | 区域 | 用途 |
 |---|---|

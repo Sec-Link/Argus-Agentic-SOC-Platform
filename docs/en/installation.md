@@ -30,17 +30,17 @@ cp env.example .env
 
 # 3. Edit .env — fill in required variables (see below)
 
-# 4. Build and start all services in development mode
-make build-dev
+# 4. Build and start the Compose stack
+make build
 # without Make:
-# docker-compose -f docker-compose.dev.yml up --build -d
+# docker compose -f docker-compose.yaml up --build -d
 
 # 5. Open the application
-#    Frontend:    http://localhost:3000
+#    Frontend:    http://localhost
 #    Backend API: http://localhost:8000
 ```
 
-`make build-dev` builds the images, runs the one-shot `backend-app-init` container, and then starts `backend` and `frontend`. It prints a warning that the shared `argus_backend_app` volume will be cleared and replaced; on a first install there is nothing to lose.
+`make build` builds the images, runs the one-shot `backend-app-init` container, and then starts `backend` and `frontend`. It prints a warning that the shared `argus_backend_app` volume will be cleared and replaced; pause any Prefect workers that mount the volume before rebuilding.
 
 ## Environment Configuration
 
@@ -54,7 +54,7 @@ Copy the example file and set all required variables before starting containers.
 | `DEBUG` | Debug mode; use `False` for any shared or production environment | `False` |
 | `WORKFLOW_ENCRYPTION_KEYS` | Comma-separated Fernet key ring for workflow secrets; the first key encrypts new values. **Required when `DEBUG=False`**, and every key must be a valid Fernet key | `<generated Fernet key>` |
 | `ALLOWED_HOSTS` | Comma-separated allowed hostnames; must not contain `*` when `DEBUG=False` | `localhost,127.0.0.1,backend` |
-| `CSRF_TRUSTED_ORIGINS` | Comma-separated origins, no spaces, including scheme | `http://localhost:3000` |
+| `CSRF_TRUSTED_ORIGINS` | Comma-separated origins, no spaces, including scheme | `http://localhost` |
 | `POSTGRES_DB` | PostgreSQL database name | `siem_db` |
 | `POSTGRES_USER` | PostgreSQL username | `siem_user` |
 | `POSTGRES_PASSWORD` | PostgreSQL password — replace the example value | `<strong password>` |
@@ -119,11 +119,11 @@ Used for OTP and notification emails.
 | `DEFAULT_FROM_EMAIL` | Default sender address | `noreply@example.com` |
 | `EMAIL_TIMEOUT` | SMTP timeout in seconds | `15` |
 
-## Services and Ports (Development)
+## Default Services and Ports
 
 | Service | Container | Host Port | Container Port |
 |---|---|---|---|
-| Frontend (Next.js) | `frontend` | 3000 | 3000 |
+| Frontend (Next.js) | `frontend` | 80 | 3000 |
 | Backend (Django) | `backend` | 8000 | 8000 |
 | PostgreSQL | `postgres` | 5432 | 5432 |
 | `backend-app-init` | — | — | — *(runs once, then exits)* |
@@ -156,7 +156,7 @@ docker exec -it postgres psql -U <POSTGRES_USER> -d <POSTGRES_DB> -c "SELECT 1;"
 
 ```bash
 # All services
-docker-compose -f docker-compose.dev.yml logs -f
+docker compose -f docker-compose.yaml logs -f
 
 # Single service
 docker logs backend
@@ -172,11 +172,11 @@ docker exec -it backend python manage.py createsuperuser
 
 | Command | Description |
 |---|---|
-| `make build-dev` | Build images, run `backend-app-init`, start db, backend, frontend |
-| `make redeploy-dev` | `down`, then rebuild and start |
-| `make logs-dev` | Tail development logs |
-| `make stop-dev` / `make start-dev` | Stop or resume db, backend, frontend (never re-runs the initializer) |
-| `make restart-dev` | Restart all dev containers |
-| `make clean-dev` | Remove dev containers, **volumes**, and images |
+| `make build` | Build images, run `backend-app-init`, start db, backend, frontend |
+| `make redeploy` | `down`, then rebuild and start |
+| `make logs` | Tail Compose logs |
+| `make stop` / `make start` | Stop or resume db, backend, frontend (never re-runs the initializer) |
+| `make restart` | Restart db, backend, and frontend |
+| `make clean` | Remove containers, **volumes**, and images |
 
-> Each target has a `-prod` twin. For production deployment (Gunicorn, port 80, hardened settings) and the full target list, see [Docker Deployment]({{ '/en/docker-deployment/' | relative_url }}).
+See [Docker Deployment]({{ '/en/docker-deployment/' | relative_url }}) for production settings, persistent volumes, and the full list of Make targets.

@@ -350,6 +350,8 @@ Open `Automation → Executions` (or **View Executions** in the workflow list).
 | **Filter by Status** | `Completed`, `Running`, `Pending`, `Failed`, `Cancelled` |
 | **Refresh** | Reloads; the table also refreshes every 5 seconds while the tab is visible |
 
+The table shows 10 executions per page by default and displays the total for the current filters. Changing either filter or the page size returns to the first page.
+
 | Column | Description |
 |---|---|
 | **Workflow** | Workflow name |

@@ -39,34 +39,24 @@ The Prefect server and Prefect worker are **not** part of this stack. They run e
 
 ### The `argus_backend_app` Volume
 
-The backend container runs from the named volume `argus_backend_app` (mounted at `/app`), not from the image filesystem. On every `make build-*` the `backend-app-init` container empties the volume and copies the freshly built application into it. A Prefect worker that needs the same application code can mount this volume.
+The backend container runs from the named volume `argus_backend_app` (mounted at `/app`), not from the image filesystem. When you run `make build` or `make build-backend`, the `backend-app-init` container empties the volume and copies the freshly built application into it. A Prefect worker that needs the same application code can mount this volume.
 
-> **Warning:** the Makefile prints "argus_backend_app will be cleared and replaced. Pause all Prefect workers using it first." Pause any worker that mounts the volume before running a `build-*` target.
-
----
-
-## Development vs. Production
-
-| Concern | Development | Production |
-|---|---|---|
-| Compose file | `docker-compose.dev.yml` | `docker-compose.prod.yml` |
-| Backend server | Django dev server (image default command) | Gunicorn: 4 workers, `gthread` worker class, 8 threads |
-| Frontend host port | 3000 | 80 (container port 3000) |
-| `DEBUG` | Set in `.env` | `False` (required for production) |
-| Backend code | From the `argus_backend_app` volume; rebuild to update (no source bind mount) | Same |
-| Extra volumes | — | `static_volume` (`/app/staticfiles`) and `media_volume` (`/app/media`) |
-| Restart policy | `unless-stopped` | `always` |
+> **Warning:** the Makefile prints "argus_backend_app will be cleared and replaced. Pause all Prefect workers using it first." Pause any worker that mounts the volume before running `make build` or `make build-backend`.
 
 ---
+
+## Compose configuration
+
+Local and production deployments use the same root `docker-compose.yaml` and Make targets. The backend runs Gunicorn in both environments. For local testing alongside another instance, give the test stack its own container names and volumes, including the explicitly named `argus_backend_app` volume, and bind its published ports to unused loopback ports. The Compose project name alone does not isolate explicitly named resources.
 
 ## Production Deployment
 
 ### Start Services
 
 ```bash
-make build-prod
+make build
 # without Make, the first start can be:
-# docker-compose -f docker-compose.prod.yml up --build -d
+# docker compose -f docker-compose.yaml up --build -d
 ```
 
 ### Service Ports (Production)
@@ -80,14 +70,14 @@ make build-prod
 ### View Logs
 
 ```bash
-make logs-prod
+make logs
 ```
 
 ### Stop and Resume
 
 ```bash
-make stop-prod     # stop containers
-make start-prod    # start db, backend, frontend again (does not re-run the initializer)
+make stop     # stop containers
+make start    # start db, backend, frontend again (does not re-run the initializer)
 ```
 
 ---
@@ -111,7 +101,7 @@ Before exposing the platform to production traffic:
 - [ ] Behind HTTPS, set `SECURE_SSL_REDIRECT`, `SECURE_HSTS_SECONDS` (with `SECURE_HSTS_INCLUDE_SUBDOMAINS` / `SECURE_HSTS_PRELOAD` if appropriate), and keep `SESSION_COOKIE_SECURE` / `CSRF_COOKIE_SECURE` at `true`
 - [ ] If TLS ends at a proxy or load balancer, set `SECURE_PROXY_SSL_HEADER=HTTP_X_FORWARDED_PROTO,https`
 - [ ] Set `DJANGO_DEPLOY_CHECK=1` to run `manage.py check --deploy` at every container start
-- [ ] Remove port `5432` exposure from `docker-compose.prod.yml` if external DB access is not required
+- [ ] Remove port `5432` exposure from `docker-compose.yaml` if external DB access is not required
 - [ ] Place a TLS-terminating reverse proxy (Nginx, Traefik) in front of the frontend container
 - [ ] Replace all example passwords in `.env` before first deployment
 - [ ] Confirm that `.env` is not committed to version control (check `.gitignore`)
@@ -162,28 +152,26 @@ Optional. Set `KIBANA_BASE_URL` and either `KIBANA_API_KEY` or `KIBANA_USERNAME`
 
 ### Makefile Quick Reference
 
-Every target exists in a `-dev` and a `-prod` variant (`<target>-prod` shown).
-
 | Command | Description |
 |---|---|
-| `make build-prod` | Build images, clear and refill `argus_backend_app`, start db, backend, frontend |
-| `make build-backend-prod` | Rebuild and recreate only the backend (other services must already be running) |
-| `make build-frontend-prod` | Rebuild and recreate only the frontend |
-| `make redeploy-prod` | `down`, then rebuild and start |
-| `make stop-prod` / `make start-prod` | Stop, or resume db, backend, frontend |
-| `make restart-prod` | Restart all containers |
-| `make logs-prod` | Tail logs |
-| `make clean-prod` | Remove containers, **volumes**, and images |
-| `make clean-rebuild-prod` | `clean`, then rebuild and start |
+| `make build` | Build images, clear and refill `argus_backend_app`, start db, backend, frontend |
+| `make build-backend` | Rebuild and recreate only the backend (other services must already be running) |
+| `make build-frontend` | Rebuild and recreate only the frontend |
+| `make redeploy` | `down`, then rebuild and start |
+| `make stop` / `make start` | Stop, or resume db, backend, frontend |
+| `make restart` | Restart db, backend, and frontend |
+| `make logs` | Tail logs |
+| `make clean` | Remove containers, **volumes**, and images |
+| `make clean-rebuild` | `clean`, then rebuild and start |
 
-The registry used for base images is set with `IMAGE_REGISTRY` (default `docker.io/library`), for example `make build-prod IMAGE_REGISTRY=<registry>/<namespace>`; do not include a URL scheme.
+The registry used for base images is set with `IMAGE_REGISTRY` (default `docker.io/library`), for example `make build IMAGE_REGISTRY=<registry>/<namespace>`; do not include a URL scheme.
 
-> `clean-*` removes volumes, including `postgres_data` and `argus_backend_app`. Take a database backup first.
+> `make clean` and `make clean-rebuild` remove volumes, including `postgres_data` and `argus_backend_app`. Take a database backup first.
 
 ### Restart a Single Service
 
 ```bash
-docker-compose -f docker-compose.prod.yml restart backend
+docker compose -f docker-compose.yaml restart backend
 ```
 
 ### Rebuild a Single Service
@@ -191,8 +179,8 @@ docker-compose -f docker-compose.prod.yml restart backend
 Use the Makefile targets so the backend volume is refreshed correctly:
 
 ```bash
-make build-backend-prod
-make build-frontend-prod
+make build-backend
+make build-frontend
 ```
 
 ### Run Django Management Commands
@@ -234,7 +222,7 @@ docker exec -i postgres psql -U <POSTGRES_USER> <POSTGRES_DB> < backup_YYYYMMDD.
 
 ### Data Persistence
 
-PostgreSQL data is stored in a named Docker volume (`postgres_data`). It persists across `docker-compose down` and restarts but is **removed** with `docker-compose down --volumes` and by every `clean-*` target.
+PostgreSQL data is stored in a named Docker volume (`postgres_data`). It persists across `docker-compose down` and restarts but is **removed** with `docker-compose down --volumes` and by every `make clean` and `make clean-rebuild` target.
 
 > Maintain regular off-host backups before running any `down --volumes` or `clean` commands.
 
@@ -257,7 +245,7 @@ Static files are served by WhiteNoise; the frontend also rewrites `/admin`, `/st
 For production HTTPS, place a reverse proxy in front of the frontend container. The production compose file publishes the frontend on host port **80** (container port 3000), so a proxy on the same host cannot also listen on port 80 unless you change the mapping. Two options:
 
 - Keep the mapping and let Nginx listen on 443 only, proxying to `127.0.0.1:80`.
-- Change the frontend mapping in `docker-compose.prod.yml` to `"127.0.0.1:3000:3000"`, proxy to `127.0.0.1:3000`, and let Nginx own ports 80 and 443.
+- Change the frontend mapping in `docker-compose.yaml` to `"127.0.0.1:3000:3000"`, proxy to `127.0.0.1:3000`, and let Nginx own ports 80 and 443.
 
 Example Nginx server block for the first option:
 
@@ -336,7 +324,7 @@ Check: `.env` exists and contains all required variables; no port conflicts on t
 
 ### Backend files look stale after a rebuild
 
-The backend runs from the `argus_backend_app` volume. Rebuild with `make build-backend-<env>` (or `make build-<env>`), which rebuilds the image and re-runs the initializer so the volume is refreshed.
+The backend runs from the `argus_backend_app` volume. Rebuild with `make build-backend` (or `make build`), which rebuilds the image and re-runs the initializer so the volume is refreshed.
 
 ### Port already in use
 
@@ -351,10 +339,10 @@ netstat -ano | findstr :8000
 ### Full clean rebuild
 
 ```bash
-make clean-rebuild-prod
+make clean-rebuild
 # or manually:
-docker-compose -f docker-compose.prod.yml down --volumes --rmi all
-docker-compose -f docker-compose.prod.yml up --build -d
+docker compose -f docker-compose.yaml down --volumes --rmi all
+docker compose -f docker-compose.yaml up --build -d
 ```
 
 > This deletes all volumes, including the database. Back up first.

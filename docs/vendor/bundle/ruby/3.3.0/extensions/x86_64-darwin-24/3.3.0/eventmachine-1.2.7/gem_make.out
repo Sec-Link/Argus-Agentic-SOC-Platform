@@ -1,0 +1,19 @@
+current directory: /Users/jakegu/all_in_one/fuye/Argus-Agentic-SOC-Platform/docs/vendor/bundle/ruby/3.3.0/gems/eventmachine-1.2.7/ext/fastfilereader
+/Users/jakegu/.rbenv/versions/3.3.1/bin/ruby extconf.rb
+creating Makefile
+
+current directory: /Users/jakegu/all_in_one/fuye/Argus-Agentic-SOC-Platform/docs/vendor/bundle/ruby/3.3.0/gems/eventmachine-1.2.7/ext/fastfilereader
+make DESTDIR\= sitearchdir\=./.gem.20261215-24472-42xgfk sitelibdir\=./.gem.20261215-24472-42xgfk clean
+
+current directory: /Users/jakegu/all_in_one/fuye/Argus-Agentic-SOC-Platform/docs/vendor/bundle/ruby/3.3.0/gems/eventmachine-1.2.7/ext/fastfilereader
+make DESTDIR\= sitearchdir\=./.gem.20261215-24472-42xgfk sitelibdir\=./.gem.20261215-24472-42xgfk
+compiling mapper.cpp
+compiling rubymain.cpp
+linking shared-object fastfilereaderext.bundle
+
+current directory: /Users/jakegu/all_in_one/fuye/Argus-Agentic-SOC-Platform/docs/vendor/bundle/ruby/3.3.0/gems/eventmachine-1.2.7/ext/fastfilereader
+make DESTDIR\= sitearchdir\=./.gem.20261215-24472-42xgfk sitelibdir\=./.gem.20261215-24472-42xgfk install
+/usr/bin/install -c -m 0755 fastfilereaderext.bundle ./.gem.20261215-24472-42xgfk
+
+current directory: /Users/jakegu/all_in_one/fuye/Argus-Agentic-SOC-Platform/docs/vendor/bundle/ruby/3.3.0/gems/eventmachine-1.2.7/ext/fastfilereader
+make DESTDIR\= sitearchdir\=./.gem.20261215-24472-42xgfk sitelibdir\=./.gem.20261215-24472-42xgfk clean

@@ -15,64 +15,20 @@ AI 智能体是协助 SOC 分析员进行事件调查的集成智能层。它能
 
 ## 配置
 
-**导航路径：** `Administration → AI Assistant`
+**导航：** `Administration → AI Assistant`
 
-页面包含五个标签页：**General**、**MCP Status Monitor**、**Skill Monitor**、**MCP Management** 和 **Skills Management**。General 设置存储在浏览器本地存储中；MCP 服务器和技能存储在服务端。
+模型、执行限制、智能体、工具、MCP 服务和技能均保存在服务端。可见的标签页和操作取决于账号权限。
 
-> **只读视图：** 访客账号会看到横幅提示：无法查看已存储的 API Key 或令牌，也无法修改 AI Assistant 设置。表单被禁用，**Add MCP** / **Add Skill** 按钮被隐藏。
+### Models
 
-### General
+1. 进入 **Models**，点击 **Add model**。
+2. 填写模型名称、端点、模型标识和 API Key，设置请求超时并启用该配置。
+3. 为模型分配可以在会话中使用它的角色，然后保存。
+4. 点击模型行中的 **Test**。测试失败时，检查端点、模型标识、密钥以及后端到模型服务的网络连通性。
 
-![AI Assistant 通用设置]({{ '/assets/images/ai-agent/general-configured-n.png' | relative_url }})
+在 **Execution limits** 中设置整条消息和等待审批的时限。在 **Agents** 中配置角色可用的智能体。通过 **AI tool monitor** 和 **Model usage** 查看工具执行和模型使用情况。
 
-| 设置项 | 说明 |
-|---|---|
-| **Enable AI Assistant** | 总开关 — 必须开启，工单详情页才会显示 AI 功能 |
-| **OpenAI API Key** | 管理员提供的 OpenAI 兼容 API Key |
-| **Model** | 端点支持的模型标识符 |
-| **Base URL** | API 端点地址（如 `https://api.openai.com/v1`） |
-| **Timeout (seconds)** | 请求超时时间，单位秒——对响应较慢的模型可适当调大 |
-
-填写完字段后：
-1. 点击 **Test Connectivity** 验证模型端点可达且 Key 有效。成功时会提示已连接的模型名称。
-2. 点击 **Save General** 将设置保存到当前浏览器（提示 "General settings saved"）。
-
-由于 General 设置保存在浏览器中，每位分析员的浏览器都需要各自配置。若连通性测试失败，请检查 Base URL、API Key、模型名称，以及平台到端点的网络访问。
-
----
-
-## MCP Status Monitor
-
-MCP Status Monitor 跟踪所有 MCP 工具调用的运行健康状态。
-
-![MCP 状态监控]({{ '/assets/images/ai-agent/mcp-status-monitor-n.png' | relative_url }})
-
-**Execution Statistics** 显示：
-
-| 指标 | 说明 |
-|---|---|
-| **Total Calls** | 累计 MCP 工具调用次数，以及成功与失败次数 |
-| **Success Rate** | 所有 MCP 工具的调用成功百分比 |
-| **Last Invocation** | 最近一次调用的时间戳（当前筛选范围） |
-| 各工具卡片 | 每个工具的总调用数及成功、失败次数 |
-
-**Recent Executions** 列出单次调用。可使用 **Search tool name** 搜索框和状态筛选（**All Status**、**Completed**、**Failed**、**Running**）缩小范围。列：**Tool**、**Source**、**Status**、**Start Time**、**Duration**、**Action**。
-
-点击某行的 **Details** 打开 **Tool call details**：执行信息（工具、状态、时间、执行 ID、端点）、**Request params**、**Response**，以及失败调用的 **Error** 卡片。请求和响应区块都带有复制按钮。
-
-通过此视图可诊断 AI 智能体在分析过程中是否成功调用了上下文工具。
-
----
-
-## Skill Monitor
-
-Skill Monitor 展示技能的使用统计。
-
-![Skill 监控]({{ '/assets/images/ai-agent/skill-monitor-n.png' | relative_url }})
-
-**Skill Execution Statistics** 显示技能调用总数。**Skill Usage** 表的列为 **Skill**、**Total**、**Success**、**Failed**、**Last Call**。
-
-当某技能的说明被载入一次 AI 分析或对话时计一次调用；失败次数表示未能找到该技能文档。没有对应行或调用次数为 0，说明尚无 AI 会话选用过该技能，参见“技能如何被使用”一节。
+> 访客账号为只读，无法查看已保存的密钥或令牌。
 
 ---
 
@@ -149,7 +105,7 @@ MCP JSON-RPC 端点为 `/api/v1/ai-assistant/mcp/`，工具清单位于 `/api/v1
 
 ### Available Skills (Library)
 
-**Available Skills (Library)** 表是技能库中现有技能的只读列表，包含 **Name**、**Title**、**Description** 和 **Status** 标签：
+**Available Skills (Library)** 表显示库中各技能的 **Name**、**Title**、**Description** 和 **Status**。
 
 | 状态 | 含义 |
 |---|---|
@@ -157,7 +113,7 @@ MCP JSON-RPC 端点为 `/api/v1/ai-assistant/mcp/`，工具清单位于 `/api/v1
 | **Disabled** | 已添加但已关闭 |
 | **Not Added** | 存在于技能库中但尚未添加 |
 
-页面没有“从技能库添加”按钮。要使用某个库技能，请创建同名（**Name** 相同）的 Configured Skill（必要时将其内容粘贴到 **Content (SKILL.md)**）并启用。**库技能在添加并启用之前不会生效。**
+具备查看和添加技能权限时，点击 **Not Added** 技能旁的 **Add**。在 **Add Skill from Library** 中检查预览和配置，再点击 **Add**。Argus 会保存配置，并使用库中原有的 `SKILL.md`。在 **Configured Skills** 中检查 **Enabled** 开关，确认技能可用。
 
 技能库内置十个技能：
 
@@ -180,48 +136,19 @@ MCP JSON-RPC 端点为 `/api/v1/ai-assistant/mcp/`，工具清单位于 `/api/v1
 
 ## 技能如何被使用
 
-只有**已启用**的技能才会被应用。
-
-- **Run AI Assistant** — 将工单证据（包括告警 JSON）和已启用技能列表交给 AI 模型，由其返回相关技能。若该选择调用失败，则回退到文本匹配：将技能名称与工单证据比对。每个被选中技能的正文（最多 12,000 个字符）会加入分析提示词，结果中会列出所用技能（`skills_used`）。
-- **Chat** — 已启用技能作为候选。平台先针对你的消息选出相关技能，并在模型回答之前自动执行 `list_skills` 和 `read_skill`，然后将所选技能文本注入提示词。模型仍可调用 `read_skill` 读取其他技能，但已预加载的技能不会被重复读取。
-
-在聊天面板中，带有工具活动的助手回复会显示一个 trace，并带有 **Expand** / **Collapse** 按钮；自动执行的 `list_skills` / `read_skill` 步骤会出现在其中。
+调查智能体和当前角色具备技能使用权限时，已启用的技能可以为调查提供指导。发现技能会列出可用技能，读取技能会加载当前任务所需的指南。已记录的工具调用可在 **AI tool monitor** 中查看。
 
 ---
 
 ## 在工单中使用 AI 智能体
 
-AI 智能体在工单详情视图中使用。
+打开 `Investigation → Tickets → [工单] → AI Assistant`。当前角色有可用的已启用模型时，点击 **New** 创建调查会话，再输入与工单相关的问题。历史调查可从会话列表重新打开。
 
-**导航路径：** `Investigation → Tickets → [任意工单] → Incident 标签页`
+![合成工单调查会话与探索图]({{ '/assets/images/ai-agent/ticket-investigation.gif' | relative_url }})
 
-![工单详情 — AI Assistant 面板]({{ '/assets/images/ai-agent/ticket-detail-n.png' | relative_url }})
-
-### 一键分析
-
-点击 **Run AI Assistant** 触发自动分析。AI 读取工单的告警数据、关联可观测指标和历史记录后生成：
-
-- **告警解释** — 通俗语言的告警含义摘要
-- **风险级别建议** — 带理由的严重级别建议
-- **已完成任务** — AI 已执行的操作
-- **下一步任务** — 建议分析员跟进的事项
-
-### AI Chat
-
-![AI Chat 面板]({{ '/assets/images/ai-agent/ai-chat-panel-n.png' | relative_url }})
-
-点击 **Chat** 打开针对当前工单的交互式对话：
-
-1. 聊天上下文自动包含工单元数据和关联告警。
-2. 在输入框输入问题或指令。
-3. AI 返回分析结果、建议或结构化输出。
-4. 聊天历史按工单持久化保存。
-
-**Chat 提示示例：**
-- "从这条告警中提取所有 IOC，格式化为列表。"
-- "分析这批告警隐含的攻击链。"
-- "我应该优先执行哪些遏制步骤？"
-- "这是真阳性还是误报？请给出理由。"
+- **Exploration Graph** 展示会话记录的调查关系。
+- **Findings** 展示有证据支撑的发现及证据缺口。
+- **Report** 展示已生成的调查报告。生成失败时，在 Reporter 会话中查看详情。
 
 ### @ai 提及
 
@@ -237,8 +164,8 @@ AI 智能体在工单详情视图中使用。
 
 1. 从工单列表打开目标工单。
 2. **先**人工查看 **Case Details**、**Timeline**、**Alerts**、**Raw Message** 和 **Evidence**。
-3. 点击 **Run AI Assistant** 获取初步自动评估。
-4. 通过 **Chat** 追问：提取 IOC、解释告警逻辑、请求响应步骤。
+3. 在 **AI Assistant** 中创建会话并请求初步评估。
+4. 在会话中追问，例如提取可观测对象或解释告警逻辑。
 5. 对所有 AI 输出进行批判性审查后再采取行动。
 6. 只将经过确认的信息写入评论、任务或处置结论。
 
@@ -248,10 +175,10 @@ AI 智能体在工单详情视图中使用。
 
 | 问题 | 检查项 |
 |---|---|
-| AI 不响应 | 检查 Enable AI Assistant 开关；验证 API Key、Model、Base URL、Timeout；运行 Test Connectivity；注意 General 设置按浏览器保存 |
+| AI 不响应 | 确认角色已分配可用的已启用模型，然后在 **Models** 中点击 **Test** |
 | 无法编辑设置 | 访客账号为只读视图；请使用内部账号 |
-| MCP 工具无调用 | 查看 MCP Status Monitor 排查失败原因；确认工单场景是否触发工具使用 |
-| 某个库技能始终未被使用 | 其状态必须为 **Enabled**：在 Configured Skills 中以相同的 **Name** 添加并打开 **Enabled** 开关 |
-| Skill Usage 为空或某技能调用次数为 0 | 尚无 AI 分析或对话选用过该技能；确认技能已启用，且其 **Description** 和名称准确描述了应处理的场景 |
+| MCP 工具无调用 | 查看 **AI tool monitor** 排查失败原因；确认工单场景是否触发工具使用 |
+| 某个库技能始终未被使用 | 其状态必须为 **Enabled**：从 **Available Skills (Library)** 添加，并在 **Configured Skills** 打开 **Enabled** 开关 |
+| 技能没有调用记录 | 尚无 AI 分析或对话选用过该技能；确认技能已启用，且其 **Description** 和名称准确描述了应处理的场景 |
 | 技能出现失败调用 | 技能库中找不到该技能文档；检查 **Name** 是否与技能目录名一致 |
 | Chat 分析不准确 | AI 仅使用当前工单上下文——在战情室中补充更多证据可提升分析质量 |

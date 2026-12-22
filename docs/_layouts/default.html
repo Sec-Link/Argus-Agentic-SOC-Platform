@@ -71,10 +71,10 @@
         <div class="top-bar">
           <div class="top-bar-actions">
             <div class="lang-switcher" role="navigation" aria-label="Language">
-              <a href="#" class="lang-btn{% if page.lang == 'en' %} lang-active{% endif %}"
+              <a href="{{ '/en/' | append: page.lang_ref | append: '/' | relative_url }}" class="lang-btn{% if page.lang == 'en' %} lang-active{% endif %}"
                  onclick="switchLang('en'); return false;">EN</a>
               <span class="lang-sep">/</span>
-              <a href="#" class="lang-btn{% if page.lang == 'zh' %} lang-active{% endif %}"
+              <a href="{{ '/zh/' | append: page.lang_ref | append: '/' | relative_url }}" class="lang-btn{% if page.lang == 'zh' %} lang-active{% endif %}"
                  onclick="switchLang('zh'); return false;">中文</a>
             </div>
             <button class="theme-toggle" onclick="toggleTheme()"

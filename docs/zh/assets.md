@@ -11,7 +11,7 @@ lang_ref: assets
 
 **导航路径：** `Investigation → Assets`
 
-<!-- TODO screenshot: assets/images/assets/assets-list.png (Assets page with toolbar, search box and table) -->
+![资产列表的空状态]({{ '/assets/images/assets/assets-list.png' | relative_url }})
 
 ---
 

@@ -17,62 +17,18 @@ The AI Agent is an integrated intelligence layer that assists SOC analysts durin
 
 **Navigation:** `Administration → AI Assistant`
 
-The page has five tabs: **General**, **MCP Status Monitor**, **Skill Monitor**, **MCP Management**, and **Skills Management**. General settings are stored in the browser's local storage; MCP servers and skills are stored on the server.
+Argus stores models, execution limits, agents, tools, MCP servers, and skills on the server. Available tabs and actions depend on your permissions.
 
-> **Read-only view:** guest accounts see a banner stating they cannot view stored API keys or tokens and cannot modify AI Assistant settings. The forms are disabled and the **Add MCP** / **Add Skill** buttons are hidden.
+### Models
 
-### General
+1. Open **Models** and click **Add model**.
+2. Enter the model name, endpoint, model identifier, and API key. Set the request timeout and enable the profile.
+3. Assign the roles allowed to use the profile in conversations, then save.
+4. Click **Test** on the model row. If it fails, check the endpoint, model identifier, key, and connectivity from the backend.
 
-![AI Assistant General Settings]({{ '/assets/images/ai-agent/general-configured-n.png' | relative_url }})
+Use **Execution limits** to set time limits for the full message and for approval waits. Use **Agents** to configure the agents available to your roles. **AI tool monitor** and **Model usage** show tool execution and model activity.
 
-| Setting | Description |
-|---|---|
-| **Enable AI Assistant** | Master toggle — must be on for AI features to appear in ticket detail views |
-| **OpenAI API Key** | An OpenAI-compatible API key provided by your administrator |
-| **Model** | Model identifier supported by your endpoint |
-| **Base URL** | API endpoint URL (for example `https://api.openai.com/v1`) |
-| **Timeout (seconds)** | Request timeout in seconds — increase for slower models |
-
-After filling in the fields:
-1. Click **Test Connectivity** to verify the model endpoint is reachable and the key is valid. A success message shows the connected model name.
-2. Click **Save General** to store the settings in this browser ("General settings saved").
-
-Because General settings live in the browser, each analyst's browser needs them configured. If the connectivity test fails, check the Base URL, API key, model name, and network access from the platform to the endpoint.
-
----
-
-## MCP Status Monitor
-
-The MCP Status Monitor tracks the operational health of all MCP tool invocations.
-
-![MCP Status Monitor]({{ '/assets/images/ai-agent/mcp-status-monitor-n.png' | relative_url }})
-
-**Execution Statistics** shows:
-
-| Metric | Description |
-|---|---|
-| **Total Calls** | Cumulative MCP tool invocation count, with success and failed counts |
-| **Success Rate** | Percentage of successful calls across all MCP tools |
-| **Last Invocation** | Timestamp of the most recent invocation (current filter scope) |
-| Per-tool cards | Total calls with success and failed counts for each tool |
-
-**Recent Executions** lists individual calls. Use the **Search tool name** box and the status filter (**All Status**, **Completed**, **Failed**, **Running**) to narrow the list. Columns: **Tool**, **Source**, **Status**, **Start Time**, **Duration**, **Action**.
-
-Click **Details** on a row to open **Tool call details**: execution info (tool, status, time, execution ID, endpoint), **Request params**, **Response**, and an **Error** card for failed calls. The request and response blocks each have a copy button.
-
-Use this view to diagnose whether the AI Agent is successfully invoking context tools during analysis.
-
----
-
-## Skill Monitor
-
-The Skill Monitor displays usage statistics for skills.
-
-![Skill Monitor]({{ '/assets/images/ai-agent/skill-monitor-n.png' | relative_url }})
-
-**Skill Execution Statistics** shows the total number of skill calls. The **Skill Usage** table has the columns **Skill**, **Total**, **Success**, **Failed**, and **Last Call**.
-
-A skill is counted when its instructions are loaded for an AI run or chat; a failed count means the skill document could not be found. A skill with no row, or zero calls, has not been selected by any AI session yet — see [How Skills Are Used](#how-skills-are-used).
+> Guest accounts have a read-only view and cannot see stored keys or tokens.
 
 ---
 
@@ -149,7 +105,7 @@ The **Configured Skills** table shows skills registered on this platform: **Name
 
 ### Available Skills (Library)
 
-The **Available Skills (Library)** table is a read-only list of the skills found in the skill library, with **Name**, **Title**, **Description**, and a **Status** tag:
+The **Available Skills (Library)** table lists each skill's **Name**, **Title**, **Description**, and **Status**.
 
 | Status | Meaning |
 |---|---|
@@ -157,7 +113,7 @@ The **Available Skills (Library)** table is a read-only list of the skills found
 | **Disabled** | Added but switched off |
 | **Not Added** | Present in the library but not yet added |
 
-There is no add-from-library button. To use a library skill, create a configured skill with the same **Name** (paste its content into **Content (SKILL.md)** if needed) and enable it. **Library skills are not active until they are added and enabled.**
+With permission to view and add skills, click **Add** next to a **Not Added** skill. Review the preview and configuration in **Add Skill from Library**, then click **Add**. Argus saves the configuration and uses the library's `SKILL.md`. Check the **Enabled** switch in **Configured Skills** to confirm the skill is available.
 
 The library ships with ten skills:
 
@@ -180,48 +136,19 @@ Each skill is a directory containing a `SKILL.md` file. The library directory is
 
 ## How Skills Are Used
 
-Skills are applied only when they are **enabled**.
-
-- **Run AI Assistant** — the AI model is given the ticket evidence (including the alert JSON) and the list of enabled skills, and returns the relevant ones. If that selection call fails, a text-match fallback compares the skill names with the ticket evidence. The body of each selected skill (up to 12,000 characters) is added to the analysis prompt, and the result lists the skills used (`skills_used`).
-- **Chat** — enabled skills are offered as candidates. The platform first selects relevant ones for your message and automatically runs `list_skills` and `read_skill` before the model answers, then injects the selected skill text into the prompt. The model can still call `read_skill` for additional skills, but a skill that was already preloaded is not read twice.
-
-In the chat panel, each assistant reply with tool activity shows a trace with an **Expand** / **Collapse** button; the automatic `list_skills` / `read_skill` steps appear there.
+Enabled skills can provide investigation guidance when the session's agent and your role can use them. Skill discovery lists available skills, and reading a skill loads its instructions for the current task. Use **AI tool monitor** to review recorded tool calls.
 
 ---
 
 ## Using the AI Agent in Tickets
 
-The AI Agent is accessed from within the ticket detail view.
+Open `Investigation → Tickets → [ticket] → AI Assistant`. With an enabled model available to your role, click **New** to start an investigation session and enter a question about the case. Use the session list to reopen an earlier investigation.
 
-**Navigation:** `Investigation → Tickets → [any ticket] → Incident tab`
+![Synthetic ticket investigation and exploration graph]({{ '/assets/images/ai-agent/ticket-investigation.gif' | relative_url }})
 
-![Ticket Detail — AI Assistant Panel]({{ '/assets/images/ai-agent/ticket-detail-n.png' | relative_url }})
-
-### One-Click Analysis
-
-Click **Run AI Assistant** to trigger automated analysis. The AI reads the ticket's alert data, linked observables, and history, then generates:
-
-- **Alert Explanation** — plain-language summary of what the alert means
-- **Risk Level Recommendation** — suggested severity with rationale
-- **Completed Tasks** — actions the AI has already performed
-- **Next Tasks** — recommended follow-up for the analyst
-
-### AI Chat
-
-![AI Chat Panel]({{ '/assets/images/ai-agent/ai-chat-panel-n.png' | relative_url }})
-
-Click **Chat** to open an interactive conversation scoped to the current ticket:
-
-1. The chat context automatically includes ticket metadata and linked alerts.
-2. Type questions or instructions in the input field.
-3. The AI responds with analysis, recommendations, or structured output.
-4. Chat history persists per ticket.
-
-**Example chat prompts:**
-- "Extract all IOCs from this alert and format them as a list."
-- "Explain the attack chain implied by these alerts."
-- "What containment steps should I take first?"
-- "Is this likely a true positive or false positive? Why?"
+- **Exploration Graph** shows the relationships recorded in the session.
+- **Findings** shows evidence-backed findings and evidence gaps.
+- **Report** shows the investigation report after generation. If generation fails, check the Reporter session for details.
 
 ### @ai Mention
 
@@ -237,8 +164,8 @@ Type `@playbook <name>` to invoke a callable workflow with the current ticket as
 
 1. Open a ticket from the Tickets list.
 2. Manually review **Case Details**, **Timeline**, **Alerts**, **Raw Message**, and **Evidence** first.
-3. Click **Run AI Assistant** for an initial automated assessment.
-4. Use **Chat** to ask follow-up questions: extract IOCs, clarify alert logic, request response steps.
+3. Start a session in **AI Assistant** and ask for an initial assessment.
+4. Ask follow-up questions in the session to extract observables or clarify alert logic.
 5. Critically review all AI output before acting on it.
 6. Record only confirmed findings in comments, tasks, or resolution notes.
 
@@ -248,10 +175,10 @@ Type `@playbook <name>` to invoke a callable workflow with the current ticket as
 
 | Issue | Check |
 |---|---|
-| AI not responding | Enable AI Assistant toggle; verify API Key, Model, Base URL, Timeout; run Test Connectivity; remember General settings are per browser |
+| AI not responding | Check that an enabled model is assigned to your role and run **Test** in **Models** |
 | Cannot edit settings | Guest accounts have a read-only view; use an internal account |
-| MCP tools not invoking | Check MCP Status Monitor for failures; confirm the ticket scenario triggers tool usage |
-| A library skill never gets used | Its status must be **Enabled**: add it under Configured Skills with the same **Name** and switch **Enabled** on |
-| Skill Usage is empty or a skill shows zero calls | No AI run or chat has selected that skill yet; check that the skill is enabled and that its **Description** and name describe the cases it should handle |
+| MCP tools not invoking | Check **AI tool monitor** for failures; confirm the ticket scenario triggers tool usage |
+| A library skill never gets used | Its status must be **Enabled**: add it from **Available Skills (Library)** and switch **Enabled** on in **Configured Skills** |
+| A skill has no recorded calls | No AI run or chat has selected that skill yet; check that the skill is enabled and that its **Description** and name describe the cases it should handle |
 | Skill shows failed calls | The skill document was not found in the library; check that **Name** matches the skill directory name |
 | Chat gives inaccurate responses | The AI uses only the current ticket context; add more evidence to the War Room for richer analysis |

@@ -350,6 +350,8 @@ lang_ref: automation
 | **Filter by Status** | `Completed`、`Running`、`Pending`、`Failed`、`Cancelled` |
 | **Refresh** | 重新加载；标签页可见时表格每 5 秒自动刷新 |
 
+表格默认每页显示 10 条执行记录，并显示当前筛选条件下的总数。更改筛选条件或每页条数后，列表会回到第一页。
+
 | 列 | 说明 |
 |---|---|
 | **Workflow** | 工作流名称 |

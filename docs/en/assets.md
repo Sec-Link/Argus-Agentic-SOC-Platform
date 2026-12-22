@@ -11,7 +11,7 @@ The Assets module is a lightweight CMDB. It keeps an inventory of hosts and devi
 
 **Navigation:** `Investigation → Assets`
 
-<!-- TODO screenshot: assets/images/assets/assets-list.png (Assets page with toolbar, search box and table) -->
+![Assets list in the empty state]({{ '/assets/images/assets/assets-list.png' | relative_url }})
 
 ---
 

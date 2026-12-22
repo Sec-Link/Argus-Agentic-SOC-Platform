@@ -28,6 +28,7 @@ exclude:
   - "*.sh"
   - Gemfile
   - Gemfile.lock
+  - vendor/bundle/
 
 # Plugins supported by GitHub Pages
 plugins:

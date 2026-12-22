@@ -58,10 +58,9 @@ Splunk 的路径更短：**Splunk Alerts** 集成 → 手动 **Fetch Data** → 
 
 **导航路径：** `Data Pipeline → Integrations`
 
-Integrations 页面为每个连接器显示一张卡片：**Elastic Stack**、**Kibana**、**Splunk**（Alerts）和 **Splunk Rule Publisher**。每张卡片标记为 **Available** 或 **Installed**。找到 **Elastic Stack (ELK Connector)** 并点击 **Setup Integration**。已安装的卡片显示 **Configure** 和 **Delete**。
+在 **Integrations** 中找到 **Elastic Stack (ELK Connector)**，点击 **Setup Integration**。连接器卡片标记为 **Available** 或 **Installed**。ClickHouse 告警接入和规则发布连接器见[其他集成](#其他集成)。
 
 ![Integrations 页面 — Elastic Stack 可用]({{ '/assets/images/data-onboarding/integrations-page.png' | relative_url }})
-<!-- TODO screenshot: assets/images/data-onboarding/integrations-page.png (recapture: page now has four cards, Elastic Stack, Kibana, Splunk, Splunk Rule Publisher) -->
 
 > 只读（访客）账号会看到 **Read-only view** 提示，无法编辑凭据。
 
@@ -218,6 +217,12 @@ Orchestrator 仅从 Elasticsearch 读取数据；Splunk 告警使用各自的 **
 ---
 
 ## 其他集成
+
+### ClickHouse 与 ClickStack / HyperDX
+
+在 **ClickHouse** 中接入告警。填写 HTTP API URL、凭据、数据库和告警表，再将告警字段映射到表中的列。点击 **Test Connection**，然后点击 **Save Configuration**。点击 **Fetch Data** 后可查看拉取、新增、更新和跳过的记录数。
+
+在 **ClickStack / HyperDX** 中配置检测规则发布。填写 HyperDX API 地址和个人 API 访问密钥，点击 **Test Connection** 查看可用的日志源和 Webhook。按需选择默认值，再点击 **Save Configuration**。
 
 ### Kibana
 

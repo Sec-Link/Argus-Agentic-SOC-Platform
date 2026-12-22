@@ -30,17 +30,17 @@ cp env.example .env
 
 # 3. 编辑 .env — 填写必需变量（见下文）
 
-# 4. 以开发模式构建并启动所有服务
-make build-dev
+# 4. 构建并启动 Compose 服务
+make build
 # 不使用 Make 时：
-# docker-compose -f docker-compose.dev.yml up --build -d
+# docker compose -f docker-compose.yaml up --build -d
 
 # 5. 打开应用
-#    前端：     http://localhost:3000
+#    前端：     http://localhost
 #    后端 API： http://localhost:8000
 ```
 
-`make build-dev` 会构建镜像、运行一次性的 `backend-app-init` 容器，然后启动 `backend` 和 `frontend`。它会提示共享卷 `argus_backend_app` 将被清空并替换；首次安装时没有需要保留的内容。
+`make build` 会构建镜像、运行一次性的 `backend-app-init` 容器，然后启动 `backend` 和 `frontend`。它会提示共享卷 `argus_backend_app` 将被清空并替换；重新构建前，暂停挂载该卷的所有 Prefect Worker。
 
 ## 环境变量配置
 
@@ -54,7 +54,7 @@ make build-dev
 | `DEBUG` | 调试模式；任何共享或生产环境请使用 `False` | `False` |
 | `WORKFLOW_ENCRYPTION_KEYS` | 工作流密钥使用的 Fernet 密钥环，逗号分隔，第一个密钥用于加密新值。**`DEBUG=False` 时必填**，且每个密钥都必须是有效的 Fernet 密钥 | `<生成的 Fernet 密钥>` |
 | `ALLOWED_HOSTS` | 逗号分隔的允许主机名；`DEBUG=False` 时不能包含 `*` | `localhost,127.0.0.1,backend` |
-| `CSRF_TRUSTED_ORIGINS` | 逗号分隔的来源，不含空格，需带协议 | `http://localhost:3000` |
+| `CSRF_TRUSTED_ORIGINS` | 逗号分隔的来源，不含空格，需带协议 | `http://localhost` |
 | `POSTGRES_DB` | PostgreSQL 数据库名 | `siem_db` |
 | `POSTGRES_USER` | PostgreSQL 用户名 | `siem_user` |
 | `POSTGRES_PASSWORD` | PostgreSQL 密码——请替换示例值 | `<强密码>` |
@@ -119,11 +119,11 @@ python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().d
 | `DEFAULT_FROM_EMAIL` | 默认发件人地址 | `noreply@example.com` |
 | `EMAIL_TIMEOUT` | SMTP 超时时间（秒） | `15` |
 
-## 服务与端口（开发环境）
+## 默认服务与端口
 
 | 服务 | 容器 | 主机端口 | 容器端口 |
 |---|---|---|---|
-| 前端（Next.js） | `frontend` | 3000 | 3000 |
+| 前端（Next.js） | `frontend` | 80 | 3000 |
 | 后端（Django） | `backend` | 8000 | 8000 |
 | PostgreSQL | `postgres` | 5432 | 5432 |
 | `backend-app-init` | — | — | —（运行一次后退出） |
@@ -156,7 +156,7 @@ docker exec -it postgres psql -U <POSTGRES_USER> -d <POSTGRES_DB> -c "SELECT 1;"
 
 ```bash
 # 所有服务
-docker-compose -f docker-compose.dev.yml logs -f
+docker compose -f docker-compose.yaml logs -f
 
 # 单个服务
 docker logs backend
@@ -172,11 +172,11 @@ docker exec -it backend python manage.py createsuperuser
 
 | 命令 | 说明 |
 |---|---|
-| `make build-dev` | 构建镜像、运行 `backend-app-init`，启动 db、backend、frontend |
-| `make redeploy-dev` | 先 `down`，再重新构建并启动 |
-| `make logs-dev` | 跟踪开发环境日志 |
-| `make stop-dev` / `make start-dev` | 停止或恢复 db、backend、frontend（不会重新运行初始化容器） |
-| `make restart-dev` | 重启所有开发容器 |
-| `make clean-dev` | 删除开发容器、**卷**和镜像 |
+| `make build` | 构建镜像、运行 `backend-app-init`，启动 db、backend、frontend |
+| `make redeploy` | 先 `down`，再重新构建并启动 |
+| `make logs` | 跟踪 Compose 日志 |
+| `make stop` / `make start` | 停止或恢复 db、backend、frontend（不会重新运行初始化容器） |
+| `make restart` | 重启 db、backend 和 frontend |
+| `make clean` | 删除容器、**卷**和镜像 |
 
-> 每个目标都有对应的 `-prod` 版本。生产部署（Gunicorn、80 端口、加固配置）及完整目标列表请参阅 [Docker 部署]({{ '/zh/docker-deployment/' | relative_url }})。
+生产配置、持久卷和完整 Make 命令见 [Docker 部署]({{ '/zh/docker-deployment/' | relative_url }})。

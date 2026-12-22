@@ -102,7 +102,7 @@ lang_ref: ticket-handling
 点击任意工单 ID 进入详情视图；**Back to List** 返回列表。
 
 ![工单详情]({{ '/assets/images/ticket-handling/tickets-detail.png' | relative_url }})
-<!-- TODO screenshot: assets/images/ticket-handling/tickets-detail.png (recapture: tabs are Incident Info, War Room, Work Plan, Evidence, Related Incidents) -->
+<!-- TODO screenshot: assets/images/ticket-handling/tickets-detail.png (recapture: tabs include Incident Info, AI Assistant, Exploration Graph, Findings, Report, War Room, Work Plan, Evidence, and Related Incidents) -->
 
 #### 标签页结构
 
@@ -185,9 +185,7 @@ New → Acknowledged → Triaged → Contained → Resolved → Closed
 
 ### AI 助手
 
-在右侧栏中，**SOC AI Assistant** 提供：
-- **Run AI Assistant** — 生成告警解读和摘要，显示在 **AI Summary** 中，后续事项显示在 **AI Tasks** 中，提取的可观测指标显示在 **Evidence** 中
-- **Chat** — 打开限定于当前工单的交互式对话
+在工单的 **AI Assistant** 标签页创建或重新打开调查会话，可在相邻的 **Exploration Graph**、**Findings** 和 **Report** 标签页查看调查结果。当前角色需要有可用的已启用模型。详见 [AI 智能体]({{ '/zh/ai-agent/' | relative_url }})。
 
 **@ai 提及：** 在评论框中输入 `@ai <问题>`，AI 的回复会直接发布到工作日志。
 

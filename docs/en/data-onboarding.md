@@ -58,10 +58,9 @@ After login, the system defaults to the **Dashboard Overview** page (`Monitoring
 
 **Navigation:** `Data Pipeline → Integrations`
 
-The Integrations page shows one card per connector: **Elastic Stack**, **Kibana**, **Splunk** (Alerts) and **Splunk Rule Publisher**. Each card is tagged **Available** or **Installed**. Locate **Elastic Stack (ELK Connector)** and click **Setup Integration**. An installed card shows **Configure** and **Delete**.
+On **Integrations**, locate **Elastic Stack (ELK Connector)** and click **Setup Integration**. Connector cards show **Available** or **Installed**. For ClickHouse alert ingestion and rule publishers, see [Other Integrations](#other-integrations).
 
 ![Integrations page — Elastic Stack available]({{ '/assets/images/data-onboarding/integrations-page.png' | relative_url }})
-<!-- TODO screenshot: assets/images/data-onboarding/integrations-page.png (recapture: page now has four cards, Elastic Stack, Kibana, Splunk, Splunk Rule Publisher) -->
 
 > Accounts with a read-only (guest) profile see the banner **Read-only view** and cannot edit credentials.
 
@@ -218,6 +217,12 @@ After completing the above steps:
 ---
 
 ## Other Integrations
+
+### ClickHouse and ClickStack / HyperDX
+
+Use **ClickHouse** for alert ingestion. Enter the HTTP API URL, credentials, database, and alert table, then map the alert fields to table columns. Click **Test Connection**, then **Save Configuration**. Click **Fetch Data** to check the fetched, inserted, updated, and skipped counts.
+
+Use **ClickStack / HyperDX** to publish detection rules. Enter the HyperDX API origin and personal API access key, then click **Test Connection** to discover available log sources and webhooks. Select the defaults you need and click **Save Configuration**.
 
 ### Kibana
 

@@ -102,7 +102,7 @@ The ticket starts in the **New** status with SLA tracking running. Event categor
 Click any ticket ID to open the detail view; **Back to List** returns to the list.
 
 ![Ticket Detail]({{ '/assets/images/ticket-handling/tickets-detail.png' | relative_url }})
-<!-- TODO screenshot: assets/images/ticket-handling/tickets-detail.png (recapture: tabs are Incident Info, War Room, Work Plan, Evidence, Related Incidents) -->
+<!-- TODO screenshot: assets/images/ticket-handling/tickets-detail.png (recapture: tabs include Incident Info, AI Assistant, Exploration Graph, Findings, Report, War Room, Work Plan, Evidence, and Related Incidents) -->
 
 #### Tabs
 
@@ -185,9 +185,7 @@ The War Room consolidates all investigative artifacts for a ticket.
 
 ### AI Assistant
 
-In the right column, **SOC AI Assistant** offers:
-- **Run AI Assistant** — generates an alert interpretation and summary, shown in **AI Summary**, with follow-up items in **AI Tasks** and extracted observables in **Evidence**
-- **Chat** — opens an interactive conversation scoped to the current ticket
+Open the ticket's **AI Assistant** tab to start or reopen an investigation session. Review the session's **Exploration Graph**, **Findings**, and **Report** in the adjacent tabs. An enabled model must be available to your role. See [AI Agent]({{ '/en/ai-agent/' | relative_url }}).
 
 **@ai mention:** In the comment box, type `@ai <question>` to post an AI response directly to the work log.
 

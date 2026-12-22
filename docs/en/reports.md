@@ -11,11 +11,11 @@ The Reports module is a Report Designer for security operations reports. It gene
 
 **Navigation:** `Monitoring → Reports`
 
-<!-- TODO screenshot: assets/images/reports/report-designer.png (full Report Designer page: toolbar, Template data panel, Markdown Editor and Live Preview) -->
+![Report designer toolbar and panels]({{ '/assets/images/reports/report-designer.png' | relative_url }})
 
 ## Page Layout
 
-The page header reads **REPORT DESIGNER — Security report workspace**: "Compose a reusable Markdown template with live SOC metrics and your organization branding."
+The page header reads **Reports**: "Compose a reusable Markdown report with live SOC metrics and your organization branding."
 
 | Area | Purpose |
 |---|---|

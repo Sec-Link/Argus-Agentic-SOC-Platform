@@ -1,0 +1,18 @@
+current directory: /Users/jakegu/all_in_one/fuye/Argus-Agentic-SOC-Platform/docs/vendor/bundle/ruby/3.3.0/gems/racc-1.8.1/ext/racc/cparse
+/Users/jakegu/.rbenv/versions/3.3.1/bin/ruby extconf.rb
+creating Makefile
+
+current directory: /Users/jakegu/all_in_one/fuye/Argus-Agentic-SOC-Platform/docs/vendor/bundle/ruby/3.3.0/gems/racc-1.8.1/ext/racc/cparse
+make DESTDIR\= sitearchdir\=./.gem.20261215-24472-b8olr sitelibdir\=./.gem.20261215-24472-b8olr clean
+
+current directory: /Users/jakegu/all_in_one/fuye/Argus-Agentic-SOC-Platform/docs/vendor/bundle/ruby/3.3.0/gems/racc-1.8.1/ext/racc/cparse
+make DESTDIR\= sitearchdir\=./.gem.20261215-24472-b8olr sitelibdir\=./.gem.20261215-24472-b8olr
+compiling cparse.c
+linking shared-object racc/cparse.bundle
+
+current directory: /Users/jakegu/all_in_one/fuye/Argus-Agentic-SOC-Platform/docs/vendor/bundle/ruby/3.3.0/gems/racc-1.8.1/ext/racc/cparse
+make DESTDIR\= sitearchdir\=./.gem.20261215-24472-b8olr sitelibdir\=./.gem.20261215-24472-b8olr install
+/usr/bin/install -c -m 0755 cparse.bundle ./.gem.20261215-24472-b8olr/racc
+
+current directory: /Users/jakegu/all_in_one/fuye/Argus-Agentic-SOC-Platform/docs/vendor/bundle/ruby/3.3.0/gems/racc-1.8.1/ext/racc/cparse
+make DESTDIR\= sitearchdir\=./.gem.20261215-24472-b8olr sitelibdir\=./.gem.20261215-24472-b8olr clean
